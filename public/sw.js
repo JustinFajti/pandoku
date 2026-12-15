@@ -1,5 +1,5 @@
 /* Offline-Modus: Netz zuerst, bei fehlender Verbindung die gespeicherte Kopie. */
-var CACHE = 'pandoku-v26';
+var CACHE = 'pandoku-v27';
 var FILES = ['/', '/css/style.css', '/js/engine.js', '/js/app.js', '/js/worker.js', '/js/mascot.js', '/js/preview-levels.json', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
