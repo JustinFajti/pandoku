@@ -16,6 +16,9 @@
   };
   var prefs = store.get('pandoku.prefs', { sound: true, vibe: true, music: true });
   if (prefs.music === undefined) prefs.music = true;
+  // Erst nach dem Willkommens-Fenster (Name + Datenschutz) geht irgendetwas an den Server.
+  var consent = store.get('pandoku.consent', null);
+  function consented() { return !!(consent && consent.v === 1); }
 
   // ---------- Konten per User-ID ----------
   var ID_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -211,9 +214,10 @@
     });
   }
   async function doSync() {
+    if (!consented()) return;
     for (var round = 0; round < 60; round++) {
       var id = S.id, sent = S.queue.slice(0, 20);
-      var r = await post('/api/sync', { id: id, create: true, name: S.name, events: sent });
+      var r = await post('/api/sync', { id: id, create: true, name: S.name, events: sent, restore: S.snap && S.sig ? { snap: S.snap, sig: S.sig } : undefined });
       if (S.id !== id) return;
       if (!r) { net.online = false; return; }
       net.online = true;
@@ -221,6 +225,7 @@
       if (r.status === 409) { await sleep(900); continue; }
       if (r.status !== 200) return;
       net.store = true; S.known = true; S.rank = r.json.rank;
+      if (r.json.snap && r.json.sig) { S.snap = r.json.snap; S.sig = r.json.sig; }
       S.queue.splice(0, sent.length);
       if (S.queue.length === 0) { adopt(r.json.state); save(); break; }
       save();
@@ -237,6 +242,7 @@
     renderAll();
   }
   async function loadBoard() {
+    if (!consented()) return;
     var id = S.id, r = await post('/api/leaderboard', { id: id });
     if (S.id !== id) return;
     if (!r) net.online = false;
@@ -349,12 +355,13 @@
     $('#b-login').disabled = false;
     if (!r) { msg.textContent = 'Keine Verbindung. Zum Anmelden brauchst du Internet.'; return; }
     if (r.status === 503) { msg.textContent = 'Der Online-Speicher ist noch nicht eingerichtet. Ohne ihn lassen sich Konten nicht übertragen.'; return; }
-    if (r.status === 404) { msg.textContent = 'Diese User-ID gibt es nicht. Bitte prüfe die Zeichen.'; return; }
+    if (r.status === 404) { msg.textContent = 'Diese User-ID gibt es nicht, oder sie war über 30 Tage nicht aktiv. Öffne das Spiel einmal auf dem Gerät, auf dem du sie zuletzt genutzt hast.'; return; }
     if (r.status !== 200) { msg.textContent = 'Das hat gerade nicht geklappt. Versuch es gleich nochmal.'; return; }
     save();
     var st = freshState(id, r.json.state.name);
     ['level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'points', 'bestIQ'].forEach(function (k) { st[k] = r.json.state[k]; });
     st.known = true;
+    if (r.json.snap && r.json.sig) { st.snap = r.json.snap; st.sig = r.json.sig; }
     store.set('pandoku.s.' + id, st);
     accounts.push({ id: id, name: st.name, level: st.level });
     $('#in-uid').value = '';
@@ -981,6 +988,7 @@
     if (!v || v === S.name) { $('#in-name').value = S.name; return; }
     S.name = v;
     enqueue({ t: 'name', name: v });
+    if (board && board.top) board.top.forEach(function (t) { if (t.me) t.name = v; });
     renderAll();
     toast('Name gespeichert');
   }
@@ -1050,10 +1058,43 @@
   setInterval(function () { if (!document.hidden && !$('#s-home').hidden) sync(); }, 60000);
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
+  // ---------- Willkommen: Name wählen und Datenschutz bestätigen ----------
+  function welcome() {
+    var m = $('#m-welcome'), nameIn = $('#w-name'), ok = $('#w-ok'), box = $('#w-consent'), idIn = $('#w-uid'), msg = $('#w-msg');
+    var hasName = S.known || S.level > 1 || S.solved > 0;
+    nameIn.value = hasName ? S.name : '';
+    function check() {
+      var useId = !$('#w-id-area').hidden && idIn.value.trim();
+      ok.disabled = !box.checked || (!useId && nameIn.value.replace(/\s+/g, ' ').trim().length < 2);
+    }
+    nameIn.addEventListener('input', check); box.addEventListener('change', check); idIn.addEventListener('input', check);
+    $('#w-have-id').addEventListener('click', function () { $('#w-id-area').hidden = false; this.hidden = true; idIn.focus(); check(); });
+    ok.addEventListener('click', async function () {
+      consent = { v: 1, at: new Date().toISOString() };
+      var useId = !$('#w-id-area').hidden && idIn.value.trim();
+      if (useId) {
+        store.set('pandoku.consent', consent);
+        $('#in-uid').value = idIn.value;
+        ok.disabled = true; msg.textContent = 'Suche das Konto …';
+        await login();
+        ok.disabled = false;
+        if (!normalizeId(idIn.value) || S.id !== normalizeId(idIn.value)) { msg.textContent = $('#login-msg').textContent; consent = null; store.set('pandoku.consent', null); return; }
+      } else {
+        var v = nameIn.value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+        store.set('pandoku.consent', consent);
+        if (v !== S.name) { S.name = v; S.queue.push({ t: 'name', name: v }); save(); }
+      }
+      m.hidden = true;
+      renderAll(); sync(); music.sync();
+    });
+    check();
+    m.hidden = false;
+  }
+
   // ---------- Start ----------
   renderAll();
   show('s-home');
-  sync();
+  if (consented()) sync(); else welcome();
   getLevel(S.level);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { /* ohne Offline-Modus */ }); });

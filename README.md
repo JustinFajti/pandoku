@@ -36,13 +36,16 @@ Das Spiel läuft jetzt schon. Fortschritt wird nur im Browser gespeichert, die B
 
 ## 3. Bestenliste und Konten einschalten (gratis)
 
-Für die gemeinsame Bestenliste und den Wechsel zwischen Geräten braucht das Spiel einen kleinen Online-Speicher.
+Für die gemeinsame Bestenliste und den Wechsel zwischen Geräten braucht das Spiel einen kleinen Online-Speicher. Beide Wege funktionieren:
 
-1. Im Vercel-Projekt auf **Storage** gehen und **Upstash for Redis** hinzufügen (Free-Plan).
-2. Den Speicher mit dem Projekt verbinden. Vercel legt die Variablen `KV_REST_API_URL` und `KV_REST_API_TOKEN` selbst an.
-3. Unter **Deployments** das letzte Deployment neu ausrollen (Redeploy), damit die Variablen greifen.
+- **Redis (Redis Cloud):** In Vercel unter **Storage** „Redis“ hinzufügen und mit dem Projekt verbinden. Vercel legt `REDIS_URL` an.
+- **Upstash for Redis:** Vercel legt `KV_REST_API_URL` und `KV_REST_API_TOKEN` an.
 
-Danach erscheint die Bestenliste, und eine User-ID funktioniert auf jedem Gerät.
+Danach unter **Deployments** einmal **Redeploy** auslösen. Prüfen: `https://DEINE-SEITE/api/leaderboard` zeigt `{"ok":true,...}`.
+
+Zugangsdaten nie in den Code schreiben, das Repo ist öffentlich. Sie gehören nur in die Umgebungsvariablen von Vercel.
+
+Wer 30 Tage nicht spielt, wird vom Server gelöscht. Das Gerät behält eine unterschriebene Kopie und legt den Eintrag beim nächsten Besuch wieder an. Optional: Umgebungsvariable `PANDOKU_SECRET` mit einem langen Zufallswert setzen, dann hängt die Unterschrift nicht an den Datenbank-Zugangsdaten.
 
 ## Lokal testen
 
@@ -51,7 +54,7 @@ node dev-server.js      # http://localhost:3000
 npm test                # prüft Level-Erzeugung und Server
 ```
 
-Es werden keine Pakete installiert. Lokal läuft die Bestenliste nur im Arbeitsspeicher.
+Vorher einmal `npm install`. Ohne Zugangsdaten läuft die Bestenliste lokal nur im Arbeitsspeicher.
 
 ## Aufbau
 
@@ -63,7 +66,7 @@ Es werden keine Pakete installiert. Lokal läuft die Bestenliste nur im Arbeitss
 | `public/js/worker.js`, `public/sw.js` | Level im Hintergrund bauen, Offline-Modus |
 | `api/sync.js` | Konto laden und Spiel-Ereignisse prüfen und speichern |
 | `api/leaderboard.js` | Bestenliste |
-| `server/` | Regeln auf dem Server und Anbindung an Upstash Redis |
+| `server/` | Regeln auf dem Server, 30-Tage-Regel, Anbindung an Redis oder Upstash |
 
 ## Werte anpassen
 

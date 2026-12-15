@@ -8,6 +8,7 @@ module.exports = async function handler(req, res) {
   const body = req.method === 'POST' ? await L.readBody(req) : {};
   const pub = L.validId(body.id) ? L.pubOf(body.id) : null;
   try {
+    await L.sweep(store).catch(() => {});
     const cmds = [['ZREVRANGE', 'lb', '0', '49', 'WITHSCORES'], ['ZCARD', 'lb']];
     if (pub) cmds.push(['ZREVRANK', 'lb', pub]);
     const [flat, total, myRank] = await store.exec(cmds);

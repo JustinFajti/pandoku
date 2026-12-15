@@ -43,5 +43,21 @@ function call(handler, body) {
   r = await call(sync, { id: B, events: [] }); assert.equal(r.code, 404);
   r = await call(board, {}); assert.equal(r.json.total, 1); assert.ok(!r.json.top.some((t) => t.name === 'Mara'));
   r = await call(sync, { id: A, events: [] });
+  // Name ändern: sofort in der Bestenliste
+  await call(sync, { id: A, events: [{ t: 'name', name: 'Justin F' }] });
+  r = await call(board, {}); assert.equal(r.json.top[0].name, 'Justin F');
+  // 30 Tage inaktiv: vom Server weg, mit unterschriebener Kopie vom Gerät wieder da
+  const snapRes = await call(sync, { id: A, events: [] });
+  const lvl = snapRes.json.state.level, restore = { snap: snapRes.json.snap, sig: snapRes.json.sig };
+  const L = require('../server/logic'), store = require('../server/store');
+  await store.exec([['ZADD', 'seen', String(Date.now() - 31 * 864e5), L.pubOf(A)]]);
+  assert.equal(await L.sweep(store), 1);
+  r = await call(board, {}); assert.ok(!r.json.top.some((t) => t.name === 'Justin F'), 'nach 30 Tagen nicht mehr in der Liste');
+  r = await call(sync, { id: A, events: [] }); assert.equal(r.code, 404);
+  const fake = { snap: Object.assign({}, restore.snap, { level: 9999 }), sig: restore.sig };
+  r = await call(sync, { id: A, create: true, name: 'X', restore: fake, events: [] }); assert.equal(r.json.state.level, 1, 'gefälschte Kopie wird nicht angenommen');
+  await call(del, { id: A });
+  r = await call(sync, { id: A, create: true, name: 'X', restore, events: [] });
+  assert.equal(r.json.restored, true); assert.equal(r.json.state.level, lvl); assert.equal(r.json.state.name, 'Justin F');
   console.log('API-Tests bestanden. Level', r.json.state.level, 'Coins', r.json.state.coins, 'Skips', skips);
 })().catch((e) => { console.error('FEHLER', e); process.exit(1); });

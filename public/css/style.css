@@ -339,3 +339,16 @@ button, a.round, .legal-links a { transition: transform .16s cubic-bezier(.3, 1.
 .toast.combo { top: 30%; }
 @media (max-height: 720px) { .board-area .tier { margin-top: 5px; padding: 4px 12px; font-size: 12.5px; } .purse { padding-top: 0; } .tools button { height: 58px; gap: 1px; } .tools svg { width: 26px; height: 26px; } .heads { padding: 4px 12px 1px; } .rules div { padding: 4px 5px; } .statusbar { min-height: 30px; } .lives { padding: 3px 12px; } }
 .board-area { width: min(100%, calc(100dvh - 372px)); align-self: center; }
+
+/* Willkommen */
+.modal.welcome { z-index: 40; align-items: center; background: rgba(43, 35, 64, .6); }
+.welcome .sheet { gap: 10px; }
+.welcome h2 { font-size: 24px; text-align: center; }
+.welcome p { text-align: center; color: var(--mute); }
+.w-panda { width: 76px; height: 76px; margin: 0 auto; animation: idle 4s ease-in-out infinite; }
+.welcome input { flex: none; width: 100%; }
+.linkish { border: none; background: none; color: var(--accent-dark); font-weight: 600; font-size: 14px; padding: 6px 0; align-self: flex-start; text-decoration: underline; text-underline-offset: 3px; }
+.consent { display: flex; gap: 10px; align-items: flex-start; background: #fff; border-radius: 14px; padding: 12px; font-size: 13.5px; line-height: 1.45; box-shadow: var(--lift); }
+.consent input { width: 24px; height: 24px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }
+.consent a { color: var(--accent-dark); }
+.welcome .hint a { color: var(--mute); }

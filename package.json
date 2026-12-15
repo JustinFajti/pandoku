@@ -9,5 +9,11 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "ioredis": "^5.11.1"
+  },
+  "devDependencies": {
+    "ioredis-mock": "^8.13.1"
   }
 }

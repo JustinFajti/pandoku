@@ -1,5 +1,5 @@
 'use strict';
-// Konto laden/anlegen und Spiel-Ereignisse (Level geschafft, Skip, Kauf …) einspielen.
+// Konto laden, anlegen oder wiederherstellen und Spiel-Ereignisse (Level geschafft, Skip, Kauf, Name …) einspielen.
 const store = require('../server/store');
 const L = require('../server/logic');
 
@@ -16,21 +16,29 @@ module.exports = async function handler(req, res) {
     try {
       const [raw] = await store.exec([['GET', key]]);
       let user = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : null;
-      let created = false;
+      let created = false, restored = false;
       if (!user) {
-        if (!body.create) return L.send(res, 404, { error: 'unknown_id' });
-        user = L.newUser(body.name); created = true;
+        // Nach 30 Tagen ohne Aktivität gelöscht? Dann die unterschriebene Kopie vom Gerät übernehmen.
+        user = L.fromSnapshot(pub, body.restore);
+        if (user) restored = true;
+        else if (body.create) { user = L.newUser(body.name); created = true; }
+        else return L.send(res, 404, { error: 'unknown_id' });
       }
       const results = events.map((ev) => L.applyEvent(user, ev));
       user.updated = Date.now();
-      const [, , , rank, total] = await store.exec([
-        ['SET', key, JSON.stringify(user)],
+      const snap = L.snapshot(user);
+      const [, , , , , rank, total] = await store.exec([
+        ['SET', key, JSON.stringify(user), 'EX', String(L.KEEP_SEC)],
         ['ZADD', 'lb', String(L.scoreOf(user)), pub],
         ['HSET', 'names', pub, user.name],
+        ['ZADD', 'seen', String(Date.now()), pub],
+        ['DEL', lock],
         ['ZREVRANK', 'lb', pub],
         ['ZCARD', 'lb']
       ]);
-      return L.send(res, 200, { ok: true, created, state: L.publicState(user), results, rank: rank == null ? null : Number(rank) + 1, total: Number(total) || 0 });
+      L.sweep(store).catch(() => {});
+      return L.send(res, 200, { ok: true, created, restored, state: L.publicState(user), snap, sig: L.sign(pub, snap), results,
+        rank: rank == null ? null : Number(rank) + 1, total: Number(total) || 0 });
     } finally {
       await store.exec([['DEL', lock]]).catch(() => {});
     }
