@@ -2,6 +2,9 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
+  // Spielversion: Build 26 wird zu 0.2.6, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 26;
+  function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var icon = function (id) { return '<svg><use href="#' + id + '"/></svg>'; };
@@ -601,6 +604,7 @@
 
   // ---------- Anzeige: Einstellungen und Konten ----------
   function renderSettings() {
+    $('#app-version').textContent = 'Version ' + versionText(BUILD);
     $('#acc-title').textContent = S.name + ' · Level ' + S.level;
     $('#acc-id').textContent = S.id;
     var box = $('#acc-list');

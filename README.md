@@ -78,6 +78,10 @@ pandoku.vorschau()     // öffnet die Level-Vorschau
 | `public/js/preview-levels.json`, `tools-preview.js` | vorgebaute Beispiel-Level für die Level-Vorschau |
 | `server/` | Regeln auf dem Server, 30-Tage-Regel, Anbindung an Redis oder Upstash |
 
+## Version
+
+In den Einstellungen steht die Spielversion. Bei jeder neuen Version `BUILD` oben in `public/js/app.js` und den Namen `pandoku-vNN` in `public/sw.js` um eins erhöhen. Aus Build 26 wird Version 0.2.6, aus 100 wird 1.0.0.
+
 ## Werte anpassen
 
 Preise, Coins pro Level, Serien-Bonus und Namenslänge stehen in `public/js/engine.js` unter `RULES`.
