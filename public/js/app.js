@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 29 wird zu 0.2.9, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 29;
+  // Spielversion: Build 30 wird zu 0.3.0, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 30;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -354,15 +354,19 @@
   // Lange Namen: Schrift wird kleiner, notfalls drei Punkte. Die Namensbox berührt nie die Coins.
   function fitName() {
     var btn = $('#b-profile'), el = $('#h-name');
-    btn.classList.remove('tight'); el.style.fontSize = '';
+    btn.classList.remove('tight', 'two'); el.style.fontSize = '';
     if (!el.textContent) return;
-    var size = 14;
-    while (el.scrollWidth > el.clientWidth && size > 10) {
-      if (size === 14) btn.classList.add('tight');
+    var size = 16;
+    var over = function () { var r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width > el.clientWidth - 0.5; };
+    while (over() && size > 11) {
+      if (size === 16) btn.classList.add('tight');
       size -= 0.5; el.style.fontSize = size + 'px';
     }
+    // passt es auch klein nicht in eine Zeile: auf zwei Zeilen verteilen
+    if (over()) { btn.classList.add('two'); el.style.fontSize = '13px'; }
   }
   window.addEventListener('resize', fitName);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitName(); });
   function lbRow(rank, name, level, me, far, info) {
     var row = document.createElement('div');
     row.className = 'lb-row' + (me ? ' me' : '') + (far ? ' far' : '');
