@@ -37,7 +37,8 @@
   function freshState(id, name) {
     return { id: id, name: name || 'Panda' + (1000 + Math.floor(Math.random() * 9000)), level: 1, coins: RULES.startCoins,
       jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null,
-      streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0 };
+      streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0,
+      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '' };
   }
   var accounts = store.get('pandoku.accounts', []);
   var S = null;
@@ -47,9 +48,29 @@
     if (!Array.isArray(st.queue)) st.queue = [];
     if (typeof st.skips !== 'number') st.skips = 0;
     E.STAT_KEYS.forEach(function (k) { if (typeof st[k] !== 'number') st[k] = 0; });
+    if (typeof st.ach !== 'string') st.ach = '';
+    if (typeof st.achSeen !== 'string') st.achSeen = st.ach;
     return st;
   }
+  function claimAch() {
+    if (!consented()) return;
+    E.claimAchievements(S).forEach(function (a) {
+      if (S.achSeen.indexOf(',' + a.id + ',') >= 0) return;
+      S.achSeen = (S.achSeen || ',') + a.id + ',';
+      achToast.push(a);
+    });
+    if (achToast.length && !achTimer) achTimer = setTimeout(showAchToast, 700);
+  }
+  var achToast = [], achTimer = 0;
+  function showAchToast() {
+    achTimer = 0;
+    if (!achToast.length) return;
+    var list = achToast.splice(0, achToast.length), sum = list.reduce(function (t, x) { return t + x.coins; }, 0);
+    toast(list.length === 1 ? 'Erfolg: ' + list[0].name + ' · +' + sum + ' Coins' : list.length + ' neue Erfolge · +' + fmt(sum) + ' Coins');
+    sounds.buy(); renderAll();
+  }
   function save() {
+    claimAch();
     store.set('pandoku.s.' + S.id, S);
     var a = accounts.filter(function (x) { return x.id === S.id; })[0];
     if (!a) { a = { id: S.id }; accounts.push(a); }
@@ -261,7 +282,9 @@
   }
   function adopt(st) {
     var jumped = st.level !== S.level;
-    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'points', 'bestIQ'].concat(E.STAT_KEYS).forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'points', 'bestIQ', 'ach'].concat(E.STAT_KEYS).forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    // was der Server schon ausgezahlt hat, wird nicht nochmal gemeldet
+    String(S.ach || '').split(',').forEach(function (id) { if (id && S.achSeen.indexOf(',' + id + ',') < 0) S.achSeen = (S.achSeen || ',') + id + ','; });
     if (jumped) {
       S.cur = null;
       if (!$('#s-game').hidden && !G.won) { toast('Neuer Stand von einem anderen Gerät geladen'); startGame(); }
@@ -335,13 +358,13 @@
       var seenMe = false;
       board.top.slice(0, 10).forEach(function (t) {
         if (t.me) seenMe = true;
-        list.appendChild(lbRow(t.rank, t.me ? S.name : t.name, t.me ? Math.max(t.level, S.level) : t.level, t.me, t));
+        list.appendChild(lbRow(t.rank, t.me ? S.name : t.name, t.me ? Math.max(t.level, S.level) : t.level, t.me, false, t));
       });
       if (!seenMe) list.appendChild(lbRow(board.rank || S.rank || '?', S.name, S.level, true, true));
-      info.textContent = board.total + (board.total === 1 ? ' Spieler' : ' Spieler') + ' · höchstes Level';
+      info.textContent = 'Tippe auf einen Namen für Spielzeit und Statistik.';
     } else {
       list.appendChild(lbRow(1, S.name, S.level, true));
-      info.textContent = 'höchstes Level';
+      info.textContent = '';
     }
     var note = '';
     if (net.store === false) note = 'Die Online-Bestenliste ist noch nicht eingerichtet. Dein Fortschritt wird auf diesem Gerät gespeichert.';
@@ -358,25 +381,42 @@
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
     $('#pl-stats').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
-    openModal('m-player');
+    $('#m-player').hidden = false;
   }
-  // Erfolge
+  // Erfolge: Liste, Gesamtzahl unten, Antippen zeigt den Erfolg groß
+  function achProg(a) { return a.time ? fmtTime(a.have) + ' von ' + fmtTime(a.goal) : fmt(a.have) + ' von ' + fmt(a.goal); }
   function renderAch() {
-    var list = E.achievements(S), done = list.filter(function (a) { return a.done; }).length;
-    $('#ach-count').textContent = done + ' von ' + list.length;
-    $('#ach-stats').innerHTML = [['Spielzeit', fmtTime(S.playtime)], ['Serie jetzt', String(S.streak || 0)], ['Beste Serie', String(S.bestStreak || 0)], ['Ohne Fehler', fmt(S.cleanTotal || 0) + ' Level']]
+    var list = E.achievements(S), done = list.filter(function (a) { return a.claimed; }).length;
+    $('#ach-total').textContent = 'Es gibt ' + list.length + ' Erfolge. Du hast ' + done + ' davon geschafft.';
+    $('#ach-stats').innerHTML = [['Geschafft', done + ' / ' + list.length], ['Spielzeit', fmtTime(S.playtime)], ['Serie jetzt', String(S.streak || 0)], ['Beste Serie', String(S.bestStreak || 0)]]
       .map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
     var box = $('#ach-list'); box.innerHTML = '';
-    list.sort(function (a, b) { return (b.done - a.done) || (b.have / b.goal - a.have / a.goal); }).forEach(function (a) {
-      var row = document.createElement('div'); row.className = 'ach' + (a.done ? ' done' : '');
-      var prog = a.time ? fmtTime(a.have) + ' von ' + fmtTime(a.goal) : fmt(a.have) + ' von ' + fmt(a.goal);
-      row.innerHTML = '<span class="medal"><svg><use href="#i-trophy"/></svg></span><div class="grow"><b></b><small></small>' +
-        '<div class="bar"><i style="width:' + Math.round(100 * a.have / a.goal) + '%"></i></div></div>';
-      row.querySelector('b').textContent = a.name;
-      row.querySelector('small').textContent = a.text + (a.done ? '' : ' · ' + prog);
-      box.appendChild(row);
-    });
+    list.map(function (a, i) { a.i = i; return a; })
+      .sort(function (a, b) { return (b.claimed - a.claimed) || (b.have / b.goal - a.have / a.goal) || (a.i - b.i); })
+      .forEach(function (a) {
+        var row = document.createElement('button'); row.className = 'ach' + (a.claimed ? ' done' : '');
+        row.innerHTML = '<span class="medal"><svg><use href="#i-trophy"/></svg></span><div class="grow"><b></b><small></small>' +
+          '<div class="bar"><i style="width:' + Math.round(100 * a.have / a.goal) + '%"></i></div></div>' +
+          '<span class="reward"><svg><use href="#i-coin"/></svg>' + (a.claimed ? '✓' : '+' + a.coins) + '</span>';
+        row.querySelector('b').textContent = a.name;
+        row.querySelector('small').textContent = a.text + (a.claimed ? '' : ' · ' + achProg(a));
+        row.addEventListener('click', function () { openAchOne(a.id); });
+        box.appendChild(row);
+      });
   }
+  function openAchOne(id) {
+    var a = E.achievements(S).filter(function (x) { return x.id === id; })[0];
+    if (!a) return;
+    var m = $('#ao-medal'); m.classList.toggle('done', a.claimed);
+    $('#ao-name').textContent = a.name;
+    $('#ao-text').textContent = a.more || a.text;
+    $('#ao-coins').textContent = (a.claimed ? '' : '+') + fmt(a.coins) + ' Coins';
+    $('#ao-bar').style.width = Math.round(100 * a.have / a.goal) + '%';
+    $('#ao-status').textContent = a.claimed ? 'Geschafft! Die ' + fmt(a.coins) + ' Coins hast du bekommen.' : 'Fortschritt: ' + achProg(a) + '. ' + a.text;
+    $('#m-ach-one').hidden = false;
+  }
+  $('#b-ach-one-x').addEventListener('click', function () { $('#m-ach-one').hidden = true; });
+  $('#b-player-x').addEventListener('click', function () { $('#m-player').hidden = true; });
 
   // ---------- Level-Vorschau: wie groß und schwer es noch wird ----------
   var PV_LEVELS = [1, 15, 47, 100, 248, 501, 1000, 2503, 5000, 10001], pvData = null, pvWorker = null, pvWait = {};
@@ -705,6 +745,8 @@
     }
     boardEl.innerHTML = html;
     G.cells = Array.prototype.slice.call(boardEl.children);
+    // kleine Felder: Pixel-Gesichter weich verkleinern statt hart
+    boardEl.classList.toggle('dense', (wrapEl.clientWidth - 16) / n * (window.devicePixelRatio || 1) < 52);
   }
   function recompute() {
     var n = G.n, auto = G.auto, reg = G.reg;
@@ -723,16 +765,9 @@
   }
   // Der Panda im Feld als eigenes Bild, damit jeder für sich blinzelt und umherschaut
   function pandaSvg(i) {
-    var e = ((i * 53) % 70) / 10, b = ((i * 29) % 43) / 10;
-    return '<svg class="pd" viewBox="0 0 48 48" style="--e:-' + e + 's;--b:-' + b + 's">' +
-      '<circle cx="11" cy="12" r="7.5" fill="#2B2340"/><circle cx="37" cy="12" r="7.5" fill="#2B2340"/>' +
-      '<ellipse cx="24" cy="27" rx="20" ry="17.5" fill="#fff" stroke="#2B2340" stroke-width="2"/>' +
-      '<ellipse cx="15.5" cy="26" rx="5.5" ry="6.5" transform="rotate(20 15.5 26)" fill="#2B2340"/>' +
-      '<ellipse cx="32.5" cy="26" rx="5.5" ry="6.5" transform="rotate(-20 32.5 26)" fill="#2B2340"/>' +
-      '<g class="look"><g class="blink"><circle cx="16.5" cy="25.5" r="2.3" fill="#fff"/><circle cx="31.5" cy="25.5" r="2.3" fill="#fff"/></g></g>' +
-      '<ellipse cx="24" cy="32" rx="2.6" ry="1.9" fill="#2B2340"/>' +
-      '<path d="M20.5 35.5q3.5 3 7 0" fill="none" stroke="#2B2340" stroke-width="1.7" stroke-linecap="round"/>' +
-      '<circle cx="9.5" cy="33.5" r="2.8" fill="#F5A3B5"/><circle cx="38.5" cy="33.5" r="2.8" fill="#F5A3B5"/></svg>';
+    var e = ((i * 53) % 75) / 10;
+    return '<svg class="pd" style="--e:-' + e + 's"><use class="f0" href="#i-panda"/><use class="f1" href="#i-pd-l"/>' +
+      '<use class="f2" href="#i-pd-r"/><use class="f3" href="#i-pd-b"/></svg>';
   }
   // Gesicht eines gesetzten Pandas wechseln (erschrocken, traurig, normal)
   function setFace(i, face) {
@@ -985,12 +1020,11 @@
       setTimeout(function () { if (G.test && G.won) { goHome(); openPreview(); } }, 1900);
       return;
     }
-    var achBefore = E.achievementCount(S);
     S.solved++;
-    var rw = E.progress(S, G.level, G.mistakes, G.aids);
+    var rw = E.progress(S, G.level, G.mistakes, G.aids, Date.now());
     S.points += G.pts;
     if (sp.iq > S.bestIQ) S.bestIQ = sp.iq;
-    S.queue.push({ t: 'complete', level: G.level, sol: G.sol, mistakes: G.mistakes, aids: G.aids, pts: G.pts });
+    S.queue.push({ t: 'complete', level: G.level, sol: G.sol, fp: E.fingerprint(G.n, G.reg), v: E.VERSION, mistakes: G.mistakes, aids: G.aids, pts: G.pts });
     S.level = G.level + 1; S.cur = null;
     save(); syncSoon();
     var next = E.spec(S.level);
@@ -1009,11 +1043,7 @@
     sounds.win(); vibe([30, 40, 30, 40, 80]); confetti();
     renderAll();
     openModal('m-win');
-    var got = E.achievements(S).filter(function (a) { return a.done; }).length;
-    if (got > achBefore) {
-      var fresh = E.achievements(S).filter(function (a) { return a.done; }).slice(-1)[0];
-      setTimeout(function () { toast('Neuer Erfolg: ' + (got - achBefore > 1 ? (got - achBefore) + ' Erfolge' : fresh.name)); }, 900);
-    }
+
   }
   // Joker, Tipp, Skip: erst aus dem Vorrat, sonst direkt mit Coins kaufen.
   var INV = { joker: 'jokers', hint: 'hints', skip: 'skips' };
@@ -1069,6 +1099,7 @@
       for (var i = 0; i < blocked.length; i++) blocked[i] = G.manual[i] || G.wrong[i] ? 1 : 0;
       h = E.hint(G.n, G.reg, G.sol, blocked, G.queens);
       if (!h || !takeItem('hint')) return;
+      if (!G.test) S.hintsUsed = (S.hintsUsed || 0) + 1;
       G.aids = true;
       persistCur(); renderAll();
     }
@@ -1228,7 +1259,8 @@
     show('s-home'); renderAll();
   });
   $('#b-board').addEventListener('click', function () { renderBoard(); openModal('m-board'); loadBoard(); });
-  $('#b-ach').addEventListener('click', function () { renderAch(); openModal('m-ach'); });
+  $('#b-ach').addEventListener('click', function () { renderAch(); openModal('m-ach'); $('#m-ach .sheet').scrollTop = 0; });
+  $('#b-game-ach').addEventListener('click', function () { flushTap(); renderAch(); openModal('m-ach'); $('#m-ach .sheet').scrollTop = 0; });
   $('#b-preview').addEventListener('click', openPreview);
   $('#b-pv-show').addEventListener('click', pvShow);
   $('#pv-level').addEventListener('keydown', function (e) { if (e.key === 'Enter') pvShow(); });
@@ -1253,7 +1285,8 @@
   $('#b-retry').addEventListener('click', retry);
   $('#b-fail-skip').addEventListener('click', function () { closeModals(); if (!askSkip()) $('#m-fail').hidden = false; });
   $('#b-skip-yes').addEventListener('click', doSkip);
-  $('#m-skip').querySelector('[data-close]').addEventListener('click', function () { if (G.lives <= 0 && !G.won) $('#m-fail').hidden = false; });
+  $$('#m-skip [data-close]').forEach(function (b) { b.addEventListener('click', function () { if (G.lives <= 0 && !G.won) $('#m-fail').hidden = false; }); });
+  $('#b-win-x').addEventListener('click', function () { goHome(); });
   $('#b-help').addEventListener('click', function () { openModal('m-help'); });
   $('#b-zoom').addEventListener('click', function () {
     G.zoom = !G.zoom;

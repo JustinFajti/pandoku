@@ -11,7 +11,7 @@ function cleanName(name) { return E.cleanName(name) || 'Panda'; }
 function newUser(name) {
   const now = Date.now();
   return { v: 1, name: cleanName(name), level: 1, coins: E.RULES.startCoins, jokers: E.RULES.startJokers, hints: E.RULES.startHints, skips: E.RULES.startSkips,
-    extra: 0, solved: 0, skipped: 0, points: 0, bestIQ: 0, created: now, updated: now, reached: now, playAt: now, ...E.stats({}) };
+    extra: 0, solved: 0, skipped: 0, points: 0, bestIQ: 0, created: now, updated: now, reached: now, playAt: now, ach: '', ...E.stats({}) };
 }
 const int = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(x) || 0)));
 
@@ -21,8 +21,9 @@ function applyEvent(u, ev) {
   const sp = E.spec(u.level);
   switch (ev.t) {
     case 'complete': {
-      if (ev.level !== u.level || !E.isSolution(u.level, ev.sol)) return false;
-      E.progress(u, u.level, int(ev.mistakes, 0, 99), !!ev.aids);
+      // ev.canonOk setzt sync.js nach dem Vergleich mit dem einen, für alle gleichen Level
+      if (ev.level !== u.level || !(ev.canonOk === undefined ? E.isSolution(u.level, ev.sol) : ev.canonOk)) return false;
+      E.progress(u, u.level, int(ev.mistakes, 0, 99), !!ev.aids, Date.now());
       u.points += int(ev.pts, 0, 200000);
       if (sp.iq > u.bestIQ) u.bestIQ = sp.iq;
       u.solved++; u.level++; u.reached = Date.now();
@@ -51,7 +52,9 @@ function applyEvent(u, ev) {
     case 'use': {
       const key = ev.item === 'joker' ? 'jokers' : ev.item === 'hint' ? 'hints' : ev.item === 'life' ? 'extra' : null;
       if (!key || u[key] <= 0) return false;
-      u[key]--; return true;
+      u[key]--;
+      if (ev.item === 'hint') u.hintsUsed = (u.hintsUsed || 0) + 1;
+      return true;
     }
     case 'name': return false;   // Namen prüft sync.js gegen die Liste der vergebenen Namen
     case 'time': {
@@ -69,22 +72,25 @@ function applyEvent(u, ev) {
 // vom Server unterschriebene Kopie und spielt sie beim nächsten Besuch wieder ein. -----
 const KEEP_DAYS = 30, KEEP_SEC = KEEP_DAYS * 24 * 3600;
 const SNAP_V1 = ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'skipped', 'points', 'bestIQ', 'created', 'reached'];
-const SNAP_FIELDS = SNAP_V1.concat(E.STAT_KEYS);
+const SNAP_V2 = SNAP_V1.concat(['streak', 'bestStreak', 'cleanRun', 'bestClean', 'cleanTotal', 'bosses', 'extremeNoAid', 'maxN', 'playtime', 'maxCoins']);
+const SNAP_FIELDS = SNAP_V1.concat(E.STAT_KEYS, ['ach']);
+const TEXT_FIELDS = { name: 1, ach: 1 };
 function secret() {
   const env = process.env;
   return env.PANDOKU_SECRET || crypto.createHash('sha256').update('pandoku-sig:' + (env.REDIS_URL || env.KV_URL || env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN || 'dev')).digest('hex');
 }
-function snapshot(u) { const o = { v: 2 }; SNAP_FIELDS.forEach((k) => { o[k] = u[k] == null ? 0 : u[k]; }); return o; }
+function snapshot(u) { const o = { v: 3 }; SNAP_FIELDS.forEach((k) => { o[k] = u[k] == null ? (TEXT_FIELDS[k] ? '' : 0) : u[k]; }); return o; }
 function sign(pub, snap) { return crypto.createHmac('sha256', secret()).update(pub + '|' + JSON.stringify(snap)).digest('hex').slice(0, 40); }
 function fromSnapshot(pub, restore) {
   if (!restore || typeof restore !== 'object' || !restore.snap || typeof restore.sig !== 'string') return null;
-  const v = restore.snap.v === 2 ? 2 : 1, fields = v === 2 ? SNAP_FIELDS : SNAP_V1;   // alte Kopien bleiben gültig
+  const v = restore.snap.v === 3 ? 3 : restore.snap.v === 2 ? 2 : 1, fields = v === 3 ? SNAP_FIELDS : v === 2 ? SNAP_V2 : SNAP_V1;   // alte Kopien bleiben gültig
   const snap = {}; snap.v = v;
   fields.forEach((k) => { snap[k] = restore.snap[k]; });
   const want = sign(pub, snap);
   if (want.length !== restore.sig.length || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(restore.sig))) return null;
   const u = newUser(snap.name);
-  fields.forEach((k) => { if (k !== 'name') u[k] = Number(snap[k]) || 0; });
+  fields.forEach((k) => { if (!TEXT_FIELDS[k]) u[k] = Number(snap[k]) || 0; });
+  if (v === 3) u.ach = /^[a-z0-9,]*$/.test(String(snap.ach || '')) ? String(snap.ach || '') : '';
   u.name = cleanName(snap.name);
   return u;
 }
@@ -134,10 +140,41 @@ async function claimFree(store, pub, name) {
   }
   return null;
 }
+// ----- Ein Level, für alle gleich: feste Liste (1 bis 1000), danach einmal gebaut und in Redis gemerkt -----
+let LIST = null;
+function list() {
+  if (LIST) return LIST;
+  try { LIST = require('./level-list.json'); } catch (e) { LIST = { v: -1, items: {} }; }
+  if (LIST.v !== E.VERSION) LIST = { v: E.VERSION, items: {} };
+  return LIST;
+}
+const memCanon = new Map();
+async function canonLevel(store, level) {
+  level = Math.floor(level);
+  if (!(level >= 1)) return null;
+  const it = list().items[level];
+  if (it) return { fp: it[0], sol: it[1].split('.').map((x) => parseInt(x, 36)) };
+  if (memCanon.has(level)) return memCanon.get(level);
+  const key = 'lv:' + E.VERSION;
+  const [raw] = await store.exec([['HGET', key, String(level)]]);
+  let canon = null;
+  if (raw) { try { canon = JSON.parse(raw); } catch (e) { canon = null; } }
+  if (!canon) {
+    const g = E.generate(level);
+    canon = { fp: E.fingerprint(g.n, g.reg), sol: g.sol };
+    await store.exec([['HSETNX', key, String(level), JSON.stringify(canon)]]);
+    const [again] = await store.exec([['HGET', key, String(level)]]);   // falls zwei gleichzeitig gebaut haben: das gespeicherte gilt
+    try { canon = JSON.parse(again) || canon; } catch (e) { /* bleibt */ }
+  }
+  memCanon.set(level, canon);
+  return canon;
+}
+const sameSol = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+
 const statsOf = (u) => JSON.stringify({ s: u.solved || 0, t: u.playtime || 0, b: u.bestStreak || 0, a: E.achievementCount(u), iq: u.bestIQ || 0 });
 
 const scoreOf = (u) => u.level + (1 - Math.min(u.reached || u.created, 3.9e12) / 4e12);
-const publicState = (u) => Object.assign({ name: u.name, level: u.level, coins: u.coins, jokers: u.jokers, hints: u.hints, skips: u.skips || 0, extra: u.extra,
+const publicState = (u) => Object.assign({ ach: u.ach || '', name: u.name, level: u.level, coins: u.coins, jokers: u.jokers, hints: u.hints, skips: u.skips || 0, extra: u.extra,
   solved: u.solved, skipped: u.skipped, points: u.points, bestIQ: u.bestIQ }, E.stats(u));
 
 async function readBody(req) {
@@ -157,4 +194,4 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-module.exports = { validId, pubOf, cleanName, newUser, applyEvent, scoreOf, publicState, readBody, send, KEEP_SEC, snapshot, sign, fromSnapshot, sweep, claimName, claimFree, releaseName, statsOf };
+module.exports = { canonLevel, sameSol, validId, pubOf, cleanName, newUser, applyEvent, scoreOf, publicState, readBody, send, KEEP_SEC, snapshot, sign, fromSnapshot, sweep, claimName, claimFree, releaseName, statsOf };

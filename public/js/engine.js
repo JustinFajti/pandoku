@@ -119,10 +119,12 @@
     return { base: sp.pay, clean: clean, noAid: noAid, penalty: pen, streak: st, total: total };
   }
   // ---------- Statistik, Serie und Erfolge (gleich auf Gerät und Server) ----------
-  var STAT_KEYS = ['streak', 'bestStreak', 'cleanRun', 'bestClean', 'cleanTotal', 'bosses', 'extremeNoAid', 'maxN', 'playtime', 'maxCoins'];
+  var STAT_KEYS = ['streak', 'bestStreak', 'cleanRun', 'bestClean', 'cleanTotal', 'bosses', 'extremeNoAid', 'maxN', 'playtime', 'maxCoins',
+    'noAid', 'hardDone', 'hintsUsed', 'days', 'lastDay'];
   function stats(u) { var o = {}; for (var i = 0; i < STAT_KEYS.length; i++) o[STAT_KEYS[i]] = Math.max(0, Math.floor(Number(u[STAT_KEYS[i]]) || 0)); return o; }
+  function touchDay(u, now) { var d = Math.floor((now || Date.now()) / 864e5); if (d !== (u.lastDay | 0)) { u.days = (u.days | 0) + 1; u.lastDay = d; } }
   // Level geschafft: Statistik fortschreiben und Coins berechnen. Ändert u direkt.
-  function progress(u, level, mistakes, aids) {
+  function progress(u, level, mistakes, aids, now) {
     var sp = spec(level), ok = (mistakes | 0) < RULES.lives, clean = (mistakes | 0) === 0, st = stats(u), k;
     st.streak = ok ? st.streak + 1 : 0;
     st.bestStreak = Math.max(st.bestStreak, st.streak);
@@ -131,43 +133,100 @@
     if (clean) st.cleanTotal++;
     if (sp.boss) st.bosses++;
     if (sp.tier === 'E' && !aids && ok) st.extremeNoAid++;
+    if (!aids) st.noAid++;
+    if (sp.tier === 'S' || sp.tier === 'E') st.hardDone++;
     st.maxN = Math.max(st.maxN, sp.n);
     var rw = reward(sp, mistakes, aids, st.streak);
     for (k in st) u[k] = st[k];
+    touchDay(u, now);
     u.coins = (u.coins | 0) + rw.total;
     u.maxCoins = Math.max(u.maxCoins | 0, u.coins);
     return rw;
   }
   function breakStreak(u) { u.streak = 0; u.cleanRun = 0; }
   var H = 3600;
+  // 50 Erfolge. coins = Belohnung, die einmalig gutgeschrieben wird.
+  function A(id, name, key, goal, coins, text, more) { return { id: id, name: name, key: key, goal: goal, coins: coins, text: text, more: more }; }
   var ACHIEVEMENTS = [
-    { id: 'first', name: 'Erster Bambus', text: 'Schaffe dein erstes Level.', key: 'solved', goal: 1 },
-    { id: 'ten', name: 'Warmgelaufen', text: 'Schaffe 10 Level.', key: 'solved', goal: 10 },
-    { id: 'fifty', name: 'Fleißiger Panda', text: 'Schaffe 50 Level.', key: 'solved', goal: 50 },
-    { id: 'twohundred', name: 'Bambuswald', text: 'Schaffe 200 Level.', key: 'solved', goal: 200 },
-    { id: 'thousand', name: 'Legende', text: 'Schaffe 1.000 Level.', key: 'solved', goal: 1000 },
-    { id: 'clean1', name: 'Sauber', text: 'Schaffe ein Level ohne Fehler.', key: 'cleanTotal', goal: 1 },
-    { id: 'clean3', name: 'Ruhige Pfote', text: 'Schaffe 3 Level hintereinander ohne Fehler.', key: 'bestClean', goal: 3 },
-    { id: 'clean10', name: 'Fehlerlos', text: 'Schaffe 10 Level hintereinander ohne Fehler.', key: 'bestClean', goal: 10 },
-    { id: 'streak5', name: 'In Fahrt', text: 'Erreiche eine Serie von 5 Leveln.', key: 'bestStreak', goal: 5 },
-    { id: 'streak25', name: 'Nicht zu stoppen', text: 'Erreiche eine Serie von 25 Leveln.', key: 'bestStreak', goal: 25 },
-    { id: 'boss', name: 'Boss besiegt', text: 'Schaffe ein Boss-Level.', key: 'bosses', goal: 1 },
-    { id: 'boss10', name: 'Boss-Jäger', text: 'Schaffe 10 Boss-Level.', key: 'bosses', goal: 10 },
-    { id: 'extreme', name: 'Extrem stark', text: 'Schaffe ein extremes Level ohne Joker und Tipp.', key: 'extremeNoAid', goal: 1 },
-    { id: 'big12', name: 'Großes Feld', text: 'Schaffe ein Feld mit 12 × 12.', key: 'maxN', goal: 12 },
-    { id: 'big20', name: 'Riesenfeld', text: 'Schaffe ein Feld mit 20 × 20.', key: 'maxN', goal: 20 },
-    { id: 'iq200', name: 'Kluges Köpfchen', text: 'Schaffe ein Level mit IQ 200.', key: 'bestIQ', goal: 200 },
-    { id: 'hour', name: 'Eine Stunde', text: 'Spiele insgesamt eine Stunde.', key: 'playtime', goal: H },
-    { id: 'tenhours', name: 'Treuer Panda', text: 'Spiele insgesamt 10 Stunden.', key: 'playtime', goal: 10 * H },
-    { id: 'saver', name: 'Sparschwein', text: 'Habe 1.000 Coins auf einmal.', key: 'maxCoins', goal: 1000 }
+    A('s1', 'Erster Bambus', 'solved', 1, 10, 'Schaffe dein erstes Level.', 'Jeder Panda fängt klein an. Setz alle Pandas richtig und das erste Level ist geschafft.'),
+    A('s5', 'Warmgelaufen', 'solved', 5, 15, 'Schaffe 5 Level.', 'Fünf gelöste Level. Übersprungene zählen nicht mit.'),
+    A('s10', 'Bambusknabberer', 'solved', 10, 25, 'Schaffe 10 Level.', 'Zehn gelöste Level. Du hast den Dreh raus.'),
+    A('s25', 'Fleißiger Panda', 'solved', 25, 40, 'Schaffe 25 Level.', '25 gelöste Level. Ab jetzt werden die Felder langsam größer.'),
+    A('s50', 'Halbes Hundert', 'solved', 50, 70, 'Schaffe 50 Level.', '50 gelöste Level. Übersprungene zählen nicht mit.'),
+    A('s100', 'Hundert Pandas', 'solved', 100, 120, 'Schaffe 100 Level.', '100 gelöste Level, das sind weit über 700 gesetzte Pandas.'),
+    A('s250', 'Bambuswald', 'solved', 250, 250, 'Schaffe 250 Level.', '250 gelöste Level. Ein ganzer Wald voller Pandas.'),
+    A('s500', 'Pandameister', 'solved', 500, 450, 'Schaffe 500 Level.', '500 gelöste Level. Nur wenige kommen so weit.'),
+    A('s1000', 'Legende', 'solved', 1000, 800, 'Schaffe 1.000 Level.', 'Tausend gelöste Level. Ein echter Pandoku-Profi.'),
+    A('l25', 'Unterwegs', 'level', 25, 30, 'Erreiche Level 25.', 'Erreiche Level 25. Hier zählt jedes Level, auch übersprungene.'),
+    A('l100', 'Weit gekommen', 'level', 100, 120, 'Erreiche Level 100.', 'Erreiche Level 100. Ab hier warten Felder mit 11 × 11 und mehr.'),
+    A('l500', 'Gipfelstürmer', 'level', 500, 500, 'Erreiche Level 500.', 'Erreiche Level 500. Die Felder sind hier schon riesig.'),
+    A('c1', 'Sauber', 'cleanTotal', 1, 10, 'Schaffe ein Level ohne Fehler.', 'Kein falscher Panda, kein verlorener Bambushalm: ein Level ganz ohne Fehler.'),
+    A('c10', 'Sorgfältig', 'cleanTotal', 10, 30, 'Schaffe 10 Level ohne Fehler.', 'Zehn Level ohne einen einzigen Fehler. Sie müssen nicht hintereinander sein.'),
+    A('c50', 'Genau hingeschaut', 'cleanTotal', 50, 90, 'Schaffe 50 Level ohne Fehler.', '50 Level ohne Fehler, egal in welcher Reihenfolge.'),
+    A('c200', 'Adlerauge', 'cleanTotal', 200, 300, 'Schaffe 200 Level ohne Fehler.', '200 fehlerfreie Level. Du übersiehst nichts.'),
+    A('r3', 'Ruhige Pfote', 'bestClean', 3, 20, 'Schaffe 3 Level hintereinander ohne Fehler.', 'Drei Level am Stück, und in keinem ein Fehler. Ein Fehler setzt die Zählung zurück.'),
+    A('r5', 'Konzentriert', 'bestClean', 5, 40, 'Schaffe 5 Level hintereinander ohne Fehler.', 'Fünf fehlerfreie Level am Stück.'),
+    A('r10', 'Fehlerlos', 'bestClean', 10, 80, 'Schaffe 10 Level hintereinander ohne Fehler.', 'Zehn fehlerfreie Level am Stück.'),
+    A('r25', 'Unfehlbar', 'bestClean', 25, 250, 'Schaffe 25 Level hintereinander ohne Fehler.', '25 fehlerfreie Level am Stück. Respekt.'),
+    A('st5', 'In Fahrt', 'bestStreak', 5, 25, 'Erreiche eine Serie von 5 Leveln.', 'Schaffe 5 Level in Folge, ohne zu skippen und ohne alle Bambushalme zu verlieren.'),
+    A('st10', 'Auf einer Welle', 'bestStreak', 10, 50, 'Erreiche eine Serie von 10 Leveln.', 'Zehn Level in Folge, ohne Skip und ohne alle Bambushalme zu verlieren.'),
+    A('st25', 'Nicht zu stoppen', 'bestStreak', 25, 120, 'Erreiche eine Serie von 25 Leveln.', '25 Level in Folge, ohne Skip und ohne alle Bambushalme zu verlieren.'),
+    A('st50', 'Dauerläufer', 'bestStreak', 50, 250, 'Erreiche eine Serie von 50 Leveln.', '50 Level in Folge, ohne Skip und ohne alle Bambushalme zu verlieren.'),
+    A('st100', 'Unaufhaltsam', 'bestStreak', 100, 600, 'Erreiche eine Serie von 100 Leveln.', '100 Level in Folge. Eine echte Panda-Ausdauer.'),
+    A('b1', 'Boss besiegt', 'bosses', 1, 30, 'Schaffe ein Boss-Level.', 'Jedes 10. Level ist ein Boss-Level: etwas größer und besonders schwer.'),
+    A('b5', 'Boss-Jäger', 'bosses', 5, 60, 'Schaffe 5 Boss-Level.', 'Fünf Boss-Level geschafft.'),
+    A('b10', 'Boss-Schreck', 'bosses', 10, 120, 'Schaffe 10 Boss-Level.', 'Zehn Boss-Level geschafft.'),
+    A('b50', 'Boss der Bosse', 'bosses', 50, 450, 'Schaffe 50 Boss-Level.', '50 Boss-Level geschafft. Die Bosse fürchten dich.'),
+    A('h10', 'Harte Nuss', 'hardDone', 10, 50, 'Schaffe 10 schwere oder extreme Level.', 'Zehn Level der Stufe „Schwer“ oder „Extrem“ geschafft, mit oder ohne Hilfe.'),
+    A('h50', 'Knobelprofi', 'hardDone', 50, 150, 'Schaffe 50 schwere oder extreme Level.', '50 Level der Stufe „Schwer“ oder „Extrem“ geschafft.'),
+    A('e1', 'Extrem stark', 'extremeNoAid', 1, 50, 'Schaffe ein extremes Level ohne Joker und Tipp.', 'Ein Level der Stufe „Extrem“, ganz ohne Joker und ohne Tipp. Nur du und die Logik.'),
+    A('e10', 'Extrem-Experte', 'extremeNoAid', 10, 200, 'Schaffe 10 extreme Level ohne Joker und Tipp.', 'Zehn extreme Level ohne Joker und ohne Tipp.'),
+    A('n25', 'Selbst gemacht', 'noAid', 25, 40, 'Schaffe 25 Level ohne Joker und Tipp.', '25 Level ganz ohne Joker und Tipp. Freie Tipps für vergessene X zählen nicht als Hilfe.'),
+    A('n100', 'Ohne Hilfe', 'noAid', 100, 160, 'Schaffe 100 Level ohne Joker und Tipp.', '100 Level ohne Joker und ohne Tipp.'),
+    A('f12', 'Großes Feld', 'maxN', 12, 40, 'Schaffe ein Feld mit 12 × 12.', 'Löse ein Level mit mindestens 12 × 12 Feldern und 12 Farben.'),
+    A('f20', 'Riesenfeld', 'maxN', 20, 150, 'Schaffe ein Feld mit 20 × 20.', 'Löse ein Level mit mindestens 20 × 20 Feldern und 20 Farben.'),
+    A('f30', 'Gigantisch', 'maxN', 30, 800, 'Schaffe ein Feld mit 30 × 30.', 'Löse eines der größten Felder: 30 × 30 mit 30 Farben.'),
+    A('iq200', 'Kluges Köpfchen', 'bestIQ', 200, 50, 'Schaffe ein Level mit IQ 200.', 'Löse ein Level, das mit IQ 200 oder mehr bewertet ist.'),
+    A('iq300', 'Superhirn', 'bestIQ', 300, 150, 'Schaffe ein Level mit IQ 300.', 'Löse ein Level mit IQ 300 oder mehr.'),
+    A('iq500', 'Genie', 'bestIQ', 500, 500, 'Schaffe ein Level mit IQ 500.', 'Löse ein Level mit IQ 500 oder mehr.'),
+    A('t1', 'Eine Stunde', 'playtime', H, 30, 'Spiele insgesamt eine Stunde.', 'Gezählt wird die Zeit, in der Pandoku offen ist und du spielst.'),
+    A('t5', 'Gemütlicher Nachmittag', 'playtime', 5 * H, 90, 'Spiele insgesamt 5 Stunden.', 'Fünf Stunden Pandoku insgesamt.'),
+    A('t24', 'Ein ganzer Tag', 'playtime', 24 * H, 350, 'Spiele insgesamt 24 Stunden.', 'Zusammengerechnet einen ganzen Tag Pandoku.'),
+    A('d3', 'Wiederkehrer', 'days', 3, 15, 'Schaffe an 3 Tagen ein Level.', 'Schaffe an drei verschiedenen Tagen mindestens ein Level. Sie müssen nicht hintereinander sein.'),
+    A('d7', 'Eine Woche Bambus', 'days', 7, 40, 'Schaffe an 7 Tagen ein Level.', 'Schaffe an sieben verschiedenen Tagen mindestens ein Level.'),
+    A('d30', 'Treuer Panda', 'days', 30, 200, 'Schaffe an 30 Tagen ein Level.', 'Schaffe an 30 verschiedenen Tagen mindestens ein Level.'),
+    A('m1000', 'Sparschwein', 'maxCoins', 1000, 40, 'Habe 1.000 Coins auf einmal.', 'Spare 1.000 Coins an. Ausgeben darfst du sie danach natürlich.'),
+    A('tip1', 'Kleiner Schubs', 'hintsUsed', 1, 5, 'Nutze deinen ersten Tipp.', 'Ein Tipp zeigt dir den nächsten logischen Schritt mit Erklärung. Probier ihn einmal aus.'),
+    A('a25', 'Sammler', 'achCount', 25, 250, 'Hole 25 andere Erfolge.', 'Schalte 25 der anderen Erfolge frei.')
   ];
+  function claimedList(u) { return String(u.ach || '').split(',').filter(Boolean); }
   function achievements(u) {
+    var got = claimedList(u);
     return ACHIEVEMENTS.map(function (a) {
-      var have = Math.max(0, Number(u[a.key]) || 0);
-      return { id: a.id, name: a.name, text: a.text, goal: a.goal, have: Math.min(have, a.goal), done: have >= a.goal, time: a.key === 'playtime' };
+      var raw = a.key === 'achCount' ? got.filter(function (id) { return id !== a.id; }).length : Number(u[a.key]) || 0;
+      var claimed = got.indexOf(a.id) >= 0, have = Math.max(0, raw);
+      return { id: a.id, name: a.name, text: a.text, more: a.more, goal: a.goal, coins: a.coins, have: Math.min(have, a.goal),
+        done: claimed || have >= a.goal, claimed: claimed, time: a.key === 'playtime' };
     });
   }
-  function achievementCount(u) { return achievements(u).filter(function (a) { return a.done; }).length; }
+  // Neu erreichte Erfolge abhaken und ihre Coins gutschreiben. Liefert die neuen Erfolge.
+  function claimAchievements(u) {
+    var out = [], more = true;
+    while (more) {
+      more = false;
+      var list = achievements(u);
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        if (a.claimed || !a.done) continue;
+        u.ach = (u.ach ? String(u.ach) : ',') + a.id + ',';
+        u.coins = (u.coins | 0) + a.coins;
+        u.maxCoins = Math.max(u.maxCoins | 0, u.coins);
+        out.push(a); more = true;
+      }
+    }
+    return out;
+  }
+  function achievementCount(u) { return claimedList(u).length; }
   // Name: höchstens 10 Zeichen, keine Steuerzeichen, kein HTML
   function cleanName(name) {
     var s = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -613,6 +672,13 @@
     return { v: VERSION, level: level, n: n, reg: reg, sol: sol0, attempt: -1, strength: 0, hardAdds: 0, kicks: 0 };
   }
 
+  // Fingerabdruck eines Levels: gleiche Farbfelder ergeben überall denselben Code
+  function fingerprint(n, reg) {
+    var h = 2166136261 ^ n;
+    for (var i = 0; i < reg.length; i++) { h ^= reg[i] + 1; h = Math.imul(h, 16777619); }
+    return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+  }
+
   // ---------- Tipps: nächster logischer Schritt aus dem aktuellen Stand ----------
   // blocked: 1 = dort steht ein X vom Spieler. queens: Liste der Felder mit Panda.
   var WEIGHTS = { fixx: 0, single: 1, line: 3, range: 6, kill: 5, chain: 12, deep: 25, reveal: 60 };
@@ -790,9 +856,9 @@
 
   return {
     VERSION: VERSION, RULES: RULES, TIER_NAMES: TIER_NAMES, MAX_N: MAX_N,
-    streakBonus: streakBonus, progress: progress, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
+    streakBonus: streakBonus, progress: progress, claimAchievements: claimAchievements, touchDay: touchDay, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
     ACHIEVEMENTS: ACHIEVEMENTS, achievements: achievements, achievementCount: achievementCount, cleanName: cleanName, nameKey: nameKey,
     spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
-    generate: generate, hint: hint, rate: rate, countSolutions: countSolutions
+    generate: generate, fingerprint: fingerprint, hint: hint, rate: rate, countSolutions: countSolutions
   };
 });

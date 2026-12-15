@@ -192,7 +192,14 @@
     ell(0, 0, 38, 33); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
     fillEll(-15 + f, 0, 10.5, 13.2, gDark(-15 + f, 0, 13), 0.38); fillEll(15 + f, 0, 10.5, 13.2, gDark(15 + f, 0, 13), -0.38);   // Augenflecken
     var ey = -1 + p.lookY * 1.2, kind = p.blink && p.eyes === 'open' ? 'closed' : p.eyes;
-    eye(-13.5 + f * 1.08, ey, p, kind); eye(13.5 + f * 1.08, ey, p, kind);
+    fillEll(-27 + lk * 3, 12, 6, 4.4, 'rgba(245, 163, 181, .95)'); fillEll(27 + lk * 3, 12, 6, 4.4, 'rgba(245, 163, 181, .95)');   // Bäckchen
+    eye(-13.5 + f * 1.08, ey, p, kind); eye(13.5 + f * 1.08, ey, p, p.wink ? 'happy' : kind);
+    if (p.brows) {                                         // Brauen: erschrocken hoch, traurig schräg
+      c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 2.6; c.beginPath();
+      if (p.brows === 'sad') { c.moveTo(-23, -14); c.lineTo(-11, -19); c.moveTo(23, -14); c.lineTo(11, -19); }
+      else { c.moveTo(-22, -17); c.quadraticCurveTo(-16, -23, -9, -18.5); c.moveTo(22, -17); c.quadraticCurveTo(16, -23, 9, -18.5); }
+      c.stroke();
+    }
     var mx = f * 1.2, my = 17, m = p.mouth, op = p.mouthOpen;
     fillEll(mx * 0.9, 18.6, 12.4 + ch, 9 + ch * 0.6, 'rgba(120, 114, 146, .55)');                // Schnauze mit Schatten
     fillEll(mx * 0.9, 16.4, 12 + ch, 8.8 + ch * 0.6, WHITE);
@@ -205,11 +212,14 @@
     } else if (m === 'open') { var ry = 1.4 + op * 5; fillEll(mx, my + 1.5 + ry * 0.5, 4.8, ry, INK); if (ry > 3.2) fillEll(mx, my + 2 + ry, 3, 1.7, TONGUE);
     } else if (m === 'yawn') { var yy = 2 + op * 8; fillEll(mx, my + 2 + yy * 0.5, 6.4, yy, INK); if (yy > 4) fillEll(mx, my + 2 + yy * 1.1, 4, 2.4, TONGUE);
     } else if (m === 'chew') { fillEll(mx + Math.sin(p.chew * 3) * 1.2, my + 2.4, 4, 1.5 + p.chew * 2.2, INK);
+    } else if (m === 'frown') {
+      c.beginPath(); c.moveTo(mx - 6, my + 4); c.quadraticCurveTo(mx, my - 1.5, mx + 6, my + 4); c.strokeStyle = INK; c.lineWidth = 2.3; c.stroke();
     } else if (m === 'flat') { c.beginPath(); c.moveTo(mx - 3, my + 2); c.lineTo(mx + 3, my + 2); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
     } else {
       c.beginPath(); c.moveTo(mx, 14); c.lineTo(mx, my + 0.6); c.moveTo(mx - 6, my); c.quadraticCurveTo(mx - 3, my + 4.6, mx, my + 0.6); c.quadraticCurveTo(mx + 3, my + 4.6, mx + 6, my);
       c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
     }
+    if (p.tear) { c.beginPath(); c.moveTo(-25, 8); c.quadraticCurveTo(-29, 15, -25, 17); c.quadraticCurveTo(-21, 15, -25, 8); c.fillStyle = '#6BB8F0'; c.fill(); }
     c.restore();
   }
   function arm(side, S, Hn, shoot) {
@@ -660,6 +670,22 @@
     },
     setName: function (n) { userName = String(n || '').slice(0, 12); },
     tap: function () { tapped(performance.now() / 1000); if (running && !raf) raf = requestAnimationFrame(render); },
+    // Nur das Gesicht als Pixelbild (für die Symbole im Spiel). Liefert PNG als data-URL und die Größe.
+    _face: function (o, fs) {
+      o = o || {}; fs = fs || 0.9;
+      var p = basePose(0); p.breath = 0; p.look = o.look || 0; p.lookY = o.lookY || 0; p.eyes = o.eyes || 'open'; p.mouth = o.mouth || 'smile';
+      p.mouthOpen = o.open || 0; p.wink = !!o.wink; p.brows = o.brows || false; p.tear = !!o.tear; p.blink = !!o.blink;
+      c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
+      c.save(); c.translate(W / 2, H / 2 + 2); c.scale(fs, fs); drawHead(p, 0, 0, 1); c.restore();
+      grab(false, 0, 0);
+      var x0 = LW, y0 = LH, x1 = -1, y1 = -1, x, y;
+      for (y = 0; y < LH; y++) for (x = 0; x < LW; x++) if (O32[y * LW + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      var box = o.box || [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+      lctx.putImageData(out, 0, 0);
+      var cv = document.createElement('canvas'); cv.width = box[2]; cv.height = box[3];
+      cv.getContext('2d').drawImage(low, box[0], box[1], box[2], box[3], 0, 0, box[2], box[3]);
+      return { url: cv.toDataURL('image/png'), box: box };
+    },
     // für Tests: ein bestimmtes Bild zeichnen (auf Wunsch mitten in einer Reaktion) und die Schrittzeiten abfragen
     _draw: function (t, kind, since) {
       running = false; if (raf) cancelAnimationFrame(raf); raf = 0; resize();

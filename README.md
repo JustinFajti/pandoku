@@ -82,7 +82,14 @@ pandoku.vorschau()     // öffnet die Level-Vorschau
 
 Preise, Coins pro Level, Serien-Bonus und Namenslänge stehen in `public/js/engine.js` unter `RULES`.
 Die Stufen (Level-Bereiche, Feldgröße bis 30 × 30, IQ) stehen dort unter `STAGES`, die Erfolge unter `ACHIEVEMENTS`.
-Wichtig: Wer die Level-Erzeugung ändert, ändert alle Level. Dann `VERSION` in derselben Datei erhöhen und `node tools-preview.js` ausführen.
+Wichtig: Wer die Level-Erzeugung ändert, ändert alle Level. Dann `VERSION` in derselben Datei erhöhen und `node tools-preview.js` sowie `node tools-levels.js` ausführen.
+
+## Gleiche Level für alle
+
+Jedes Level wird aus seiner Nummer gebaut, ohne Zufall von außen und nur mit Rechenschritten, die in jedem Browser exakt gleich sind.
+Level 5 ist also bei jedem Spieler dasselbe Level. Zur Sicherheit steht in `server/level-list.json` eine feste Liste der Level 1 bis 1000
+(Fingerabdruck und Lösung). Höhere Level baut der Server einmal und merkt sie sich in Redis. Jedes geschaffte Level wird damit verglichen:
+Passt es nicht, zählt es nicht. So ist die Bestenliste fair.
 
 ## Schutz gegen Schummeln
 

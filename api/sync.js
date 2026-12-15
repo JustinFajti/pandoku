@@ -2,6 +2,7 @@
 // Konto laden, anlegen oder wiederherstellen und Spiel-Ereignisse (Level geschafft, Skip, Kauf, Name …) einspielen.
 const store = require('../server/store');
 const L = require('../server/logic');
+const E = require('../public/js/engine.js');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return L.send(res, 405, { error: 'method' });
@@ -9,7 +10,16 @@ module.exports = async function handler(req, res) {
   const body = await L.readBody(req);
   if (!L.validId(body.id)) return L.send(res, 400, { error: 'bad_id' });
   const pub = L.pubOf(body.id), key = 'u:' + pub, lock = 'lock:' + pub;
-  const events = Array.isArray(body.events) ? body.events.slice(0, 40) : [];
+  const events = (Array.isArray(body.events) ? body.events.slice(0, 40) : []).filter((ev) => ev && typeof ev === 'object');
+  // Geschaffte Level mit dem einen, für alle gleichen Level vergleichen (vor der Sperre, große Level brauchen kurz)
+  for (const ev of events) {
+    delete ev.canonOk;
+    if (ev.t !== 'complete') continue;
+    try {
+      const canon = await L.canonLevel(store, ev.level);
+      ev.canonOk = !!canon && L.sameSol(ev.sol, canon.sol) && (!ev.fp || ev.v !== E.VERSION || ev.fp === canon.fp);
+    } catch (e) { /* ohne Vergleich: die normale Lösungsprüfung greift */ }
+  }
   try {
     const [got] = await store.exec([['SET', lock, '1', 'NX', 'PX', '8000']]);
     if (got === null) return L.send(res, 409, { error: 'busy' });
@@ -38,6 +48,7 @@ module.exports = async function handler(req, res) {
           results.push(ok);
         } else results.push(L.applyEvent(user, ev));
       }
+      E.claimAchievements(user);   // erreichte Erfolge zahlen ihre Coins aus
       user.updated = Date.now();
       const snap = L.snapshot(user);
       const [, , , , , , rank, total] = await store.exec([

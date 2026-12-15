@@ -19,14 +19,23 @@ function call(handler, body) {
   // falsche Lösung wird abgelehnt
   r = await call(sync, { id: A, events: [{ t: 'complete', level: 1, sol: [0, 1, 2, 3, 4], mistakes: 0, aids: false }] });
   assert.deepEqual(r.json.results, [false]); assert.equal(r.json.state.level, 1);
+  // falscher Fingerabdruck (anderes Level als bei allen anderen) wird abgelehnt
+  const g1 = E.generate(1);
+  r = await call(sync, { id: A, events: [{ t: 'complete', level: 1, sol: g1.sol, fp: 'deadbeef', v: E.VERSION, mistakes: 0, aids: false }] });
+  assert.deepEqual(r.json.results, [false], 'fremdes Level abgelehnt'); assert.equal(r.json.state.level, 1);
   // richtige Lösung: Level 1 und 2 in einem Rutsch, dann Skip, Kauf, Name
-  const ev = [1, 2].map((lv) => ({ t: 'complete', level: lv, sol: E.generate(lv).sol, mistakes: 0, aids: false, pts: 500 }));
+  const ev = [1, 2].map((lv) => { const g = E.generate(lv); return { t: 'complete', level: lv, sol: g.sol, fp: E.fingerprint(g.n, g.reg), v: E.VERSION, mistakes: 0, aids: false, pts: 500 }; });
   r = await call(sync, { id: A, events: ev.concat([{ t: 'skip', level: 3 }, { t: 'buy', item: 'pack' }, { t: 'use', item: 'hint' }, { t: 'name', name: 'Justin' }]) });
   assert.deepEqual(r.json.results, [true, true, true, false, true, true]);
-  const mirror = { coins: 0 }; E.progress(mirror, 1, 0, false); E.progress(mirror, 2, 0, false);
-  const pay = mirror.coins; // Skip kam aus dem Vorrat; Level 2 bringt schon Serien-Bonus
+  // gleiche Rechnung wie der Server: zwei Level, Skip, Tipp benutzt, dann Erfolge auszahlen
+  const mirror = { coins: 0, level: 1, solved: 0 };
+  [1, 2].forEach((lv) => { mirror.solved++; E.progress(mirror, lv, 0, false); if (E.spec(lv).iq > (mirror.bestIQ || 0)) mirror.bestIQ = E.spec(lv).iq; mirror.level++; });
+  E.breakStreak(mirror); mirror.level++; mirror.hintsUsed = 1;
+  E.claimAchievements(mirror);
+  const pay = mirror.coins;
+  assert.ok(String(mirror.ach).includes(',s1,') && String(mirror.ach).includes(',tip1,'), 'Erfolge ausgezahlt');
   assert.ok(E.streakBonus(2) > 0);
-  assert.equal(r.json.state.level, 4); assert.equal(r.json.state.coins, pay); assert.equal(r.json.state.skips, 0); assert.equal(r.json.state.hints, 2); assert.equal(r.json.state.name, 'Justin');
+  assert.equal(r.json.state.level, 4); assert.equal(r.json.state.coins, pay); assert.equal(r.json.state.ach, mirror.ach); assert.equal(r.json.state.skips, 0); assert.equal(r.json.state.hints, 2); assert.equal(r.json.state.name, 'Justin');
   // Skip ohne Vorrat nur mit genug Coins, nie ins Minus
   let skips = 0;
   for (let i = 0; i < 12; i++) { const s = await call(sync, { id: A, events: [{ t: 'skip', level: 4 + skips }] }); if (s.json.results[0]) skips++; }
