@@ -123,53 +123,9 @@
     <h1 class="wordmark" aria-label="Pandoku">Pand<svg aria-hidden="true"><use href="#i-panda"/></svg>ku</h1>
 
     <div class="stage">
-      <div class="mascot-wrap">
-      <div class="bubble" aria-hidden="true">
-        <svg viewBox="0 0 40 40"><path d="M17 36V6" stroke="#5FA04E" stroke-width="7" stroke-linecap="round"/><path d="M13.5 15h7M13.5 25h7" stroke="#3F7A33" stroke-width="2.4" stroke-linecap="round"/><path d="M20 11c6-6 13-6 16-4-4 3-10 5-16 4z" fill="#7CC37A"/><path d="M19 21c5 1 10 4 12 8-5 0-9-3-12-8z" fill="#7CC37A"/></svg>
-      </div>
-      <button class="mascot-btn" id="mascot" aria-label="Panda streicheln">
-        <svg class="mascot" viewBox="0 0 240 250" aria-hidden="true">
-          <ellipse class="m-shadow" cx="120" cy="238" rx="64" ry="8" fill="rgba(43,35,64,.13)"/>
-          <g class="m-all">
-            <g class="m-legs">
-              <ellipse cx="92" cy="216" rx="22" ry="21" fill="#2B2340"/>
-              <ellipse cx="148" cy="216" rx="22" ry="21" fill="#2B2340"/>
-              <ellipse class="m-pad" cx="92" cy="224" rx="10" ry="7" fill="#F5A3B5"/><ellipse class="m-pad" cx="148" cy="224" rx="10" ry="7" fill="#F5A3B5"/>
-            </g>
-            <g class="m-body">
-              <ellipse cx="120" cy="166" rx="52" ry="50" fill="#fff" stroke="#2B2340" stroke-width="3"/>
-              <path d="M84 128q36 14 72 0" fill="none" stroke="#2B2340" stroke-width="16" stroke-linecap="round"/>
-            </g>
-            <g class="m-arm-l"><rect x="60" y="124" width="27" height="72" rx="13.5" fill="#2B2340" transform="rotate(12 73 130)"/></g>
-            <g class="m-head">
-              <circle cx="80" cy="42" r="19" fill="#2B2340"/><circle cx="160" cy="42" r="19" fill="#2B2340"/>
-              <ellipse cx="120" cy="82" rx="58" ry="49" fill="#fff" stroke="#2B2340" stroke-width="3"/>
-              <ellipse cx="97" cy="80" rx="14" ry="17" transform="rotate(20 97 80)" fill="#2B2340"/>
-              <ellipse cx="143" cy="80" rx="14" ry="17" transform="rotate(-20 143 80)" fill="#2B2340"/>
-              <g class="m-eyes">
-                <ellipse cx="99" cy="80" rx="7" ry="7.5" fill="#fff"/><ellipse cx="141" cy="80" rx="7" ry="7.5" fill="#fff"/>
-                <g class="m-pupils"><circle cx="100" cy="81" r="4" fill="#2B2340"/><circle cx="142" cy="81" r="4" fill="#2B2340"/>
-                <circle cx="101.5" cy="79" r="1.4" fill="#fff"/><circle cx="143.5" cy="79" r="1.4" fill="#fff"/></g>
-              </g>
-              <ellipse cx="120" cy="98" rx="7" ry="5" fill="#2B2340"/>
-              <path class="m-smile" d="M110 108q10 9 20 0" fill="none" stroke="#2B2340" stroke-width="3" stroke-linecap="round"/>
-              <ellipse class="m-chew" cx="120" cy="110" rx="7" ry="5" fill="#2B2340"/>
-              <circle cx="80" cy="102" r="7.5" fill="#F5A3B5"/><circle cx="160" cy="102" r="7.5" fill="#F5A3B5"/>
-            </g>
-            <g class="m-arm-r">
-              <g class="m-bamboo">
-                <rect x="165" y="120" width="12" height="74" rx="6" fill="#6DB35A" stroke="#3F7A33" stroke-width="2"/>
-                <path d="M165 142h12M165 166h12" stroke="#3F7A33" stroke-width="2.4"/>
-                <path d="M177 130c10-9 22-9 28-5-7 5-17 8-28 5z" fill="#7CC37A" stroke="#3F7A33" stroke-width="1.5"/>
-                <path d="M165 154c-9-3-17 0-22 5 7 1 15 0 22-5z" fill="#7CC37A" stroke="#3F7A33" stroke-width="1.5"/>
-              </g>
-              <rect x="154" y="124" width="27" height="72" rx="13.5" fill="#2B2340" transform="rotate(-12 167 130)"/>
-            </g>
-            <g class="m-crumbs"><circle cx="128" cy="118" r="2.6" fill="#7CC37A"/><circle cx="114" cy="120" r="2.2" fill="#6DB35A"/><circle cx="124" cy="124" r="2" fill="#8FD07C"/></g>
-          </g>
-        </svg>
+      <button class="mascot-btn" id="mascot" aria-label="Panda antippen">
+        <canvas id="mascot-canvas" width="128" height="84" role="img" aria-label="Ein Panda zwischen Bambus rollt herum, setzt sich hin und isst Bambus"></canvas>
       </button>
-      </div>
     </div>
 
     <div class="home-actions">
@@ -364,6 +320,7 @@
 <div id="confetti" aria-hidden="true"></div>
 
 <script src="/js/engine.js"></script>
+<script src="/js/mascot.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>

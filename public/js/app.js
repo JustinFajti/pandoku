@@ -949,10 +949,10 @@
     show('s-home'); renderAll();
   });
   $('#b-board').addEventListener('click', function () { renderBoard(); openModal('m-board'); loadBoard(); });
+  if (window.PandokuMascot) window.PandokuMascot.mount($('#mascot-canvas'));
   $('#mascot').addEventListener('click', function () {
-    var m = this; m.classList.remove('happy'); void m.offsetWidth; m.classList.add('happy');
+    if (window.PandokuMascot) window.PandokuMascot.tap();
     sounds.place(); vibe(20);
-    setTimeout(function () { m.classList.remove('happy'); }, 650);
   });
   $('#b-next').addEventListener('click', startGame);
   $('#b-retry').addEventListener('click', retry);
