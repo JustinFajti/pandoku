@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 35 wird zu 0.3.5, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 35;
+  // Spielversion: Build 36 wird zu 0.3.6, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 36;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -18,6 +18,28 @@
     set: function (k, v) { memStore[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* voll oder gesperrt */ } }
   };
   var prefs = store.get('pandoku.prefs', { sound: true, vibe: true, music: true });
+  if (!prefs.theme) prefs.theme = 'system';
+  // ---------- Darstellung: System (Standard), Hell oder Dunkel ----------
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    var dark = prefs.theme === 'dark' || (prefs.theme === 'system' && darkQuery && darkQuery.matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#15121C' : '#F6F1EA');
+    if (window.PandokuMascot && window.PandokuMascot.setDark) window.PandokuMascot.setDark(dark);
+  }
+  if (darkQuery) { var onScheme = function () { if (prefs.theme === 'system') applyTheme(); }; if (darkQuery.addEventListener) darkQuery.addEventListener('change', onScheme); else if (darkQuery.addListener) darkQuery.addListener(onScheme); }
+  // ---------- Textgröße des Geräts: Fenster und Einstellungen wachsen mit ----------
+  function applyTextScale() {
+    var probe = document.createElement('span'), ios = window.CSS && CSS.supports && CSS.supports('font', '-apple-system-body');
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;' + (ios ? 'font:-apple-system-body;' : '');
+    probe.textContent = 'x'; document.body.appendChild(probe);
+    var sys = ios ? parseFloat(getComputedStyle(probe).fontSize) / 17 : 1;
+    probe.remove();
+    var root = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+    var ts = Math.max(1, Math.min(1.35, Math.max(sys, root)));
+    document.documentElement.style.setProperty('--ts', ts.toFixed(3));
+    document.documentElement.classList.toggle('big-text', ts > 1.02);
+  }
   if (prefs.music === undefined) prefs.music = true;
   // Erst nach dem Willkommens-Fenster (Name + Datenschutz) geht irgendetwas an den Server.
   var consent = store.get('pandoku.consent', null);
@@ -675,6 +697,7 @@
     $('#sw-sound').setAttribute('aria-checked', String(!!prefs.sound));
     $('#sw-vibe').setAttribute('aria-checked', String(!!prefs.vibe));
     $('#sw-music').setAttribute('aria-checked', String(!!prefs.music));
+    $$('#seg-theme button').forEach(function (b) { var on = b.getAttribute('data-theme') === prefs.theme; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     renderSyncState();
   }
   function renderSyncState() {
@@ -1776,6 +1799,9 @@
   $('#sw-sound').addEventListener('click', function () { toggle('sound', this); });
   $('#sw-vibe').addEventListener('click', function () { toggle('vibe', this); });
   $('#sw-music').addEventListener('click', function () { toggle('music', this); });
+  $$('#seg-theme button').forEach(function (b) {
+    b.addEventListener('click', function () { prefs.theme = b.getAttribute('data-theme'); store.set('pandoku.prefs', prefs); applyTheme(); renderSettings(); });
+  });
 
   window.addEventListener('online', sync);
   window.addEventListener('resize', function () { if (!$('#s-game').hidden && G.n && !G.loading) renderGame(); });
@@ -1859,6 +1885,8 @@
   });
 
   // ---------- Start ----------
+  applyTheme(); applyTextScale();
+  window.addEventListener('resize', applyTextScale);
   renderAll();
   show('s-home');
   if (consented()) sync(); else openWelcome('first');

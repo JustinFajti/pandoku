@@ -143,11 +143,12 @@
     for (var k = 10; k < len - 2; k += 10) { c.beginPath(); c.moveTo(x + dx * k - dy * lw / 2, y + dy * k + dx * lw / 2); c.lineTo(x + dx * k + dy * lw / 2, y + dy * k - dx * lw / 2); c.stroke(); }
     if (len > 9) { leaf(ex, ey, ang - 0.75, 13, 3.4, G2, G3); leaf(ex, ey, ang + 0.55, 11, 3, G1, G3); }
   }
+  var DARK = false;
   function background(T, shootA, tug) {
     var i, pts;
     for (i = 0; i < BACK.length; i++) stalk(BACK[i], i + 1, T, true);
     for (i = 0; i < FRONT.length; i++) { var p2 = stalk(FRONT[i], i, T, false); if (FRONT[i][0] === STALK_X) pts = p2; }
-    fillEll(W / 2, GROUND + 6.5, W * 0.49, 8, '#CFC3AE'); fillEll(W / 2, GROUND + 5, W * 0.49, 8, '#EADFCB');
+    fillEll(W / 2, GROUND + 6.5, W * 0.49, 8, DARK ? '#1E1A2E' : '#CFC3AE'); fillEll(W / 2, GROUND + 5, W * 0.49, 8, DARK ? '#2D2942' : '#EADFCB');
     if (shootA > 0.01) {
       c.save(); c.translate(pts[2][0] - 2, GROUND - SHOOT_H); c.scale(shootA, shootA);
       shootShape(0, 0, SHOOT_ANG + (tug || 0), 36, 6.4);
@@ -668,6 +669,7 @@
       setInterval(tick, 500);
       tick();
     },
+    setDark: function (d) { DARK = !!d; lastIdx = -1; if (running && !raf) raf = requestAnimationFrame(render); },
     setName: function (n) { userName = String(n || '').slice(0, 12); },
     tap: function () { tapped(performance.now() / 1000); if (running && !raf) raf = requestAnimationFrame(render); },
     // Nur das Gesicht als Pixelbild (für die Symbole im Spiel). Liefert PNG als data-URL und die Größe.

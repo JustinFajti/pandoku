@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#F6F1EA">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Hell oder dunkel schon vor dem ersten Bild setzen, damit nichts aufblitzt
+  (function () {
+    var t = 'system';
+    try { t = (JSON.parse(localStorage.getItem('pandoku.prefs') || '{}').theme) || 'system'; } catch (e) { /* Standard */ }
+    var dark = t === 'dark' || (t === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pandoku">
 <meta name="description" content="Pandoku: ein Panda pro Farbe, Zeile und Spalte. Logik-Puzzle ohne Werbung.">
@@ -168,6 +178,11 @@
       <div class="row between line"><span>Soundeffekte</span><button class="switch" id="sw-sound" role="switch" aria-label="Soundeffekte"><i></i></button></div>
       <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
       <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
+      <div class="line theme-line"><span>Darstellung</span>
+        <div class="seg" id="seg-theme" role="radiogroup" aria-label="Darstellung">
+          <button role="radio" data-theme="system">System</button><button role="radio" data-theme="light">Hell</button><button role="radio" data-theme="dark">Dunkel</button>
+        </div>
+      </div>
       <button class="row between line linkrow" id="b-help"><span>So wird gespielt</span><svg class="ic18"><use href="#i-help"/></svg></button>
     </div>
 
