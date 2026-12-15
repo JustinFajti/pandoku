@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=41">
+<link rel="stylesheet" href="/css/style.css?v=49">
 </head>
 <body>
 
@@ -88,9 +88,9 @@
   <section class="screen" id="s-home">
     <header class="home-top">
       <button class="avatar" id="b-profile" aria-label="Profil und Einstellungen">
-        <svg><use href="#i-panda"/></svg><span id="h-name">Panda</span>
+        <img class="av-img" id="h-avatar" alt=""><span id="h-name">Panda</span>
       </button>
-      <button class="pill coins" id="b-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></button>
+      <button class="pill coins" id="b-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span><span class="boost-badge" role="button" aria-label="Coin-Boost: Restzeit zeigen">×2</span></button>
       <div class="top-right">
         <button class="round" id="b-ach" aria-label="Erfolge"><svg class="ic22"><use href="#i-trophy"/></svg></button>
         <button class="round" id="b-settings" aria-label="Einstellungen"><svg class="ic22"><use href="#i-gear"/></svg></button>
@@ -103,9 +103,11 @@
       <button class="mascot-btn" id="mascot" aria-label="Panda antippen">
         <canvas id="mascot-canvas" width="880" height="580" role="img" aria-label="Ein Panda zwischen Bambus läuft herum, tanzt, macht eine Rolle und isst Bambus"></canvas>
       </button>
+      <button class="bamboo-btn" id="b-bamboo" hidden aria-label="Bambus füttern: 30 Minuten doppelte Coins"><svg><use href="#i-bamboo"/></svg><b id="bamboo-n">0</b><span id="bamboo-txt"></span></button>
     </div>
 
     <div class="home-meta">
+      <button class="meta-chip btn-chip wide style-chip" id="b-home-style"><img class="av-img" id="hs-avatar" alt=""><span>Dein Panda</span><small>anpassen</small></button>
       <button class="meta-chip btn-chip wide" id="b-home-shop"><svg class="ic16"><use href="#i-bag"/></svg><span>Shop</span></button>
       <button class="meta-chip btn-chip" id="b-stats"><svg class="ic16"><use href="#i-chart"/></svg><span>Statistik</span></button>
       <button class="meta-chip btn-chip" id="b-preview"><svg class="ic16"><use href="#i-eye"/></svg><span>Level-Vorschau</span></button>
@@ -149,7 +151,7 @@
     <div class="tier" id="g-tier">Leicht · IQ 60</div>
     </div>
 
-    <div class="purse"><button class="pill coins" id="b-game-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></button></div>
+    <div class="purse"><button class="pill coins" id="b-game-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span><span class="boost-badge" role="button" aria-label="Coin-Boost: Restzeit zeigen">×2</span></button></div>
 
     <div class="tools">
       <button id="t-joker"><svg><use href="#i-wink"/></svg><span>Joker</span><em id="n-joker">3</em></button>
@@ -158,73 +160,6 @@
     </div>
   </section>
 
-  <!-- 5 · Einstellungen und Konten -->
-  <section class="screen" id="s-settings" hidden>
-    <header class="row gap12">
-      <button class="round" id="b-set-back" aria-label="Zurück"><svg class="ic22"><use href="#i-back"/></svg></button>
-      <h1 class="h-small">Einstellungen</h1>
-    </header>
-
-    <div class="card">
-      <label class="label" for="in-name">Dein Spielername</label>
-      <div class="row gap8">
-        <input id="in-name" maxlength="10" autocomplete="off" autocapitalize="words" spellcheck="false">
-        <button class="btn soft" id="b-name">Ändern</button>
-      </div>
-      <p class="hint">So erscheinst du in der Bestenliste. Nimm lieber nicht deinen vollen echten Namen.</p>
-    </div>
-
-    <div class="card slim">
-      <div class="row between line"><span>Soundeffekte</span><button class="switch" id="sw-sound" role="switch" aria-label="Soundeffekte"><i></i></button></div>
-      <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
-      <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
-      <div class="line theme-line"><span>Darstellung</span>
-        <div class="seg" id="seg-theme" role="radiogroup" aria-label="Darstellung">
-          <button role="radio" data-theme="system">System</button><button role="radio" data-theme="light">Hell</button><button role="radio" data-theme="dark">Dunkel</button>
-        </div>
-      </div>
-      <button class="row between line linkrow" id="b-help"><span>So wird gespielt</span><svg class="ic18"><use href="#i-help"/></svg></button>
-    </div>
-
-    <h2 class="section-title">Konto</h2>
-
-    <div class="card dark">
-      <div class="row gap12">
-        <svg class="ic44"><use href="#i-panda"/></svg>
-        <div><small>Aktives Konto</small><b id="acc-title">Panda · Level 1</b></div>
-      </div>
-      <div class="acc-stats" id="acc-stats"></div>
-      <div class="row gap8">
-        <div class="idbox" id="acc-id">PANDA-····-····-····</div>
-        <button class="sq soft" id="b-copy" aria-label="User-ID kopieren"><svg class="ic18"><use href="#i-copy"/></svg></button>
-      </div>
-      <p>Das ist deine User-ID. Mit ihr holst du dieses Konto auf ein anderes Gerät. Gib sie nicht weiter.</p>
-    </div>
-
-    <div class="card">
-      <label class="label" for="in-uid">Andere User-ID benutzen</label>
-      <div class="row gap8">
-        <input id="in-uid" class="mono" placeholder="PANDA-…" autocomplete="off" autocapitalize="characters" spellcheck="false">
-        <button class="btn primary" id="b-login">Anmelden</button>
-      </div>
-      <p class="hint" id="login-msg">Dein jetziges Konto bleibt auf diesem Gerät gespeichert.</p>
-    </div>
-
-    <div class="card">
-      <span class="label">Gespeicherte Konten auf diesem Gerät</span>
-      <div id="acc-list" class="acc-list"></div>
-      <button class="btn dashed" id="b-new-acc">Neues Konto anlegen</button>
-    </div>
-
-    <button class="btn danger" id="b-delete">Konto und Daten löschen</button>
-    <p class="hint center-text" id="sync-state"></p>
-    <nav class="legal-links" aria-label="Rechtliches">
-      <a href="/impressum.html">Impressum</a>
-      <span aria-hidden="true">·</span>
-      <a href="/datenschutz.html">Datenschutz</a>
-    </nav>
-    <p class="hint center-text app-version" id="app-version"></p>
-  </section>
 </main>
 
 <!-- Fenster -->
@@ -269,6 +204,87 @@
     <p id="delete-text"></p>
     <button class="btn danger big" id="b-delete-yes">Endgültig löschen</button>
     <button class="btn ghost" data-close>Abbrechen</button>
+  </div>
+</div>
+
+<!-- Profil: Name, aktives Konto, User-ID, andere Konten -->
+<div class="modal" id="m-profile" hidden>
+  <div class="sheet has-head panel">
+    <div class="sheet-head"><h2>Profil</h2><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="card">
+      <label class="label" for="in-name">Dein Spielername</label>
+      <div class="row gap8">
+        <input id="in-name" maxlength="10" autocomplete="off" autocapitalize="words" spellcheck="false">
+        <button class="btn soft" id="b-name">Ändern</button>
+      </div>
+      <p class="hint">So erscheinst du in der Bestenliste. Nimm lieber nicht deinen vollen echten Namen.</p>
+    </div>
+    <h3 class="section-title">Dein Panda</h3>
+    <div class="card look-card" data-look></div>
+
+    <h3 class="section-title">Konto</h3>
+    <div class="card dark">
+      <div class="row gap12">
+        <img class="ic44 av-img" id="acc-avatar" alt="">
+        <div><small>Aktives Konto</small><b id="acc-title">Panda</b></div>
+      </div>
+      <div class="row gap8">
+        <div class="idbox" id="acc-id">PANDA-····-····-····</div>
+        <button class="sq soft" id="b-copy" aria-label="User-ID kopieren"><svg class="ic18"><use href="#i-copy"/></svg></button>
+      </div>
+      <p>Das ist deine User-ID. Mit ihr holst du dieses Konto auf ein anderes Gerät. Gib sie nicht weiter.</p>
+    </div>
+
+    <div class="card">
+      <label class="label" for="in-uid">Andere User-ID benutzen</label>
+      <div class="row gap8">
+        <input id="in-uid" class="mono" placeholder="PANDA-…" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="btn primary" id="b-login">Anmelden</button>
+      </div>
+      <p class="hint" id="login-msg">Dein jetziges Konto bleibt auf diesem Gerät gespeichert.</p>
+    </div>
+
+    <div class="card">
+      <span class="label">Gespeicherte Konten auf diesem Gerät</span>
+      <div id="acc-list" class="acc-list"></div>
+      <button class="btn dashed" id="b-new-acc">Neues Konto anlegen</button>
+    </div>
+
+    <button class="btn danger" id="b-delete">Konto und Daten löschen</button>
+    <p class="hint center-text" id="sync-state"></p>
+  </div>
+</div>
+
+<!-- Dein Panda: anpassen (lange auf den Panda drücken oder Knopf auf dem Startbildschirm) -->
+<div class="modal" id="m-style" hidden>
+  <div class="sheet has-head panel">
+    <div class="sheet-head"><h2>Dein Panda</h2><div class="pill head-pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="card look-card big" data-look></div>
+  </div>
+</div>
+
+<!-- Einstellungen: Ton, Vibration, Darstellung -->
+<div class="modal" id="m-settings" hidden>
+  <div class="sheet has-head panel">
+    <div class="sheet-head"><h2>Einstellungen</h2><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="card slim">
+      <div class="row between line"><span>Soundeffekte</span><button class="switch" id="sw-sound" role="switch" aria-label="Soundeffekte"><i></i></button></div>
+      <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
+      <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
+      <div class="line theme-line"><span>Darstellung</span>
+        <div class="seg" id="seg-theme" role="radiogroup" aria-label="Darstellung">
+          <button role="radio" data-theme="system">System</button><button role="radio" data-theme="light">Hell</button><button role="radio" data-theme="dark">Dunkel</button>
+        </div>
+      </div>
+      <button class="row between line linkrow" id="b-to-profile"><span>Profil und Konto</span><svg class="ic18"><use href="#i-panda"/></svg></button>
+      <button class="row between line linkrow" id="b-help"><span>So wird gespielt</span><svg class="ic18"><use href="#i-help"/></svg></button>
+    </div>
+    <nav class="legal-links" aria-label="Rechtliches">
+      <a href="/impressum.html">Impressum</a>
+      <span aria-hidden="true">·</span>
+      <a href="/datenschutz.html">Datenschutz</a>
+    </nav>
+    <p class="hint center-text app-version" id="app-version"></p>
   </div>
 </div>
 
@@ -338,6 +354,7 @@
         <label>Tipps<input id="adm-hints" type="number" inputmode="numeric" min="0"></label>
         <label>Skips<input id="adm-skips" type="number" inputmode="numeric" min="0"></label>
         <label>Extra-Leben<input id="adm-extra" type="number" inputmode="numeric" min="0"></label>
+        <label>Bambus<input id="adm-bamboo" type="number" inputmode="numeric" min="0"></label>
         <label>Spielzeit (Minuten)<input id="adm-minutes" type="number" inputmode="numeric" min="0"></label>
       </div>
       <p class="hint" id="adm-msg"></p>
@@ -358,7 +375,7 @@
 
 <div class="modal" id="m-player" hidden>
   <div class="sheet has-head">
-    <div class="sheet-head"><div class="row gap12 grow"><svg class="ic44"><use href="#i-panda"/></svg><div class="grow"><h2 id="pl-name">Panda</h2><small class="hint" id="pl-rank"></small></div></div><button class="x-btn" id="b-player-x" aria-label="Zurück zur Bestenliste"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><div class="row gap12 grow"><img class="ic44 av-img" id="pl-avatar" alt=""><div class="grow"><h2 id="pl-name">Panda</h2><small class="hint" id="pl-rank"></small></div></div><button class="x-btn" id="b-player-x" aria-label="Zurück zur Bestenliste"><svg><use href="#i-close"/></svg></button></div>
     <div class="stat-grid" id="pl-stats"></div>
   </div>
 </div>
@@ -423,8 +440,12 @@
 <div class="modal" id="m-shop" hidden>
   <div class="sheet has-head">
     <div class="sheet-head"><h2>Shop</h2><div class="pill head-pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="seg seg2 shop-tabs" id="shop-tabs" role="tablist">
+      <button role="tab" data-tab="perks">Boosts &amp; Hilfen</button><button role="tab" data-tab="style">Panda-Style</button>
+    </div>
     <div id="shop-list" class="shop"></div>
-    <p class="hint">Ist dein Vorrat leer, kaufst du Joker, Tipp und Skip direkt beim Antippen im Spiel, wenn deine Coins reichen.</p>
+    <div id="shop-style" class="style-grid" hidden></div>
+    <p class="hint" id="shop-hint">Ist dein Vorrat leer, kaufst du Joker, Tipp und Skip direkt beim Antippen im Spiel, wenn deine Coins reichen.</p>
   </div>
 </div>
 
@@ -436,8 +457,8 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=41"></script>
-<script src="/js/mascot.js?v=41"></script>
-<script src="/js/app.js?v=41"></script>
+<script src="/js/engine.js?v=49"></script>
+<script src="/js/mascot.js?v=49"></script>
+<script src="/js/app.js?v=49"></script>
 </body>
 </html>

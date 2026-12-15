@@ -8,4 +8,5 @@ const refs = html.match(/\/(?:css\/style\.css|js\/(?:engine|mascot|app)\.js)\?v=
 assert.equal(refs.length, 4, 'alle vier Dateien mit ?v=');
 refs.forEach((r) => assert.ok(r.endsWith('?v=' + build), r + ' passt nicht zu Version ' + build));
 assert.ok(fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8').includes("var V = '" + build + "';"), 'sw.js hat eine andere Version');
+assert.equal(require(path.join(root, 'server/build.json')).build, Number(build), 'server/build.json hat eine andere Version');
 console.log('Version ' + build + ' überall gleich.');

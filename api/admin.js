@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
         }
       }
       if (f.level != null) { u.level = int(f.level, 1, 999999); u.reached = Date.now(); }
-      ['coins', 'jokers', 'hints', 'skips', 'extra'].forEach((k) => { if (f[k] != null && f[k] !== '') u[k] = int(f[k], 0, 99999999); });
+      ['coins', 'jokers', 'hints', 'skips', 'extra', 'bamboo'].forEach((k) => { if (f[k] != null && f[k] !== '') u[k] = int(f[k], 0, 99999999); });
       if (f.minutes != null && f.minutes !== '') { u.playtime = int(f.minutes, 0, 9999999) * 60; u.playAt = Date.now(); }
       u.rev = (u.rev || 0) + 1;   // Geräte übernehmen den geänderten Stand beim nächsten Abgleich
       await saveUser(pub, u);

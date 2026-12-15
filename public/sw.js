@@ -1,7 +1,7 @@
 /* Offline-Modus und schnelles Laden.
  * Dateien mit ?v=… ändern sich nie (neue Version = neue Adresse): sie kommen sofort aus dem Speicher.
  * Die Seite selbst kommt aus dem Netz, damit Updates ankommen; ist das Netz langsam oder weg, aus dem Speicher. */
-var V = '41';
+var V = '49';
 var CACHE = 'pandoku-v' + V;
 var FILES = ['/', '/css/style.css?v=' + V, '/js/engine.js?v=' + V, '/js/app.js?v=' + V, '/js/worker.js?v=' + V, '/js/mascot.js?v=' + V,
   '/js/preview-levels.json?v=' + V, '/manifest.webmanifest?v=27', '/icons/icon.svg?v=27', '/icons/icon-192.png'];

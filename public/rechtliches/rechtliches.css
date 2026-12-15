@@ -8,3 +8,7 @@
 .legal .box { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
 .legal a { color: var(--accent-dark); }
 .legal small { display: block; margin-top: 24px; }
+/* Diese Seiten sind lang: hier darf (anders als im Spiel) ganz normal gescrollt werden */
+html, body { height: auto; min-height: 100%; overflow: auto; overscroll-behavior: auto; }
+body, body * { touch-action: auto; }
+.legal header a, .legal .box { background: var(--card); }

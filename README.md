@@ -87,7 +87,9 @@ nicht im Klartext. Eigenen Code setzen: in Vercel die Umgebungsvariable `PANDOKU
 
 ## Version
 
-In den Einstellungen steht die Spielversion. Bei jeder neuen Version `BUILD` oben in `public/js/app.js` um eins erhöhen und dann `node tools-version.js` ausführen: das trägt die Nummer in `index.html` (`?v=…`) und `public/sw.js` ein. `node test/version-test.js` prüft, dass überall dieselbe steht. Aus Build 26 wird Version 0.2.6, aus 100 wird 1.0.0.
+In den Einstellungen steht die Spielversion. Bei jeder neuen Version `BUILD` oben in `public/js/app.js` um eins erhöhen und dann `node tools-version.js` ausführen: das trägt die Nummer in `index.html` (`?v=…`) und `public/sw.js` ein. `node test/version-test.js` prüft, dass überall dieselbe steht.
+
+**Selbst-Update:** Der Server meldet bei jedem kurzen Check (alle paar Sekunden) die Version aus `server/build.json`. Ist sie neuer als die Version auf dem Gerät, lädt sich die Seite selbst neu, sobald es passt: im Hintergrund, auf dem Startbildschirm nach kurzer Ruhe oder beim Tippen auf „Weiter zu Level …“. Vorher wird alles gespeichert und ein laufender Abgleich abgewartet; ein angefangenes Level geht danach genau dort weiter. Pro Version wird das höchstens einmal je Sitzung versucht, so gibt es keine Neulade-Schleife. Aus Build 26 wird Version 0.2.6, aus 100 wird 1.0.0.
 
 ## Schnell laden
 

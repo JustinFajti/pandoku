@@ -112,6 +112,36 @@ function call(handler, body) {
   r = await call(board, {}); assert.ok(!r.json.top.some((t) => t.name === 'Zurück' || t.name === 'Wieder'), 'nicht wieder in der Bestenliste');
   r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, true, 'Name nach Löschen frei');
   delete process.env.PANDOKU_ADMIN_CODE;
+  // Bambus: kaufen, füttern → 30 Minuten doppelte Coins; zweiter Bambus verlängert; danach wieder normal
+  { const E2 = require('../public/js/engine.js');
+    const a = L.newUser('Boost'), b = L.newUser('Normal'); a.coins = 700;
+    assert.equal(L.applyEvent(a, { t: 'buy', item: 'bamboo' }), true); assert.equal(a.bamboo, 1); assert.equal(a.coins, 400);
+    assert.equal(L.applyEvent(a, { t: 'use', item: 'bamboo', at: Date.now() }), true); assert.equal(a.bamboo, 0);
+    assert.ok(a.boostUntil - Date.now() > 29 * 60000 && a.boostUntil - Date.now() <= 30 * 60000, '30 Minuten');
+    assert.equal(L.applyEvent(a, { t: 'use', item: 'bamboo', at: Date.now() }), false, 'kein Bambus mehr');
+    const c0 = a.coins, d0 = b.coins;
+    L.applyEvent(a, { t: 'complete', level: 1, canonOk: true, mistakes: 0, at: Date.now() });
+    L.applyEvent(b, { t: 'complete', level: 1, canonOk: true, mistakes: 0, at: Date.now() });
+    assert.equal(a.coins - c0, 2 * (b.coins - d0), 'doppelte Coins mit Boost');
+    const until = a.boostUntil; a.bamboo = 1; L.applyEvent(a, { t: 'use', item: 'bamboo', at: Date.now() }); assert.equal(a.boostUntil, until + 30 * 60000, 'verlängert');
+    const keep = a.boostUntil; a.boostUntil = Date.now() - 1000;   // abgelaufen
+    const c1 = a.coins; L.applyEvent(a, { t: 'complete', level: 2, canonOk: true, mistakes: 0, at: Date.now() }); a.boostUntil = keep;
+    const rw = E2.reward(E2.spec(2), 0, false, a.streak); assert.equal(a.coins - c1, rw.total, 'nach Ablauf wieder normal');
+    const snap = L.snapshot(a); assert.equal(snap.v, 6); assert.equal(snap.boostUntil, a.boostUntil);
+    const back = L.fromSnapshot('x', { snap, sig: L.sign('x', snap) }); assert.equal(back.boostUntil, a.boostUntil); }
+  // Panda-Style: kaufen, anziehen nur mit Gekauftem, im Snapshot erhalten
+  { const u = L.newUser('Style'); u.coins = 700;
+    assert.equal(L.applyEvent(u, { t: 'look', look: 'w|crown||' }), true); assert.equal(u.look, 'w|||', 'Krone nicht gekauft');
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:crown' }), false, 'zu teuer');
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:cap' }), true); assert.equal(u.coins, 400);
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:cap' }), false, 'schon gekauft');
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:sun' }), true);
+    assert.equal(L.applyEvent(u, { t: 'look', look: 'w|cap|sun|' }), true); assert.equal(u.look, 'w|cap|sun|');
+    assert.equal(L.applyEvent(u, { t: 'look', look: 'm|sun|cap|' }), true); assert.equal(u.look, 'm|||', 'falscher Platz');
+    L.applyEvent(u, { t: 'look', look: 'w|cap|sun|' });
+    const snap = L.snapshot(u); assert.equal(snap.v, 6);
+    const back = L.fromSnapshot('y', { snap, sig: L.sign('y', snap) }); assert.equal(back.look, 'w|cap|sun|'); assert.ok(back.cos.includes(',cap,'));
+    assert.ok(JSON.parse(L.statsOf(u)).l === 'w|cap|sun|'); }
   // Tipp-Paket: 400 Coins für 5 Tipps, ohne genug Coins abgelehnt
   { const u = L.newUser('Paket'); u.coins = 450; const h0 = u.hints;
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'hintpack' }), true); assert.equal(u.hints, h0 + 5); assert.equal(u.coins, 50);

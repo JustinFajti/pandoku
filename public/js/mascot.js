@@ -29,6 +29,7 @@
   var running = false, raf = 0, t0 = 0, lastIdx = -1, paused = 0, holding = false, tapAt = -10, react = null, userName = '', bubble = null;
   var reduce = !IN_WORKER && !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var cssW = 360, dpr = 1, want = false, ready = false;
+  var animT = 0;   // Zeit im Ablauf des Pandas: läuft nur, solange er zu sehen ist, und wird gespeichert
   var FX = [], FXOFF = false;
   function fx(o) { if (!FXOFF) FX.push(o); }
 
@@ -187,6 +188,128 @@
     }
   }
 
+  // ---------- Aussehen: Panda oder Pandadame, Hut, Brille, Extra am Hals ----------
+  // STYLE = 'm|hut|brille|hals' (wie in engine.js). Farben nur aus der Palette oben, dann bleibt alles echte Pixel-Art.
+  var STYLE = { g: 'm', hat: '', eyes: '', neck: '' };
+  function parseStyle(str) {
+    var a = String(str || '').split('|');
+    return { g: a[0] === 'w' ? 'w' : 'm', hat: a[1] || '', eyes: a[2] || '', neck: a[3] || '' };
+  }
+  function shape(path, fill, stroke, lw) {
+    c.beginPath(); path(); if (fill) { c.fillStyle = fill; c.fill(); }
+    if (stroke) { c.lineWidth = lw || 2.2; c.strokeStyle = stroke; c.lineJoin = 'round'; c.stroke(); }
+  }
+  function heartPath(x, y, s) {
+    c.moveTo(x, y + 7 * s); c.bezierCurveTo(x - 13 * s, y - 2 * s, x - 7 * s, y - 12 * s, x, y - 5 * s); c.bezierCurveTo(x + 7 * s, y - 12 * s, x + 13 * s, y - 2 * s, x, y + 7 * s);
+  }
+  function drawHat(kind, f) {
+    var o = f * 0.35;
+    c.lineCap = 'round';
+    if (kind === 'cap') {                                  // Basecap, Schirm schräg nach vorn
+      c.save(); c.beginPath(); c.rect(-60, -80, 120, 62); c.clip();
+      shape(function () { c.ellipse(o, -19, 31, 19, 0, 0, 6.2832); }, '#4FB3A9', INK, 2.4);
+      c.restore();
+      shape(function () { c.moveTo(-31 + o, -19); c.lineTo(31 + o, -19); }, null, INK, 2.4);
+      fillEll(o - 9, -30, 9, 4, '#93D9D1', -0.3);
+      shape(function () { c.ellipse(20 + o, -19, 22, 5.5, 0.12, 0, 6.2832); }, '#2D857C', INK, 2.2);
+      fillEll(o, -38, 3.4, 2.6, '#2D857C');
+    } else if (kind === 'beanie') {                        // Strickmütze mit Bommel
+      c.save(); c.beginPath(); c.rect(-60, -80, 120, 64); c.clip();
+      shape(function () { c.ellipse(o, -17, 32, 22, 0, 0, 6.2832); }, '#E0577A', INK, 2.4);
+      c.restore();
+      c.strokeStyle = '#C9456A'; c.lineWidth = 2;
+      for (var i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(o + i * 10, -18); c.quadraticCurveTo(o + i * 11, -30, o + i * 7, -37); c.stroke(); }
+      shape(function () { c.roundRect ? c.roundRect(-34 + o, -22, 68, 10, 5) : c.rect(-34 + o, -22, 68, 10); }, '#C9456A', INK, 2.2);
+      fillEll(o, -41, 7.5, 7, '#FBD3DA'); c.lineWidth = 2; c.strokeStyle = INK; ell(o, -41, 7.5, 7); c.stroke();
+    } else if (kind === 'tophat') {                        // Zylinder
+      shape(function () { c.ellipse(o, -27, 33, 6.5, 0, 0, 6.2832); }, '#1E1A2E', INK, 2.2);
+      shape(function () { c.moveTo(-19 + o, -28); c.lineTo(-17 + o, -66); c.lineTo(17 + o, -66); c.lineTo(19 + o, -28); c.closePath(); }, '#2D2942', INK, 2.4);
+      shape(function () { c.rect(-18.6 + o, -36, 37.2, 6); }, '#C9456A');
+      fillEll(o - 9, -55, 3, 7, '#5D5978');
+    } else if (kind === 'crown') {                         // Krone
+      shape(function () {
+        c.moveTo(-22 + o, -26); c.lineTo(-24 + o, -50); c.lineTo(-13 + o, -38); c.lineTo(o, -55); c.lineTo(13 + o, -38); c.lineTo(24 + o, -50); c.lineTo(22 + o, -26); c.closePath();
+      }, '#F0A04B', '#C2741F', 2.4);
+      fillEll(o - 6, -41, 3, 6, '#F9CD92');
+      fillEll(-24 + o, -51, 3, 3, '#F9CD92'); fillEll(o, -56, 3.4, 3.4, '#F9CD92'); fillEll(24 + o, -51, 3, 3, '#F9CD92');
+      fillEll(o, -31, 3.4, 3.2, '#E0577A'); fillEll(-13 + o, -31, 2.6, 2.6, '#4FB3A9'); fillEll(13 + o, -31, 2.6, 2.6, '#4FB3A9');
+    } else if (kind === 'straw') {                         // Strohhut
+      shape(function () { c.ellipse(o, -24, 50, 10, 0, 0, 6.2832); }, '#EADFCB', '#8E7B5E', 2.4);
+      c.save(); c.beginPath(); c.rect(-60, -80, 120, 56); c.clip();
+      shape(function () { c.ellipse(o, -25, 23, 19, 0, 0, 6.2832); }, '#CFC3AE', '#8E7B5E', 2.4);
+      c.restore();
+      shape(function () { c.rect(-22.5 + o, -32, 45, 6); }, '#E0577A');
+      fillEll(o - 8, -38, 6, 3, '#F6EEDF', -0.2);
+    } else if (kind === 'phones') {                        // Kopfhörer
+      c.lineWidth = 7; c.strokeStyle = INK; c.beginPath(); c.ellipse(o * 0.5, -18, 37, 27, 0, Math.PI * 1.07, Math.PI * 1.93); c.stroke();
+      c.lineWidth = 4.4; c.strokeStyle = '#8C6FE6'; c.stroke();
+      for (var sd = -1; sd <= 1; sd += 2) {
+        shape(function () { c.ellipse(sd * 37 + o * 0.5, -8, 8.5, 12.5, 0, 0, 6.2832); }, '#5B41B5', INK, 2.3);
+        fillEll(sd * 37 + o * 0.5 - sd * 1.5, -10, 3.4, 6, '#BBA8F3');
+      }
+    } else if (kind === 'ribbon') {                        // Haarschleife am rechten Ohr
+      c.save(); c.translate(24 + o * 0.5, -38); c.rotate(0.35);
+      shape(function () { c.moveTo(0, 0); c.lineTo(-15, -9); c.lineTo(-15, 9); c.closePath(); }, '#E0577A', INK, 2);
+      shape(function () { c.moveTo(0, 0); c.lineTo(15, -9); c.lineTo(15, 9); c.closePath(); }, '#E0577A', INK, 2);
+      fillEll(-9, -2, 2.4, 3, '#F5A3B5'); fillEll(9, -2, 2.4, 3, '#F5A3B5');
+      shape(function () { c.ellipse(0, 0, 4.6, 5.2, 0, 0, 6.2832); }, '#C9456A', INK, 2);
+      c.restore();
+    } else if (kind === 'flower') {                        // Blüte am linken Ohr
+      c.save(); c.translate(-25 + o * 0.5, -36);
+      for (var k = 0; k < 5; k++) { var a = k * 1.2566 - 1.57; shape(function () { c.ellipse(Math.cos(a) * 7, Math.sin(a) * 7, 6, 4.6, a, 0, 6.2832); }, k % 2 ? '#F5A3B5' : '#FBD3DA', '#C9456A', 1.6); }
+      shape(function () { c.arc(0, 0, 4.2, 0, 6.2832); }, '#F0A04B', '#C2741F', 1.6);
+      c.restore();
+    }
+  }
+  function drawGlasses(kind, ex, ey) {                    // ex: Augenabstand-Mitte (mit Blickrichtung)
+    var L1 = -13.5 + ex, R1 = 13.5 + ex;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (kind === 'round') {
+      c.fillStyle = 'rgba(255, 253, 246, .16)';
+      [L1, R1].forEach(function (x) { c.beginPath(); c.arc(x, ey, 10.5, 0, 6.2832); c.fill(); c.lineWidth = 2.6; c.strokeStyle = '#2D2942'; c.stroke(); });
+      c.beginPath(); c.moveTo(L1 + 10, ey - 2); c.quadraticCurveTo(ex, ey - 6, R1 - 10, ey - 2); c.stroke();
+      c.beginPath(); c.moveTo(L1 - 10.5, ey - 1); c.lineTo(-34, ey - 5); c.moveTo(R1 + 10.5, ey - 1); c.lineTo(34, ey - 5); c.stroke();
+      fillEll(L1 - 4, ey - 5, 2.6, 1.6, 'rgba(255,253,246,.8)', -0.5); fillEll(R1 - 4, ey - 5, 2.6, 1.6, 'rgba(255,253,246,.8)', -0.5);
+    } else if (kind === 'sun') {
+      [L1, R1].forEach(function (x, i) { shape(function () { c.ellipse(x, ey + 0.5, 12, 9.5, (i ? -1 : 1) * 0.12, 0, 6.2832); }, '#1E1A2E', INK, 2.4); });
+      c.lineWidth = 2.6; c.strokeStyle = INK; c.beginPath(); c.moveTo(L1 + 11, ey - 2); c.lineTo(R1 - 11, ey - 2);
+      c.moveTo(L1 - 12, ey - 1); c.lineTo(-35, ey - 5); c.moveTo(R1 + 12, ey - 1); c.lineTo(35, ey - 5); c.stroke();
+      c.lineWidth = 2; c.strokeStyle = '#86829B';
+      [L1, R1].forEach(function (x) { c.beginPath(); c.moveTo(x - 7, ey - 2); c.lineTo(x - 2, ey - 6); c.stroke(); });
+    } else if (kind === 'heart') {
+      [L1, R1].forEach(function (x) { shape(function () { heartPath(x, ey - 1, 1.15); }, '#E0577A', '#9E2F4E', 2.3); fillEll(x - 4, ey - 5, 2.4, 1.6, '#FBD3DA', -0.5); });
+      c.lineWidth = 2.4; c.strokeStyle = '#9E2F4E'; c.beginPath(); c.moveTo(L1 + 9, ey - 3); c.lineTo(R1 - 9, ey - 3);
+      c.moveTo(L1 - 12, ey - 2); c.lineTo(-35, ey - 5); c.moveTo(R1 + 12, ey - 2); c.lineTo(35, ey - 5); c.stroke();
+    } else if (kind === 'mono') {                          // Monokel mit Kette
+      c.fillStyle = 'rgba(255, 253, 246, .18)'; c.beginPath(); c.arc(R1, ey, 10.5, 0, 6.2832); c.fill();
+      c.lineWidth = 2.8; c.strokeStyle = '#C2741F'; c.stroke();
+      c.lineWidth = 1.4; c.strokeStyle = '#F9CD92'; c.beginPath(); c.arc(R1, ey, 10.5, 3.6, 5.2); c.stroke();
+      c.lineWidth = 1.6; c.strokeStyle = '#C2741F'; c.beginPath(); c.moveTo(R1 + 6, ey + 9); c.quadraticCurveTo(R1 + 14, ey + 22, R1 + 4, ey + 34); c.stroke();
+    }
+  }
+  function drawNeck(kind, x, y, s) {                       // x, y: Mitte unterm Kinn
+    c.save(); c.translate(x, y); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round';
+    if (kind === 'bow') {                                  // Fliege
+      shape(function () { c.moveTo(0, 0); c.lineTo(-15, -8); c.lineTo(-15, 8); c.closePath(); }, '#8C6FE6', INK, 2.2);
+      shape(function () { c.moveTo(0, 0); c.lineTo(15, -8); c.lineTo(15, 8); c.closePath(); }, '#8C6FE6', INK, 2.2);
+      fillEll(-9, -2, 2.4, 2.8, '#BBA8F3'); fillEll(9, -2, 2.4, 2.8, '#BBA8F3');
+      shape(function () { c.ellipse(0, 0, 4.4, 5, 0, 0, 6.2832); }, '#5B41B5', INK, 2);
+    } else if (kind === 'scarf') {                         // Schal mit Streifen
+      shape(function () { c.ellipse(0, -1, 30, 8.5, 0, 0, 6.2832); }, '#4FB3A9', INK, 2.4);
+      shape(function () { c.moveTo(10, 2); c.lineTo(22, 30); c.lineTo(10, 32); c.lineTo(3, 5); c.closePath(); }, '#4FB3A9', INK, 2.2);
+      c.lineWidth = 3; c.strokeStyle = '#F0A04B';
+      [-16, -4, 8, 20].forEach(function (sx) { c.beginPath(); c.moveTo(sx, -7); c.lineTo(sx + 3, 6); c.stroke(); });
+      c.beginPath(); c.moveTo(9, 22); c.lineTo(20, 20); c.stroke();
+    } else if (kind === 'chain') {                         // Goldkette mit Bambus-Anhänger
+      c.lineWidth = 2.6; c.strokeStyle = '#C2741F'; c.beginPath(); c.ellipse(0, -6, 24, 13, 0, 0.25, Math.PI - 0.25); c.stroke();
+      c.lineWidth = 1.4; c.strokeStyle = '#F9CD92'; c.stroke();
+      shape(function () { c.arc(0, 8, 6.4, 0, 6.2832); }, '#F0A04B', '#C2741F', 2);
+      c.lineWidth = 2.4; c.strokeStyle = '#478F3F'; c.beginPath(); c.moveTo(0, 4); c.lineTo(0, 12); c.stroke();
+      fillEll(-2, 6, 1.4, 1.4, '#F9CD92');
+    }
+    c.restore();
+  }
+
   // ---------- Panda ----------
   function eye(x, y, p, kind) {
     c.lineCap = 'round';
@@ -206,14 +329,26 @@
     c.scale(hs, hs);
     for (sd = -1; sd <= 1; sd += 2) {                    // Ohren
       fillEll(sd * 28 - lk * 2, -25, 12.5, 12.5, gDark(sd * 28 - lk * 2, -25, 12.5));
-      fillEll(sd * 28 - lk * 1.4, -23, 5.6, 6, '#413D5A');
+      fillEll(sd * 28 - lk * 1.4, -23, 5.6, 6, STYLE.g === 'w' ? '#9E2F4E' : '#413D5A');
     }
     ell(0, 0, 38, 33); c.fillStyle = gLight(0, 0, 38); c.fill();
     c.save(); c.clip(); fillEll(0, 37, 33, 12, 'rgba(120, 114, 146, .5)'); c.restore();          // Schatten unterm Kinn
     ell(0, 0, 38, 33); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
     fillEll(-15 + f, 0, 10.5, 13.2, gDark(-15 + f, 0, 13), 0.38); fillEll(15 + f, 0, 10.5, 13.2, gDark(15 + f, 0, 13), -0.38);   // Augenflecken
     var ey = -1 + p.lookY * 1.2, kind = p.blink && p.eyes === 'open' ? 'closed' : p.eyes;
-    fillEll(-27 + lk * 3, 12, 6, 4.4, 'rgba(245, 163, 181, .95)'); fillEll(27 + lk * 3, 12, 6, 4.4, 'rgba(245, 163, 181, .95)');   // Bäckchen
+    var cw = STYLE.g === 'w' ? 7.4 : 6, chh = STYLE.g === 'w' ? 5.2 : 4.4;
+    fillEll(-27 + lk * 3, 12, cw, chh, 'rgba(245, 163, 181, .95)'); fillEll(27 + lk * 3, 12, cw, chh, 'rgba(245, 163, 181, .95)');   // Bäckchen
+    if (STYLE.g === 'w' && !STYLE.eyes) {                  // Pandadame: Wimpern außen an den Augenflecken
+      c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 2.2;
+      for (sd = -1; sd <= 1; sd += 2) {
+        var bx = sd * 15 + f, by = 0;
+        c.beginPath();
+        c.moveTo(bx + sd * 8, by - 10); c.lineTo(bx + sd * 12.5, by - 14.5);
+        c.moveTo(bx + sd * 10.5, by - 6); c.lineTo(bx + sd * 16, by - 9);
+        c.moveTo(bx + sd * 4, by - 13); c.lineTo(bx + sd * 6, by - 18.5);
+        c.stroke();
+      }
+    }
     eye(-13.5 + f * 1.08, ey, p, kind); eye(13.5 + f * 1.08, ey, p, p.wink ? 'happy' : kind);
     if (p.brows) {                                         // Brauen: erschrocken hoch, traurig schräg
       c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 2.6; c.beginPath();
@@ -240,6 +375,8 @@
       c.beginPath(); c.moveTo(mx, 14); c.lineTo(mx, my + 0.6); c.moveTo(mx - 6, my); c.quadraticCurveTo(mx - 3, my + 4.6, mx, my + 0.6); c.quadraticCurveTo(mx + 3, my + 4.6, mx + 6, my);
       c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
     }
+    if (STYLE.eyes) drawGlasses(STYLE.eyes, f * 1.08, -1 + p.lookY * 1.2);
+    if (STYLE.hat) drawHat(STYLE.hat, f);
     if (p.tear) { c.beginPath(); c.moveTo(-25, 8); c.quadraticCurveTo(-29, 15, -25, 17); c.quadraticCurveTo(-21, 15, -25, 8); c.fillStyle = '#6BB8F0'; c.fill(); }
     c.restore();
   }
@@ -306,6 +443,7 @@
     var SL = [hip * 0.6 - shx, shy], SR = [hip * 0.6 + shx, shy];
     if (!p.armFrontL) arm(-1, SL, p.handL, null);
     if (!p.armFrontR) arm(1, SR, p.handR, p.shoot);
+    if (STYLE.neck) drawNeck(STYLE.neck, hdx + (p.look || 0) * 2, hdy + 31 * hs, hs);
     drawHead(p, hdx, hdy, hs);
     if (p.armFrontL) arm(-1, SL, p.handL, null);
     if (p.armFrontR) arm(1, SR, p.handR, p.shoot);
@@ -488,6 +626,36 @@
   }
   var PROG = [program(0), program(1)], CYCLE = PROG[0].total + PROG[1].total;
 
+  // ---------- Bambus füttern ----------
+  // Der Panda freut sich, läuft nach links zu einem Bambus, schnappt sich den frischen Trieb, isst ihn und läuft zurück.
+  // Gezeichnet wird er dabei gespiegelt (Achse AX): dann passen Greifen und Essen genau wie beim Bambus rechts.
+  var AX = 222, FEAST = null, feastT = 0;
+  function feastProgram(x0, s0) {
+    var st = [], sum = 0, info = {}, m0 = 2 * AX - x0, back = 2 * AX - X_MID;
+    function add(d, fn) { st.push({ d: d, fn: fn, at: sum }); sum += d; }
+    add(0.7, function (p, u) { p.x = m0; p.sit = s0 * (1 - ease(u)); p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * seg(u, 0.3, 1)) * 10; p.look = 0.8; });
+    add(Math.max(0.7, Math.abs(X_SIT - m0) / 110), walk(m0, X_SIT));
+    add(0.6, function (p, u) { p.x = X_SIT; p.sit = ease(u); p.look = 0.8; p.mouth = 'grin'; });
+    info.snap = sum + 1.4 * 0.6;
+    add(1.4, S_GRAB);
+    add(7.0, S_EAT);
+    add(1.8, function (p, u, t) {
+      p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; p.handL = [-4 + Math.cos(t * 7) * 8, -34 + Math.sin(t * 7) * 5]; p.headTilt = Math.sin(t * 3) * 0.05;
+      for (var i = 0; i < 4; i++) { var ph = (t * 0.7 + i / 4) % 1; fx({ k: 'heart', x: X_SIT + (i % 2 ? 18 : -18) + Math.sin(ph * 7 + i) * 6, y: GROUND - 120 - ph * 70, s: 0.7 + ph * 0.3, a: Math.sin(Math.PI * ph) * Math.min(1, (1 - u) * 5) }); }
+    });
+    add(0.8, stand(X_SIT));
+    add(Math.max(0.8, Math.abs(back - X_SIT) / 100), walk(X_SIT, back));
+    add(0.5, function (p) { p.x = back; });
+    info.steps = st; info.total = sum;
+    return info;
+  }
+  function startFeast() {
+    if (FEAST) return;
+    var tc = animT % CYCLE, first = tc < PROG[0].total, info = first ? PROG[0] : PROG[1], p0 = poseAt(info, animT, first ? tc : tc - PROG[0].total);
+    FEAST = feastProgram(Math.max(60, Math.min(380, p0.x)), clamp01(p0.sit));
+    feastT = 0; animT = 0; react = null; lastIdx = -1;
+  }
+
   var NUM = ['x', 'lift', 'sit', 'tuck', 'look', 'lookY', 'headTilt', 'headDy', 'hip', 'lean', 'drop', 'sq'];
   function basePose(T) {
     return { x: X_MID, lift: 0, sit: 0, tuck: 0, look: 0, lookY: 0, headTilt: 0, headDy: 0, hip: 0, lean: 0, drop: 0, sq: 0, rot: 0, flip: 1,
@@ -555,6 +723,7 @@
   // ---------- Antippen ----------
   // Einmal tippen: er schaut dich an. Zweimal schnell: er lächelt, winkt, und über dem Kopf steigen Herzen auf.
   function tapped(now) {
+    if (FEAST) return;
     var live = react && now < react.until;
     if (live && now - tapAt < 0.45) { if (react.kind !== 'love') { react.kind = 'love'; react.loveAt = now; } react.until = now + 3.2; }
     else if (live && react.kind === 'love') react.until = Math.max(react.until, now + 1.2);
@@ -630,7 +799,31 @@
     vctx.fillText(text, x0 + bw / 2, y0 + bh / 2 + k);
     vctx.restore();
   }
+  function feastFrame(now) {
+    var ft = feastT, info = FEAST;
+    FX = [];
+    var p = poseAt(info, ft, ft);
+    p.blink = (ft % 3.4) < 0.13;
+    var sprout = ft < info.snap ? ease(seg(ft, 0.1, 0.8)) : 0, mx = 2 * AX - p.x;
+    c.clearRect(0, 0, W, H);                              // 1. Bambus und Boden, dazu der frische Trieb links
+    background(ft, 1, 0);
+    c.save(); c.translate(2 * AX, 0); c.scale(-1, 1);
+    if (sprout > 0.01) { c.save(); c.translate(STALK_X - 2, GROUND - SHOOT_H); c.scale(sprout, sprout); shootShape(0, 0, SHOOT_ANG + (p.tug || 0), 36, 6.4); c.restore(); }
+    shadow(p);
+    c.restore();
+    grab(false, 0, 0);
+    c.clearRect(0, 0, W, H);                              // 2. Panda (gespiegelt), Gras davor, Effekte
+    c.save(); c.translate(2 * AX, 0); c.scale(-1, 1); drawPanda(p); c.restore();
+    grass(ft);
+    c.save(); c.translate(2 * AX, 0); c.scale(-1, 1); drawFx(ft); c.restore();
+    grab(true, Math.round(mx * PXS), -Math.round(p.lift * PXS));
+    lctx.putImageData(out, 0, 0);
+    vctx.imageSmoothingEnabled = false;
+    vctx.clearRect(0, 0, view.width, view.height);
+    vctx.drawImage(low, 0, 0, view.width, view.height);
+  }
   function frame(T, now) {
+    if (FEAST) { feastFrame(now); return; }
     var tc = T % CYCLE, first = tc < PROG[0].total, info = first ? PROG[0] : PROG[1], tl = first ? tc : tc - PROG[0].total;
     FX = [];
     var p = poseAt(info, T, tl);
@@ -663,14 +856,16 @@
     raf = 0;
     if (!running) return;
     var t = now(), idx = Math.floor(t * FPS);
-    if (!t0) t0 = idx / FPS;
     resize();
     if (idx !== lastIdx) {
-      if (holding && lastIdx >= 0) paused += Math.min(3, idx - lastIdx) / FPS;
+      // nur weiterzählen, solange er läuft und nicht gerade auf ein Antippen reagiert: so springt er nach einer Pause nie
+      var dt = lastIdx >= 0 ? Math.min(3, idx - lastIdx) / FPS : 0;
+      if (FEAST) { feastT += dt; if (feastT >= FEAST.total) { FEAST = null; animT = 0; } }
+      else if (!holding) animT += dt;
       lastIdx = idx;
-      frame(reduce ? PROG[0].snap + 2.2 : Math.max(0, idx / FPS - t0 - paused), idx / FPS);
+      frame(reduce ? PROG[0].snap + 2.2 : animT, idx / FPS);
     }
-    if (!reduce || reacting(t)) raf = setTimeout(render, Math.max(4, ((idx + 1) / FPS - now()) * 1000 + 1));
+    if (!reduce || reacting(t) || FEAST) raf = setTimeout(render, Math.max(4, ((idx + 1) / FPS - now()) * 1000 + 1));
   }
   function wake() { if (running && !raf) raf = setTimeout(render, 0); }
   function run(on) {
@@ -704,12 +899,19 @@
       else if (d.t === 'name') userName = String(d.name || '').slice(0, 12);
       else if (d.t === 'reduce') reduce = !!d.on;
       else if (d.t === 'tap') { tapped(now()); wake(); }
+      else if (d.t === 'clock') { animT = +d.v || 0; lastIdx = -1; }
+      else if (d.t === 'feast') { startFeast(); wake(); }
+      else if (d.t === 'style') { STYLE = parseStyle(d.v); lastIdx = -1; wake(); }
     };
+    setInterval(function () { if (running) self.postMessage({ t: 'clock', v: animT }); }, 1000);
     return;
   }
 
   // ---------- Auf der Seite ----------
   var worker = null, ids = new Map(), active = null, activeBare = false, lastRun = null, ro = null;
+  var CLOCK_KEY = 'pandoku.mascot', lastClock = 0;
+  try { animT = Math.max(0, +(JSON.parse(localStorage.getItem(CLOCK_KEY) || '{}').t) || 0) % CYCLE; } catch (e) { animT = 0; }
+  function saveClock(v) { if (v === lastClock) return; lastClock = v; try { localStorage.setItem(CLOCK_KEY, JSON.stringify({ t: Math.round(v * 100) / 100 })); } catch (e) { /* egal */ } }
   function canWorker(cv) {
     if (!SRC || window.__pauseMascot || /[?&]nomworker/.test(location.search)) return false;
     if (!cv.transferControlToOffscreen || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
@@ -737,7 +939,10 @@
   function show(cv, bare) {
     if (!cv) return;
     if (!worker && !ids.size && canWorker(cv)) {
-      try { worker = new Worker(SRC); post({ t: 'reduce', on: reduce }); post({ t: 'dark', on: DARK }); }
+      try {
+        worker = new Worker(SRC); post({ t: 'reduce', on: reduce }); post({ t: 'dark', on: DARK }); post({ t: 'clock', v: animT }); post({ t: 'style', v: [STYLE.g, STYLE.hat, STYLE.eyes, STYLE.neck].join('|') });
+        worker.onmessage = function (e) { if (e.data && e.data.t === 'clock') { animT = e.data.v; saveClock(animT); } };
+      }
       catch (e) { worker = null; }
     }
     if (worker && !ids.has(cv)) {
@@ -760,6 +965,8 @@
     window.addEventListener('resize', function () { if (active) sizeOf(active); });
     document.addEventListener('visibilitychange', tick);
     setInterval(tick, 400);
+    if (!worker) setInterval(function () { if (running) saveClock(animT); }, 1000);
+    window.addEventListener('pagehide', function () { saveClock(animT); });
   }
   window.PandokuMascot = {
     mount: function (canvas) { hook(); show(canvas, false); },
@@ -772,13 +979,20 @@
     setName: function (n) { userName = String(n || '').slice(0, 12); if (worker) post({ t: 'name', name: userName }); },
     tap: function () { if (worker) post({ t: 'tap' }); else { tapped(now()); wake(); } },
     usesWorker: function () { return !!worker; },
+    setStyle: function (v) { STYLE = parseStyle(v); lastIdx = -1; if (worker) post({ t: 'style', v: v }); else wake(); },
+    feast: function () { if (worker) post({ t: 'feast' }); else { startFeast(); wake(); } },
+    _feast: function (t) { FEAST = null; startFeast(); feastT = t; run(false); resize(); frame(0, 1e9); },
     // Nur das Gesicht als Pixelbild (für die Symbole im Spiel). Liefert PNG als data-URL und die Größe.
     _face: function (o, fs) {
       o = o || {}; fs = fs || 0.9;
       var p = basePose(0); p.breath = 0; p.look = o.look || 0; p.lookY = o.lookY || 0; p.eyes = o.eyes || 'open'; p.mouth = o.mouth || 'smile';
       p.mouthOpen = o.open || 0; p.wink = !!o.wink; p.brows = o.brows || false; p.tear = !!o.tear; p.blink = !!o.blink;
       setup(); c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
-      c.save(); c.translate(W / 2, H / 2 + 2); c.scale(fs, fs); drawHead(p, 0, 0, 1); c.restore();
+      var keep = STYLE; STYLE = o.style != null ? parseStyle(o.style) : { g: 'm', hat: '', eyes: '', neck: '' };
+      c.save(); c.translate(W / 2, H / 2 + 2 + (o.style ? 10 : 0)); c.scale(fs, fs);
+      if (STYLE.neck) drawNeck(STYLE.neck, 0, 31, 1);
+      drawHead(p, 0, 0, 1); c.restore();
+      STYLE = keep;
       grab(false, 0, 0);
       var x0 = LW, y0 = LH, x1 = -1, y1 = -1, x, y;
       for (y = 0; y < LH; y++) for (x = 0; x < LW; x++) if (O32[y * LW + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }

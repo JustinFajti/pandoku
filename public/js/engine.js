@@ -116,7 +116,8 @@
   // Extra-Leben (200) ≈ 10 Level, Skip (600) ≈ 30 Level. Ein Skip selbst bringt keine Coins.
   var RULES = {
     startCoins: 0, startJokers: 3, startHints: 3, startSkips: 1, lives: 3,
-    prices: { joker: 250, hint: 100, skip: 600, life: 200, pack: 1000, hintpack: 400 },
+    prices: { joker: 250, hint: 100, skip: 600, life: 200, pack: 1000, hintpack: 400, bamboo: 300 },
+    boostMin: 30,   // ein Bambus: 30 Minuten doppelte Coins für geschaffte Level
     bonusClean: 4, bonusNoAid: 2, lifePenalty: 2, minReward: 2,
     streakStep: 1, streakMax: 5, nameMax: 10
   };
@@ -137,6 +138,45 @@
   function stats(u) { var o = {}; for (var i = 0; i < STAT_KEYS.length; i++) o[STAT_KEYS[i]] = Math.max(0, Math.floor(Number(u[STAT_KEYS[i]]) || 0)); return o; }
   function touchDay(u, now) { var d = Math.floor((now || Date.now()) / 864e5); if (d !== (u.lastDay | 0)) { u.days = (u.days | 0) + 1; u.lastDay = d; } }
   // Level geschafft: Statistik fortschreiben und Coins berechnen. Ändert u direkt.
+  // ---------- Panda-Style: Kosmetik für den eigenen Panda ----------
+  // Aussehen als Text 'g|hut|brille|hals' (g = m oder w). Gekauftes steht in u.cos als ',id,id,'.
+  var COSMETICS = [
+    { id: 'ribbon', slot: 'hat', name: 'Haarschleife', price: 200 }, { id: 'flower', slot: 'hat', name: 'Blüte', price: 250 },
+    { id: 'cap', slot: 'hat', name: 'Basecap', price: 300 }, { id: 'beanie', slot: 'hat', name: 'Bommelmütze', price: 350 },
+    { id: 'straw', slot: 'hat', name: 'Strohhut', price: 400 }, { id: 'phones', slot: 'hat', name: 'Kopfhörer', price: 450 },
+    { id: 'tophat', slot: 'hat', name: 'Zylinder', price: 600 }, { id: 'crown', slot: 'hat', name: 'Krone', price: 1500 },
+    { id: 'round', slot: 'eyes', name: 'Runde Brille', price: 250 }, { id: 'sun', slot: 'eyes', name: 'Sonnenbrille', price: 400 },
+    { id: 'heart', slot: 'eyes', name: 'Herzbrille', price: 500 }, { id: 'mono', slot: 'eyes', name: 'Monokel', price: 600 },
+    { id: 'bow', slot: 'neck', name: 'Fliege', price: 200 }, { id: 'scarf', slot: 'neck', name: 'Schal', price: 300 },
+    { id: 'chain', slot: 'neck', name: 'Goldkette', price: 800 }
+  ];
+  var COS = {}; COSMETICS.forEach(function (x) { COS[x.id] = x; });
+  var SLOTS = ['hat', 'eyes', 'neck'];
+  function owns(u, id) { return String(u.cos || '').indexOf(',' + id + ',') >= 0; }
+  // Nur Erlaubtes und Gekauftes, jedes Teil an seinem Platz
+  function cleanStyle(str, u) {
+    var a = String(str || '').split('|'), out = [a[0] === 'w' ? 'w' : 'm'];
+    SLOTS.forEach(function (slot, i) { var id = a[i + 1] || ''; out.push(COS[id] && COS[id].slot === slot && owns(u, id) ? id : ''); });
+    return out.join('|');
+  }
+  function buyCosmetic(u, id) {
+    var it = COS[id];
+    if (!it || owns(u, id) || (u.coins | 0) < it.price) return false;
+    u.coins -= it.price; u.spent = (u.spent || 0) + it.price;
+    u.cos = (u.cos || ',') + id + ',';
+    return true;
+  }
+
+  // ---------- Bambus-Boost: doppelte Coins für geschaffte Level ----------
+  // Füttern verlängert einen laufenden Boost um 30 Minuten, sonst beginnt ein neuer. at = Zeitpunkt in ms.
+  function useBamboo(u, at) {
+    if ((u.bamboo | 0) <= 0) return false;
+    u.bamboo = (u.bamboo | 0) - 1;
+    var add = RULES.boostMin * 60000;
+    if (!(u.boostUntil > at)) { u.boostFrom = at; u.boostUntil = at + add; } else u.boostUntil += add;
+    return true;
+  }
+  function boostOn(u, at) { return u.boostUntil > at && at >= (u.boostFrom || 0); }
   function progress(u, level, mistakes, aids, now) {
     var sp = spec(level), ok = (mistakes | 0) < RULES.lives, clean = (mistakes | 0) === 0, st = stats(u), k;
     st.streak = ok ? st.streak + 1 : 0;
@@ -150,6 +190,8 @@
     if (sp.tier === 'S' || sp.tier === 'E') st.hardDone++;
     st.maxN = Math.max(st.maxN, sp.n);
     var rw = reward(sp, mistakes, aids, st.streak);
+    rw.boost = boostOn(u, now) ? rw.total : 0;   // Bambus-Boost: alles doppelt
+    rw.total += rw.boost;
     st.earned += rw.total; st.mistakesTotal += Math.max(0, mistakes | 0);
     for (k in st) u[k] = st[k];
     touchDay(u, now);
@@ -929,6 +971,6 @@
     streakBonus: streakBonus, progress: progress, claimAchievements: claimAchievements, touchDay: touchDay, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
     ACHIEVEMENTS: ACHIEVEMENTS, achievements: achievements, achievementCount: achievementCount, cleanName: cleanName, nameKey: nameKey,
     spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
-    generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
+    useBamboo: useBamboo, boostOn: boostOn, COSMETICS: COSMETICS, COS: COS, owns: owns, cleanStyle: cleanStyle, buyCosmetic: buyCosmetic, generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
   };
 });

@@ -683,3 +683,69 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .w-perch canvas { position: absolute; left: 0; bottom: calc(var(--pw) * -0.057); width: 100%; aspect-ratio: 440 / 290; image-rendering: pixelated; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 @media (max-height: 720px) { .welcome { --pw: min(calc(100vw - 24px), 250px); } }
 @media (max-height: 560px) { .w-perch { display: none; } .w-wrap .sheet { max-height: calc(100dvh - 24px); } }
+/* Admin lässt sich auch aus dem Willkommensfenster öffnen: dann liegt es darüber */
+#m-admin { z-index: 45; }
+/* Profil und Einstellungen als Fenster: Inhalt scrollt, nichts wird zusammengedrückt */
+.sheet.panel > * { flex-shrink: 0; }
+.sheet.panel .section-title { margin: 6px 2px 0; }
+.sheet.panel .legal-links { margin-top: 4px; }
+/* Shop: wie viele man schon hat, gut sichtbar neben dem Namen */
+.item .name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 2px; }
+.item .txt .own { display: inline-flex; align-items: baseline; gap: 3px; font-size: 12px; font-weight: 600; color: var(--accent-dark); background: var(--soft); border-radius: 999px; padding: 2px 9px; line-height: 1.4; }
+.item .txt .own b { font-size: 14px; font-weight: 800; }
+.item .txt .own.none { color: var(--mute); background: var(--fill); }
+.item .txt .own.bump { animation: bump .45s cubic-bezier(.3, 1.6, .5, 1); }
+/* ---------- Bambus-Boost ---------- */
+.pill.coins { position: relative; }
+.boost-badge { display: none; position: absolute; top: -9px; right: -8px; min-width: 30px; height: 22px; padding: 0 7px; border-radius: 11px; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, #8ACB6A, #4E9A3F); color: #fff; font-size: 12.5px; font-weight: 800; box-shadow: 0 2px 6px rgba(47, 107, 52, .35), 0 0 0 2px var(--card); cursor: pointer; }
+.boost-badge::after { content: ""; position: absolute; inset: -12px; }   /* größere Tippfläche */
+.pill.coins.boosted .boost-badge { display: inline-flex; }
+.pill.coins.pop { animation: bump .5s cubic-bezier(.3, 1.6, .5, 1); }
+.bamboo-btn { position: absolute; left: 6px; bottom: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 10px; border: none; border-radius: 22px;
+  background: var(--card); color: var(--ink); box-shadow: var(--lift); font: inherit; font-weight: 800; font-size: 16px; }
+.bamboo-btn svg { width: 26px; height: 26px; }
+.bamboo-btn b::before { content: "×"; font-weight: 700; margin-right: 1px; opacity: .7; }
+.bamboo-btn span:empty { display: none; }
+.bamboo-btn.armed { background: #DDF0D2; color: #2F6B34; animation: bump .35s cubic-bezier(.3, 1.6, .5, 1); }
+:root[data-theme="dark"] .bamboo-btn.armed { background: #233B25; color: #BFE6B0; }
+.win-sums .boost-line b, .boost-line b { color: #4E9A3F; }
+/* ---------- Panda-Style ---------- */
+.av-img { image-rendering: pixelated; object-fit: contain; }
+.avatar img { flex: none; width: 36px; height: 36px; background: var(--t-M); border-radius: 12px; padding: 3px; box-sizing: border-box; }
+.home-top .avatar img { width: 40px; height: 40px; border-radius: 13px; }
+@media (max-width: 380px) { .home-top .avatar img { width: 36px; height: 36px; } }
+.lb-row .lb-av { width: 26px; height: 26px; flex: none; }
+.look-card { gap: 10px; }
+.look-top { display: flex; align-items: center; gap: 14px; }
+.look-big { width: 92px; height: 92px; flex: none; background: var(--fill); border-radius: 20px; padding: 6px; }
+.look-top .seg { flex: 1; }
+.seg.seg2 { grid-template-columns: 1fr 1fr; }
+.look-row { display: flex; flex-direction: column; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { border: none; min-height: 36px; padding: 0 12px; border-radius: 18px; background: var(--fill); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 700; }
+.chip.on { background: var(--accent); color: #fff; }
+.shop-tabs { margin: 2px 0 4px; flex-shrink: 0; }
+.shop-tabs button { height: 40px; }
+.style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.style-head { grid-column: 1 / -1; margin: 6px 2px 0; font-size: 15px; }
+.style-item { background: var(--card); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: var(--lift); }
+.style-item img { width: 84px; height: 84px; }
+.style-item b { font-size: 14px; }
+.style-item .btn { width: 100%; min-height: 40px; font-size: 14px; }
+.style-item .btn svg { width: 18px; height: 18px; }
+.style-item.worn { outline: 2.5px solid var(--accent); outline-offset: -2.5px; }
+/* Anpassen: Anprobieren, gesperrte Teile mit Preis */
+.chip.locked { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--mute); }
+.chip.locked.on { background: var(--soft); color: var(--accent-dark); box-shadow: inset 0 0 0 2px var(--accent); }
+.chip em { font-style: normal; display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 12px; font-weight: 700; }
+.chip em svg { width: 14px; height: 14px; }
+.try-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--soft); border-radius: 14px; padding: 8px 10px; }
+.try-bar span { flex: 1 1 100%; font-weight: 700; font-size: 14px; color: var(--accent-dark); }
+.try-bar .btn { flex: 1; min-height: 42px; }
+.try-bar .btn svg { width: 18px; height: 18px; }
+.look-card.big .look-big { width: 128px; height: 128px; }
+/* Startbildschirm: „Dein Panda“ über dem Shop */
+.style-chip img { width: 24px; height: 24px; margin: -4px 0; }
+.style-chip small { font-size: 12px; color: var(--mute); font-weight: 600; }
+#mascot, #mascot-canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

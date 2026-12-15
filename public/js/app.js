@@ -2,11 +2,11 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 41 wird zu 0.4.1, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 41;
+  // Spielversion: Build 49 wird zu 0.4.9, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 49;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
-  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
   var icon = function (id) { return '<svg><use href="#' + id + '"/></svg>'; };
   var fmt = function (x) { return (x < 0 ? '−' : '') + String(Math.abs(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -63,7 +63,7 @@
     return { id: id, name: name || 'Panda' + (1000 + Math.floor(Math.random() * 9000)), level: 1, coins: RULES.startCoins,
       jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null,
       streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0,
-      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '' };
+      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm|||' };
   }
   var accounts = store.get('pandoku.accounts', []);
   var S = null;
@@ -323,7 +323,37 @@
     if (r.status !== 200 || !r.json) return;
     var rev = r.json.rev || 0;
     if (rev !== S.adminRev) { S.adminRev = rev; save(); sync(); }
+    if (r.json.build > BUILD) noteUpdate(r.json.build);
   }
+
+  // ---------- Selbst aktualisieren ----------
+  // Der Server meldet bei jedem Check die Version, die online ist. Ist sie neuer, lädt sich die Seite selbst neu:
+  // im Hintergrund, auf dem Startbildschirm nach kurzer Ruhe oder zwischen zwei Leveln. Vorher wird alles gespeichert,
+  // und ein laufender Abgleich wird abgewartet. Ein angefangenes Level geht danach genau dort weiter.
+  var upd = { want: 0 };
+  function sessGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function sessSet(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* egal */ } }
+  function updatePending() { return upd.want > BUILD && sessGet('pandoku.upd') !== String(upd.want); }
+  function noteUpdate(b) {
+    if (upd.want === b) { maybeUpdate(); return; }
+    upd.want = b;
+    try { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {}); } catch (e) { /* ohne Offline-Speicher */ }
+    maybeUpdate();
+  }
+  function calmHome() {
+    if ($('#s-home').hidden || !$('#m-welcome').hidden || Date.now() - lastInput < 2500) return false;
+    if ($$('.modal').some(function (m) { return !m.hidden; })) return false;
+    var a = document.activeElement; return !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName));
+  }
+  function maybeUpdate() { if (updatePending() && (document.hidden || calmHome())) applyUpdate(false); }
+  function applyUpdate(nextLevel) {
+    if (syncBusy) { setTimeout(function () { applyUpdate(nextLevel); }, 400); return; }   // nichts doppelt abschicken
+    sessSet('pandoku.upd', String(upd.want));
+    persistCur(); queueTime(); save();
+    sessSet('pandoku.after', JSON.stringify({ game: !!nextLevel || (!$('#s-game').hidden && !G.won && !G.test), from: BUILD }));
+    location.reload();
+  }
+  setInterval(maybeUpdate, 3000);
   (function checkLoop() {
     // aktiv: alle 4 Sekunden; nach 2 Minuten ohne Antippen nur noch alle 30 Sekunden
     setTimeout(function () { checkAccount(); checkLoop(); }, Date.now() - lastInput > 120000 ? 30000 : 4000);
@@ -345,7 +375,7 @@
   }
   function adopt(st) {
     var jumped = st.level !== S.level;
-    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'points', 'bestIQ', 'ach'].concat(E.STAT_KEYS).forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'bamboo', 'boostUntil', 'boostFrom', 'cos', 'look', 'solved', 'points', 'bestIQ', 'ach'].concat(E.STAT_KEYS).forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     // was der Server schon ausgezahlt hat, wird nicht nochmal gemeldet
     String(S.ach || '').split(',').forEach(function (id) { if (id && S.achSeen.indexOf(',' + id + ',') < 0) S.achSeen = (S.achSeen || ',') + id + ','; });
     if (jumped) {
@@ -406,7 +436,8 @@
       el.classList.toggle('poor', have <= 0 && S.coins < price);
       el.innerHTML = have > 0 ? String(have) : icon('i-coin') + fmt(price);
     });
-    renderBoard(); renderSettings(); renderShop();
+    applyStyle(); renderBoard(); renderSettings(); renderShop(); renderBoost(); renderLook();
+    if (shopTab === 'style' && !$('#m-shop').hidden) renderStyleShop();
   }
   // Lange Namen: Schrift wird kleiner, notfalls drei Punkte. Die Namensbox berührt nie die Coins.
   function fitName() {
@@ -428,9 +459,10 @@
     var row = document.createElement('div');
     row.className = 'lb-row' + (me ? ' me' : '') + (far ? ' far' : '');
     var i = document.createElement('i'); i.textContent = far ? '#' + rank : rank;
+    var av = document.createElement('img'); av.className = 'lb-av'; av.alt = ''; av.src = avatarUrl(me ? S.look : (info && info.look) || 'm|||');
     var s = document.createElement('span'); s.textContent = name;
     var b = document.createElement('b'); b.textContent = 'Level ' + level;
-    row.appendChild(i); row.appendChild(s); row.appendChild(b);
+    row.appendChild(i); row.appendChild(av); row.appendChild(s); row.appendChild(b);
     row.setAttribute('role', 'button'); row.tabIndex = 0;
     row.addEventListener('click', function () { openPlayer(rank, name, level, me, info || {}); });
     return row;
@@ -461,6 +493,7 @@
     var d = me ? { solved: S.solved, time: S.playtime, streak: S.bestStreak, ach: E.achievementCount(S), iq: S.bestIQ }
       : { solved: t.solved || 0, time: t.time || 0, streak: t.streak || 0, ach: t.ach || 0, iq: t.iq || 0 };
     $('#pl-name').textContent = name;
+    $('#pl-avatar').src = avatarUrl(me ? S.look : (t && t.look) || 'm|||');
     $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + 'Platz ' + rank;
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
@@ -591,8 +624,14 @@
     pvLoad().then(function () {
       list.appendChild(pvCard(S.level, 'Dein Level ' + fmt(S.level)));
       PV_LEVELS.forEach(function (l) { if (l !== S.level) list.appendChild(pvCard(l)); });
+      // zuletzt gesuchtes Level bleibt oben stehen, solange es noch im Suchfeld steht
+      var inField = Math.floor(Number($('#pv-level').value));
+      if (pvPick && inField === pvPick) { var card = pvCard(pvPick); card.classList.add('pick'); list.insertBefore(card, list.firstChild); }
+      else pvPick = 0;
+      $('#m-preview .sheet').scrollTop = 0;
     });
   }
+  var pvPick = 0;
   function pvShow() {
     var lv = Math.floor(Number($('#pv-level').value));
     if (!(lv >= 1 && lv <= 99999)) { toast('Gib ein Level zwischen 1 und 99.999 ein.'); return; }
@@ -601,6 +640,7 @@
     if (old) old.remove();
     var card = pvCard(lv); card.classList.add('pick');
     list.insertBefore(card, list.firstChild);
+    pvPick = lv;
   }
 
   // ---------- Regeln erklärt: groß, kurz und mit kleiner Animation ----------
@@ -695,7 +735,7 @@
   // ---------- Anzeige: Einstellungen und Konten ----------
   function renderSettings() {
     $('#app-version').textContent = 'Version ' + versionText(BUILD);
-    $('#acc-title').textContent = S.name + ' · Level ' + S.level;
+    $('#acc-title').textContent = S.name;
     $('#acc-id').textContent = S.id;
     var box = $('#acc-list');
     box.innerHTML = '';
@@ -731,6 +771,7 @@
     save();
     activate(id);
     board = null; G.level = 0; settingsFrom = 's-home';
+    leaveStaleGame();
     renderAll();
     toast('Konto gewechselt: ' + S.name);
     sync();
@@ -765,13 +806,15 @@
 
   // ---------- Admin: Spieler bearbeiten und löschen (nur mit dem Admin-Code) ----------
   var adm = { code: '', users: [], pub: null, delArm: 0 };
-  async function openAdmin(code) {
-    var msg = $('#login-msg');
+  function isAdminCode(raw) { return /^ADMIN/i.test(String(raw || '').replace(/\s+/g, '')); }
+  async function openAdmin(code, msgEl) {
+    var msg = msgEl || $('#login-msg');
     msg.textContent = 'Prüfe den Admin-Code …';
     var r = await post('/api/admin', { code: code, action: 'check' });
     if (!r || r.status !== 200) { msg.textContent = r && r.status === 403 ? 'Dieser Admin-Code stimmt nicht.' : 'Keine Verbindung zum Server.'; return; }
-    msg.textContent = 'Dein jetziges Konto bleibt auf diesem Gerät gespeichert.';
+    msg.textContent = msgEl ? '' : 'Dein jetziges Konto bleibt auf diesem Gerät gespeichert.';
     $('#in-uid').value = ''; adm.code = code;
+    if (msgEl) { $('#w-uid').value = ''; welcomeCheck(); }
     openModal('m-admin'); admList();
   }
   function admTime(ms) {
@@ -813,7 +856,7 @@
     $('#adm-sub').textContent = 'Geschafft: ' + fmt(u.solved) + ' Level · Spielzeit ' + fmtTime(u.playtime) + ' · Erfolge ' + E.achievementCount(u) + ' / ' + E.ACHIEVEMENTS.length;
     $('#adm-name').value = u.name; $('#adm-level').value = u.level; $('#adm-coins').value = u.coins;
     $('#adm-jokers').value = u.jokers; $('#adm-hints').value = u.hints; $('#adm-skips').value = u.skips;
-    $('#adm-extra').value = u.extra || 0; $('#adm-minutes').value = Math.round((u.playtime || 0) / 60);
+    $('#adm-extra').value = u.extra || 0; $('#adm-bamboo').value = u.bamboo || 0; $('#adm-minutes').value = Math.round((u.playtime || 0) / 60);
     $('#adm-msg').textContent = '';
   }
   $('#adm-search').addEventListener('input', admRender);
@@ -822,7 +865,7 @@
   $('#adm-name').addEventListener('input', function () { this.classList.remove('bad'); });
   $('#adm-save').addEventListener('click', async function () {
     var f = { name: $('#adm-name').value, level: $('#adm-level').value, coins: $('#adm-coins').value, jokers: $('#adm-jokers').value, hints: $('#adm-hints').value,
-      skips: $('#adm-skips').value, extra: $('#adm-extra').value, minutes: $('#adm-minutes').value };
+      skips: $('#adm-skips').value, extra: $('#adm-extra').value, bamboo: $('#adm-bamboo').value, minutes: $('#adm-minutes').value };
     $('#adm-msg').textContent = 'Speichere …';
     var r = await post('/api/admin', { code: adm.code, action: 'update', pub: adm.pub, fields: f });
     if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Speichern hat nicht geklappt.'; return; }
@@ -849,6 +892,7 @@
 
   // ---------- Shop ----------
   var SHOP = [
+    { item: 'bamboo', name: 'Bambus', desc: 'Füttere den Panda auf dem Startbildschirm: 30 Minuten lang doppelte Coins für jedes geschaffte Level.', icon: 'i-bamboo', tint: '#DDF0D2' },
     { item: 'joker', name: 'Joker', desc: 'Setzt einen richtigen Panda aufs Feld.', icon: 'i-wink', tint: '#EDE7FB' },
     { item: 'hint', name: 'Tipp', desc: 'Zeigt den nächsten logischen Schritt mit Erklärung.', icon: 'i-bulb', tint: '#FDF1D3' },
     { item: 'skip', name: 'Skip', desc: 'Überspringt ein Level. Für das übersprungene Level gibt es keine Coins.', icon: 'i-skip', tint: '#FDE7CF' },
@@ -857,11 +901,14 @@
     { item: 'hintpack', name: 'Tipp-Paket', desc: 'Fünf Tipps mit Rabatt.', icon: 'i-bulb', tint: '#FCE6B0', badge: '×5' }
   ];
   function renderShop() {
-    var have = { joker: S.jokers, hint: S.hints, skip: S.skips || 0, life: S.extra, pack: S.jokers, hintpack: S.hints };
+    var have = { joker: S.jokers, hint: S.hints, skip: S.skips || 0, life: S.extra, pack: S.jokers, hintpack: S.hints, bamboo: S.bamboo || 0 };
+    // Bei den Paketen steht dazu, wovon man so viele hat
+    var unit = { pack: ['Joker', 'Joker'], hintpack: ['Tipp', 'Tipps'] };
     $('#shop-list').innerHTML = SHOP.map(function (it) {
-      var price = RULES.prices[it.item];
+      var price = RULES.prices[it.item], n = have[it.item], u = unit[it.item];
+      var own = '<span class="own' + (n ? '' : ' none') + '" data-own="' + it.item + '">Du hast <b>' + fmt(n) + '</b>' + (u ? ' ' + (n === 1 ? u[0] : u[1]) : '') + '</span>';
       return '<div class="item"><div class="pic" style="background:' + it.tint + '">' + icon(it.icon) + (it.badge ? '<em>' + it.badge + '</em>' : '') + '</div>' +
-        '<div class="txt"><b>' + it.name + '</b><span>' + it.desc + ' Du hast ' + have[it.item] + '.</span></div>' +
+        '<div class="txt"><div class="name-row"><b>' + it.name + '</b>' + own + '</div><span>' + it.desc + '</span></div>' +
         '<button class="btn primary" data-buy="' + it.item + '"' + (S.coins < price ? ' disabled' : '') + '>' + icon('i-coin') + fmt(price) + '</button></div>';
     }).join('');
   }
@@ -869,12 +916,174 @@
     var price = RULES.prices[item];
     if (!price || S.coins < price) { toast('Dafür reichen deine Coins nicht.'); return; }
     S.coins -= price; S.spent = (S.spent || 0) + price;
-    if (item === 'joker') S.jokers += 1; else if (item === 'pack') S.jokers += 5; else if (item === 'hint') S.hints += 1; else if (item === 'hintpack') S.hints += 5;
+    if (item === 'joker') S.jokers += 1; else if (item === 'pack') S.jokers += 5; else if (item === 'hint') S.hints += 1; else if (item === 'hintpack') S.hints += 5; else if (item === 'bamboo') S.bamboo = (S.bamboo || 0) + 1;
     else if (item === 'skip') S.skips = (S.skips || 0) + 1; else S.extra += 1;
     sounds.buy();
     enqueue({ t: 'buy', item: item });
     renderAll();
+    // die neue Anzahl kurz hüpfen lassen (beim Paket auch beim einzelnen Gegenstand)
+    var same = { pack: 'joker', joker: 'pack', hint: 'hintpack', hintpack: 'hint' };
+    [item, same[item]].forEach(function (k) { var el = k && document.querySelector('[data-own="' + k + '"]'); if (el) el.classList.add('bump'); });
   }
+
+  // ---------- Panda-Style: Aussehen, Bildchen, Shop-Bereich ----------
+  var SLOT_NAMES = { hat: 'Kopf', eyes: 'Brille', neck: 'Hals' };
+  var avCache = {};
+  function avatarUrl(style) {
+    style = /^[mw]\|[a-z]*\|[a-z]*\|[a-z]*$/.test(style || '') ? style : 'm|||';
+    if (!avCache[style] && window.PandokuMascot && PandokuMascot._face) { try { avCache[style] = PandokuMascot._face({ style: style }, 1.12).url; } catch (e) { /* ohne Bild */ } }
+    return avCache[style] || '';
+  }
+  function lookParts() { var a = String(S.look || 'm|||').split('|'); return { g: a[0] === 'w' ? 'w' : 'm', hat: a[1] || '', eyes: a[2] || '', neck: a[3] || '' }; }
+  function lookStr(o) { return [o.g, o.hat, o.eyes, o.neck].join('|'); }
+  function setLook(o) {
+    var v = E.cleanStyle(lookStr(o), S);
+    if (v === S.look) return;
+    S.look = v; enqueue({ t: 'look', look: v });
+    applyStyle(); renderAll();
+  }
+  var styleSent = null;
+  function applyStyle() {
+    if (!S) return;
+    if (styleSent !== S.look && window.PandokuMascot && PandokuMascot.setStyle) { styleSent = S.look; PandokuMascot.setStyle(S.look || 'm|||'); }
+    var u = avatarUrl(S.look);
+    ['#h-avatar', '#acc-avatar', '#hs-avatar'].forEach(function (sel) { var el = $(sel); if (el && el.getAttribute('src') !== u) el.src = u; });
+  }
+  // Anpassen: überall, wo data-look steht (Profil und Fenster „Dein Panda“). Nicht Gekauftes kann man anprobieren.
+  var tryOn = null;   // { slot, id }
+  function previewStyle() { var o = lookParts(); if (tryOn) o[tryOn.slot] = tryOn.id; return lookStr(o); }
+  function renderLook() {
+    var L = lookParts(), pv = avatarUrl(previewStyle());
+    $$('[data-look]').forEach(function (box) {
+      if (!box.firstChild) {
+        box.innerHTML = '<div class="look-top"><img class="look-big av-img" alt="Dein Panda"><div class="seg seg2" role="radiogroup" aria-label="Panda">' +
+          '<button role="radio" data-g="m">Panda</button><button role="radio" data-g="w">Pandadame</button></div></div>' +
+          '<div class="look-slots"></div><div class="try-bar" hidden><span></span><button class="btn primary"></button><button class="btn soft">Zurück</button></div>';
+        $$('[data-g]', box).forEach(function (b) { b.addEventListener('click', function () { var o = lookParts(); o.g = b.getAttribute('data-g'); setLook(o); }); });
+        var bar = box.querySelector('.try-bar');
+        bar.querySelector('.btn.primary').addEventListener('click', function () { if (tryOn) { var id = tryOn.id; tryOn = null; buyStyle(id); } });
+        bar.querySelector('.btn.soft').addEventListener('click', function () { tryOn = null; renderLook(); });
+      }
+      var img = box.querySelector('.look-big'); if (img.getAttribute('src') !== pv) img.src = pv;
+      $$('[data-g]', box).forEach(function (b) { var on = b.getAttribute('data-g') === L.g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+      var slots = box.querySelector('.look-slots'); slots.innerHTML = '';
+      ['hat', 'eyes', 'neck'].forEach(function (slot) {
+        var row = document.createElement('div'); row.className = 'look-row';
+        var lab = document.createElement('span'); lab.className = 'label'; lab.textContent = SLOT_NAMES[slot]; row.appendChild(lab);
+        var chips = document.createElement('div'); chips.className = 'chips';
+        [{ id: '', name: 'Ohne' }].concat(E.COSMETICS.filter(function (c) { return c.slot === slot; })).forEach(function (c) {
+          var have = !c.id || E.owns(S, c.id), trying = tryOn && tryOn.id === c.id && c.id;
+          var on = trying || (!tryOn || tryOn.slot !== slot) && L[slot] === c.id;
+          var b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : '') + (have ? '' : ' locked');
+          b.innerHTML = '';
+          b.appendChild(document.createTextNode(c.name));
+          if (!have) { var pr = document.createElement('em'); pr.innerHTML = icon('i-coin') + fmt(c.price); b.appendChild(pr); }
+          b.addEventListener('click', function () {
+            if (have) { tryOn = null; var o = lookParts(); o[slot] = c.id; setLook(o); renderLook(); }
+            else { tryOn = trying ? null : { slot: slot, id: c.id }; renderLook(); }
+          });
+          chips.appendChild(b);
+        });
+        row.appendChild(chips); slots.appendChild(row);
+      });
+      var bar = box.querySelector('.try-bar');
+      bar.hidden = !tryOn;
+      if (tryOn) {
+        var it = E.COS[tryOn.id];
+        bar.querySelector('span').textContent = it.name + ' anprobiert';
+        var buyBtn = bar.querySelector('.btn.primary');
+        buyBtn.innerHTML = 'Kaufen ' + icon('i-coin') + fmt(it.price); buyBtn.disabled = S.coins < it.price;
+      }
+    });
+  }
+  function openStyle() { tryOn = null; renderLook(); openModal('m-style'); $('#m-style .sheet').scrollTop = 0; }
+  var shopTab = 'perks';
+  function renderStyleShop() {
+    var grid = $('#shop-style'), L = lookParts();
+    grid.innerHTML = '';
+    ['hat', 'eyes', 'neck'].forEach(function (slot) {
+      var h = document.createElement('h3'); h.className = 'style-head'; h.textContent = SLOT_NAMES[slot]; grid.appendChild(h);
+      E.COSMETICS.filter(function (c) { return c.slot === slot; }).forEach(function (c) {
+        var have = E.owns(S, c.id), worn = L[slot] === c.id, o = { g: L.g, hat: '', eyes: '', neck: '' }; o[slot] = c.id;
+        var card = document.createElement('div'); card.className = 'style-item' + (worn ? ' worn' : '');
+        var img = document.createElement('img'); img.alt = ''; img.className = 'av-img'; card.appendChild(img);
+        queuePreview(img, lookStr(o));
+        var nm = document.createElement('b'); nm.textContent = c.name; card.appendChild(nm);
+        var btn = document.createElement('button');
+        if (!have) { btn.className = 'btn primary'; btn.innerHTML = icon('i-coin') + fmt(c.price); btn.disabled = S.coins < c.price; btn.addEventListener('click', function () { buyStyle(c.id); }); }
+        else if (worn) { btn.className = 'btn soft'; btn.textContent = 'Ablegen'; btn.addEventListener('click', function () { var p = lookParts(); p[slot] = ''; setLook(p); }); }
+        else { btn.className = 'btn outline'; btn.textContent = 'Anziehen'; btn.addEventListener('click', function () { var p = lookParts(); p[slot] = c.id; setLook(p); }); }
+        card.appendChild(btn); grid.appendChild(card);
+      });
+    });
+  }
+  // Vorschaubilder nacheinander zeichnen, damit nichts ruckelt
+  var pvQueue = [], pvBusy = false;
+  function queuePreview(img, style) {
+    if (avCache[style]) { img.src = avCache[style]; return; }
+    pvQueue.push([img, style]);
+    if (!pvBusy) { pvBusy = true; setTimeout(drainPreview, 16); }
+  }
+  function drainPreview() {
+    var job = pvQueue.shift();
+    if (!job) { pvBusy = false; return; }
+    job[0].src = avatarUrl(job[1]);
+    setTimeout(drainPreview, 16);
+  }
+  function buyStyle(id) {
+    var it = E.COS[id];
+    if (!it || S.coins < it.price) { toast('Dafür reichen deine Coins nicht.'); return; }
+    if (!E.buyCosmetic(S, id)) return;
+    enqueue({ t: 'buy', item: 'cos:' + id });
+    sounds.buy();
+    var o = lookParts(); o[it.slot] = id; setLook(o);   // gleich anziehen
+    toast(it.name + ' gekauft und angezogen!');
+    renderAll();
+  }
+  function setShopTab(t) {
+    shopTab = t;
+    $$('#shop-tabs button').forEach(function (b) { var on = b.getAttribute('data-tab') === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    $('#shop-list').hidden = t !== 'perks'; $('#shop-hint').hidden = t !== 'perks'; $('#shop-style').hidden = t !== 'style';
+    if (t === 'style') renderStyleShop();
+  }
+
+  // ---------- Bambus: füttern und doppelte Coins ----------
+  function boostLeft() { return Math.max(0, (S.boostUntil || 0) - Date.now()); }
+  function fmtLeft(ms) {
+    var m = Math.ceil(ms / 60000);
+    return m >= 60 ? Math.floor(m / 60) + ' Std ' + (m % 60) + ' Min' : m + ' Min';
+  }
+  function renderBoost() {
+    if (!S) return;
+    var on = consented() && boostLeft() > 0, n = S.bamboo || 0;
+    $$('.pill.coins').forEach(function (p) { p.classList.toggle('boosted', on); });
+    var b = $('#b-bamboo');
+    b.hidden = !consented() || n <= 0;
+    $('#bamboo-n').textContent = n;
+    if (b.hidden) { b.classList.remove('armed'); clearTimeout(bambooArm); }
+  }
+  var bambooArm = 0, feasting = 0;
+  function feedBamboo() {
+    if ((S.bamboo || 0) <= 0 || Date.now() < feasting) return;
+    var b = $('#b-bamboo');
+    // Erst nachfragen (ein Bambus kostet 300 Coins), beim zweiten Tippen wird gefüttert
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed'); $('#bamboo-txt').textContent = 'Füttern?';
+      clearTimeout(bambooArm); bambooArm = setTimeout(function () { b.classList.remove('armed'); $('#bamboo-txt').textContent = ''; }, 3200);
+      return;
+    }
+    clearTimeout(bambooArm); b.classList.remove('armed'); $('#bamboo-txt').textContent = '';
+    var at = Date.now(), had = boostLeft() > 0;
+    if (!E.useBamboo(S, at)) return;
+    enqueue({ t: 'use', item: 'bamboo', at: at });
+    feasting = at + 14000;
+    if (window.PandokuMascot && window.PandokuMascot.feast) window.PandokuMascot.feast();
+    sounds.buy(); vibe([20, 30, 20]);
+    renderAll();
+    $$('.pill.coins').forEach(function (p) { p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); });
+    toast(had ? 'Boost verlängert: noch ' + fmtLeft(boostLeft()) + ' doppelte Coins' : 'Doppelte Coins für ' + RULES.boostMin + ' Minuten!');
+  }
+  setInterval(renderBoost, 5000);
 
   // ---------- Spiel ----------
   var BASE = ['#E07A9B', '#4FB3A9', '#F0A04B', '#8C6FE6', '#7CC37A', '#C9A27E', '#F2CF5B', '#6BA4E0'];
@@ -1285,10 +1494,10 @@
       return;
     }
     S.solved++;
-    var rw = E.progress(S, G.level, G.mistakes, G.aids, Date.now());
+    var at = Date.now(), rw = E.progress(S, G.level, G.mistakes, G.aids, at);
     S.points += G.pts;
     if (sp.iq > S.bestIQ) S.bestIQ = sp.iq;
-    S.queue.push({ t: 'complete', level: G.level, sol: G.sol, fp: E.fingerprint(G.n, G.reg, (G.givens || []).map(function (q) { return (q / G.n) | 0; })), v: E.VERSION, mistakes: G.mistakes, aids: G.aids, pts: G.pts });
+    S.queue.push({ t: 'complete', level: G.level, sol: G.sol, fp: E.fingerprint(G.n, G.reg, (G.givens || []).map(function (q) { return (q / G.n) | 0; })), v: E.VERSION, mistakes: G.mistakes, aids: G.aids, pts: G.pts, at: at });
     S.level = G.level + 1; S.cur = null;
     save(); syncSoon();
     var next = E.spec(S.level);
@@ -1303,6 +1512,7 @@
     if (rw.noAid) lines += '<div><span>Ohne Joker und Tipp</span><b>+' + rw.noAid + '</b></div>';
     if (rw.penalty) lines += '<div><span>Verlorene Leben</span><b>−' + rw.penalty + '</b></div>';
     if (rw.streak) lines += '<div><span>Serie: ' + S.streak + ' Level in Folge</span><b>+' + rw.streak + '</b></div>';
+    if (rw.boost) lines += '<div class="boost-line"><span>Bambus-Boost ×2</span><b>+' + rw.boost + '</b></div>';
     lines += '<div class="total"><span>Coins</span><b>+' + rw.total + '</b></div>';
     $('#w-sums').innerHTML = lines;
     $('#b-next').textContent = 'Weiter zu Level ' + fmt(next.level);
@@ -1685,23 +1895,48 @@
   $('#b-start').addEventListener('click', function () { startGame(); });
   $('#b-home').addEventListener('click', goHome);
   $('#b-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
+  $('#b-bamboo').addEventListener('click', function (e) { e.stopPropagation(); feedBamboo(); });
+  $$('#shop-tabs button').forEach(function (b) { b.addEventListener('click', function () { setShopTab(b.getAttribute('data-tab')); }); });
+  $('#b-home-style').addEventListener('click', openStyle);
+  // Lange auf den Panda drücken: „Dein Panda“ öffnet sich (ein kurzes Antippen bleibt Antippen)
+  (function () {
+    var t = 0, x0 = 0, y0 = 0, m = $('#mascot');
+    m.addEventListener('pointerdown', function (e) {
+      mascotLong = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(t);
+      t = setTimeout(function () { if (!consented()) return; mascotLong = true; vibe(25); openStyle(); }, 520);
+    });
+    m.addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 12) clearTimeout(t); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { m.addEventListener(k, function () { clearTimeout(t); }); });
+    m.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  })();
+  // ×2 an den Coins: zeigt, wie lange der Boost noch läuft (öffnet nicht den Shop)
+  $$('.boost-badge').forEach(function (bd) {
+    bd.addEventListener('click', function (e) {
+      e.stopPropagation(); e.preventDefault();
+      var ms = boostLeft();
+      if (ms > 0) toast('Doppelte Coins noch ' + fmtLeft(ms) + ' · bis ' + new Date(S.boostUntil).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr');
+      renderBoost();
+    });
+  });
   $('#b-win-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
   $('#b-home-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
   $('#b-game-shop').addEventListener('click', function () { flushTap(); renderShop(); openModal('m-shop'); });
+  // Einstellungen und Profil sind Fenster (nach unten wischen schließt sie). Das Spiel bleibt darunter genau so stehen.
   var settingsFrom = 's-home';
-  function openSettings(from) {
+  function openPanel(id, from) {
     settingsFrom = from;
     if (from === 's-game') { flushTap(); persistCur(); }
-    renderSettings(); show('s-settings');
+    renderSettings(); openModal(id);
+    var sh = $('#' + id + ' .sheet'); if (sh) sh.scrollTop = 0;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // kein Feld vorausgewählt
   }
+  function openSettings(from) { openPanel('m-settings', from); }
   $('#b-settings').addEventListener('click', function () { openSettings('s-home'); });
-  $('#b-profile').addEventListener('click', function () { openSettings('s-home'); setTimeout(function () { $('#in-name').focus(); }, 50); });
+  $('#b-profile').addEventListener('click', function () { openPanel('m-profile', 's-home'); });
   $('#b-game-settings').addEventListener('click', function () { openSettings('s-game'); });
-  $('#b-set-back').addEventListener('click', function () {
-    // Zurück ins laufende Spiel, wenn es noch dasselbe Konto und Level ist
-    if (settingsFrom === 's-game' && G.n && !G.won && G.level === S.level && G.account === S.id) { show('s-game'); renderAll(); renderGame(); return; }
-    show('s-home'); renderAll();
-  });
+  $('#b-to-profile').addEventListener('click', function () { openModal('m-profile'); $('#m-profile .sheet').scrollTop = 0; });
+  // Konto gewechselt oder gelöscht, während darunter noch ein Spiel vom alten Konto steht: zurück zum Start
+  function leaveStaleGame() { if (!$('#s-game').hidden && G.account !== S.id) { closeModals(); show('s-home'); } }
   $('#b-board').addEventListener('click', function () { renderBoard(); openModal('m-board'); loadBoard(); });
   $('#b-ach').addEventListener('click', function () { renderAch(); openModal('m-ach'); $('#m-ach .sheet').scrollTop = 0; });
   $('#b-game-ach').addEventListener('click', function () { flushTap(); renderAch(); openModal('m-ach'); $('#m-ach .sheet').scrollTop = 0; });
@@ -1722,7 +1957,9 @@
     level: function (level) { var sp = E.spec(level); return sp; }
   };
   try { console.info('Pandoku-Testbefehle: pandoku.spielen(500) · pandoku.vorschau() · pandoku.level(500)'); } catch (e) { /* egal */ }
+  var mascotLong = false;
   $('#mascot').addEventListener('click', function () {
+    if (mascotLong) { mascotLong = false; return; }   // war langes Drücken
     if (window.PandokuMascot) window.PandokuMascot.tap();
     sounds.place(); vibe(20);
   });
@@ -1738,7 +1975,7 @@
   }
   new MutationObserver(placeMascot).observe($('#m-welcome'), { attributes: true, attributeFilter: ['hidden'] });
   placeMascot();
-  $('#b-next').addEventListener('click', function () { startGame(); });
+  $('#b-next').addEventListener('click', function () { if (updatePending()) { applyUpdate(true); return; } startGame(); });
   $('#b-retry').addEventListener('click', retry);
   $('#b-fail-skip').addEventListener('click', function () { closeModals(); if (!askSkip()) $('#m-fail').hidden = false; });
   $('#b-skip-yes').addEventListener('click', doSkip);
@@ -1814,7 +2051,7 @@
     var last = accounts.length === 0;
     activate(last ? newId() : accounts[0].id);
     board = null; G.level = 0; settingsFrom = 's-home';
-    closeModals();
+    leaveStaleGame(); closeModals();
     toast('Konto gelöscht');
     if (last) { consent = null; store.set('pandoku.consent', null); show('s-home'); openWelcome('first'); return; }
     renderAll();
@@ -1846,7 +2083,7 @@
   window.addEventListener('online', sync);
   window.addEventListener('resize', function () { if (!$('#s-game').hidden && G.n && !G.loading) renderGame(); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { persistCur(); music.stop(); } else { checkAccount(); sync(); music.sync(); }
+    if (document.hidden) { persistCur(); music.stop(); maybeUpdate(); } else { checkAccount(); sync(); music.sync(); }
   });
   // Browser erlauben Ton erst nach der ersten Berührung
   document.addEventListener('pointerdown', function () { music.sync(); }, { once: true });
@@ -1862,6 +2099,9 @@
   function isFresh(st) { return !st.known && st.level === 1 && !st.solved && !st.queue.length && !st.cur; }
   function welcomeCheck() {
     var useId = !$('#w-id-area').hidden && $('#w-uid').value.trim();
+    // Admin-Code: geht auch ohne Anmelden und ohne Häkchen, das Konto wird dabei nicht angelegt
+    if (useId && isAdminCode(useId)) { $('#w-ok').disabled = false; $('#w-ok').textContent = 'Admin öffnen'; return; }
+    $('#w-ok').textContent = 'Los geht’s';
     $('#w-ok').disabled = !$('#w-consent').checked || (!useId && Array.from(E.cleanName($('#w-name').value)).length < 2);
     if (!useId) $('#w-msg').textContent = '';
   }
@@ -1887,6 +2127,7 @@
   $('#w-cancel').addEventListener('click', function () { if (welcomeMode === 'new') closeWelcome(); });
   $('#w-ok').addEventListener('click', async function () {
     var ok = this, msg = $('#w-msg'), idIn = $('#w-uid');
+    if (!$('#w-id-area').hidden && isAdminCode(idIn.value)) { ok.disabled = true; await openAdmin(idIn.value.trim(), msg); ok.disabled = false; welcomeCheck(); return; }
     if (!$('#w-consent').checked) return;
     var useId = !$('#w-id-area').hidden && idIn.value.trim();
     var before = consent, placeholder = welcomeMode === 'first' && isFresh(S) ? S.id : null;
@@ -1928,11 +2169,19 @@
   });
 
   // ---------- Start ----------
-  applyTheme(); applyTextScale();
+  applyTheme(); applyTextScale(); setShopTab('perks'); applyStyle();
   window.addEventListener('resize', applyTextScale);
   renderAll();
   show('s-home');
   if (consented()) sync(); else openWelcome('first');
+  // Nach einem Selbst-Update: Bescheid geben und im Spiel weitermachen, wenn man gerade gespielt hat
+  (function () {
+    var after = null; try { after = JSON.parse(sessGet('pandoku.after') || 'null'); } catch (e) { after = null; }
+    if (!after) return;
+    sessSet('pandoku.after', null);
+    if (after.game && consented()) startGame();
+    if (after.from < BUILD) setTimeout(function () { toast('Pandoku wurde aktualisiert: Version ' + versionText(BUILD)); }, after.game ? 1800 : 400);
+  })();
   getLevel(S.level);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { /* ohne Offline-Modus */ }); });

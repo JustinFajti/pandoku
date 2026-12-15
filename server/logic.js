@@ -11,9 +11,11 @@ function cleanName(name) { return E.cleanName(name) || 'Panda'; }
 function newUser(name) {
   const now = Date.now();
   return { v: 1, name: cleanName(name), level: 1, coins: E.RULES.startCoins, jokers: E.RULES.startJokers, hints: E.RULES.startHints, skips: E.RULES.startSkips,
-    extra: 0, solved: 0, skipped: 0, points: 0, bestIQ: 0, created: now, updated: now, reached: now, playAt: now, ach: '', ...E.stats({}) };
+    extra: 0, bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm|||', solved: 0, skipped: 0, points: 0, bestIQ: 0, created: now, updated: now, reached: now, playAt: now, ach: '', ...E.stats({}) };
 }
 const int = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(x) || 0)));
+// Wann es auf dem Gerät passiert ist (wichtig für den Bambus-Boost, auch wenn offline gespielt wurde): nie in der Zukunft, höchstens 2 Tage zurück
+const evTime = (ev) => { const now = Date.now(), t = Math.floor(Number(ev.at) || now); return Math.min(now, Math.max(now - 2 * 864e5, t)); };
 
 // Wendet ein Ereignis an. Der Server rechnet alles selbst nach; true = übernommen.
 function applyEvent(u, ev) {
@@ -23,7 +25,7 @@ function applyEvent(u, ev) {
     case 'complete': {
       // ev.canonOk setzt sync.js nach dem Vergleich mit dem einen, für alle gleichen Level
       if (ev.level !== u.level || !(ev.canonOk === undefined ? E.isSolution(u.level, ev.sol) : ev.canonOk)) return false;
-      E.progress(u, u.level, int(ev.mistakes, 0, 99), !!ev.aids, Date.now());
+      E.progress(u, u.level, int(ev.mistakes, 0, 99), !!ev.aids, evTime(ev));
       u.points += int(ev.pts, 0, 200000);
       if (sp.iq > u.bestIQ) u.bestIQ = sp.iq;
       u.solved++; u.level++; u.reached = Date.now();
@@ -40,6 +42,7 @@ function applyEvent(u, ev) {
       return true;
     }
     case 'buy': {
+      if (typeof ev.item === 'string' && ev.item.indexOf('cos:') === 0) return E.buyCosmetic(u, ev.item.slice(4));
       const price = E.RULES.prices[ev.item];
       if (!price || u.coins < price) return false;
       u.coins -= price;
@@ -48,9 +51,11 @@ function applyEvent(u, ev) {
       if (ev.item === 'joker') u.jokers += 1; else if (ev.item === 'pack') u.jokers += 5;
       else if (ev.item === 'hint') u.hints += 1; else if (ev.item === 'hintpack') u.hints += 5; else if (ev.item === 'life') u.extra += 1;
       else if (ev.item === 'skip') u.skips = (u.skips || 0) + 1;
+      else if (ev.item === 'bamboo') u.bamboo = (u.bamboo || 0) + 1;
       return true;
     }
     case 'use': {
+      if (ev.item === 'bamboo') return E.useBamboo(u, evTime(ev));
       const key = ev.item === 'joker' ? 'jokers' : ev.item === 'hint' ? 'hints' : ev.item === 'life' ? 'extra' : null;
       if (!key || u[key] <= 0) return false;
       u[key]--;
@@ -62,6 +67,11 @@ function applyEvent(u, ev) {
       if (ev.level !== u.level) return false;
       u.fails = (u.fails || 0) + 1; u.mistakesTotal = (u.mistakesTotal || 0) + E.RULES.lives; E.breakStreak(u);
       return true;
+    }
+    case 'look': {   // Aussehen: nur gekaufte Teile
+      const v = E.cleanStyle(ev.look, u);
+      if (v === u.look) return false;
+      u.look = v; return true;
     }
     case 'name': return false;   // Namen prüft sync.js gegen die Liste der vergebenen Namen
     case 'time': {
@@ -83,17 +93,20 @@ const SNAP_V2 = SNAP_V1.concat(['streak', 'bestStreak', 'cleanRun', 'bestClean',
 const SNAP_V3 = SNAP_V1.concat(['streak', 'bestStreak', 'cleanRun', 'bestClean', 'cleanTotal', 'bosses', 'extremeNoAid', 'maxN', 'playtime', 'maxCoins',
   'noAid', 'hardDone', 'hintsUsed', 'days', 'lastDay', 'ach']);
 const SNAP_FIELDS = SNAP_V1.concat(E.STAT_KEYS.filter((k) => SNAP_V1.indexOf(k) < 0), ['ach']);
-const TEXT_FIELDS = { name: 1, ach: 1 };
+const SNAP_V4 = SNAP_FIELDS;
+const SNAP_V5 = SNAP_V4.concat(['bamboo', 'boostUntil', 'boostFrom']);
+const SNAP_V6 = SNAP_V5.concat(['cos', 'look']);
+const TEXT_FIELDS = { name: 1, ach: 1, cos: 1, look: 1 };
 function secret() {
   const env = process.env;
   return env.PANDOKU_SECRET || crypto.createHash('sha256').update('pandoku-sig:' + (env.REDIS_URL || env.KV_URL || env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN || 'dev')).digest('hex');
 }
-function snapshot(u) { const o = { v: 4 }; SNAP_FIELDS.forEach((k) => { o[k] = u[k] == null ? (TEXT_FIELDS[k] ? '' : 0) : u[k]; }); return o; }
+function snapshot(u) { const o = { v: 6 }; SNAP_V6.forEach((k) => { o[k] = u[k] == null ? (TEXT_FIELDS[k] ? '' : 0) : u[k]; }); return o; }
 function sign(pub, snap) { return crypto.createHmac('sha256', secret()).update(pub + '|' + JSON.stringify(snap)).digest('hex').slice(0, 40); }
 function fromSnapshot(pub, restore) {
   if (!restore || typeof restore !== 'object' || !restore.snap || typeof restore.sig !== 'string') return null;
-  const v = [1, 2, 3, 4].indexOf(restore.snap.v) >= 0 ? restore.snap.v : 1;   // alte Kopien bleiben gültig
-  const fields = v === 4 ? SNAP_FIELDS : v === 3 ? SNAP_V3 : v === 2 ? SNAP_V2 : SNAP_V1;
+  const v = [1, 2, 3, 4, 5, 6].indexOf(restore.snap.v) >= 0 ? restore.snap.v : 1;   // alte Kopien bleiben gültig
+  const fields = v === 6 ? SNAP_V6 : v === 5 ? SNAP_V5 : v === 4 ? SNAP_V4 : v === 3 ? SNAP_V3 : v === 2 ? SNAP_V2 : SNAP_V1;
   const snap = {}; snap.v = v;
   fields.forEach((k) => { snap[k] = restore.snap[k]; });
   const want = sign(pub, snap);
@@ -101,6 +114,7 @@ function fromSnapshot(pub, restore) {
   const u = newUser(snap.name);
   fields.forEach((k) => { if (!TEXT_FIELDS[k]) u[k] = Number(snap[k]) || 0; });
   if (v >= 3) u.ach = /^[a-z0-9,]*$/.test(String(snap.ach || '')) ? String(snap.ach || '') : '';
+  if (v >= 6) { u.cos = /^,([a-z]+,)*$/.test(String(snap.cos || '')) ? String(snap.cos) : ','; u.look = E.cleanStyle(snap.look, u); }
   u.name = cleanName(snap.name);
   return u;
 }
@@ -181,11 +195,11 @@ async function canonLevel(store, level) {
 }
 const sameSol = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
 
-const statsOf = (u) => JSON.stringify({ s: u.solved || 0, t: u.playtime || 0, b: u.bestStreak || 0, a: E.achievementCount(u), iq: u.bestIQ || 0 });
+const statsOf = (u) => JSON.stringify({ s: u.solved || 0, t: u.playtime || 0, b: u.bestStreak || 0, a: E.achievementCount(u), iq: u.bestIQ || 0, l: u.look || 'm|||' });
 
 const scoreOf = (u) => u.level + (1 - Math.min(u.reached || u.created, 3.9e12) / 4e12);
 const publicState = (u) => Object.assign({ ach: u.ach || '', name: u.name, level: u.level, coins: u.coins, jokers: u.jokers, hints: u.hints, skips: u.skips || 0, extra: u.extra,
-  solved: u.solved, skipped: u.skipped, points: u.points, bestIQ: u.bestIQ }, E.stats(u));
+  bamboo: u.bamboo || 0, boostUntil: u.boostUntil || 0, boostFrom: u.boostFrom || 0, cos: u.cos || ',', look: u.look || 'm|||', solved: u.solved, skipped: u.skipped, points: u.points, bestIQ: u.bestIQ }, E.stats(u));
 
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
