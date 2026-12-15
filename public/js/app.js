@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 38 wird zu 0.3.8, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 38;
+  // Spielversion: Build 39 wird zu 0.3.9, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 39;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -1844,7 +1844,10 @@
   // Browser erlauben Ton erst nach der ersten Berührung
   document.addEventListener('pointerdown', function () { music.sync(); }, { once: true });
   setInterval(function () { if (!document.hidden && !$('#s-home').hidden) sync(); }, 60000);
-  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  // iPhone-Safari: Zusammenziehen mit zwei Fingern muss frei bleiben, damit man in die Tab-Übersicht kommt.
+  // Gesperrt wird nur das Hineinzoomen in die Seite und jede Zwei-Finger-Geste auf dem Spielfeld (das hat seinen eigenen Zoom).
+  document.addEventListener('gesturestart', function (e) { if (e.target && e.target.closest && e.target.closest('.board-wrap')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturechange', function (e) { if (e.scale > 1.02 || (e.target && e.target.closest && e.target.closest('.board-wrap'))) e.preventDefault(); }, { passive: false });
 
   // ---------- Willkommen: Name wählen und Datenschutz bestätigen ----------
   // Pflicht: Ohne dieses Fenster gibt es kein Konto und kein Spiel. Es lässt sich nicht wegtippen.
