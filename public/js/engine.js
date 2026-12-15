@@ -713,6 +713,29 @@
     return { v: VERSION, level: level, n: n, reg: reg0, sol: sol0, givens: [], attempt: -1, strength: 0, hardAdds: 0, kicks: 0 };
   }
 
+  // „Gut erkannt“: Hat der Spieler ein X gesetzt, das man nur mit Nachdenken findet?
+  // Ja, wenn ein Panda auf diesem Feld einer Farbe, Zeile oder Spalte den letzten freien Platz nehmen würde,
+  // das Feld aber nicht schon offensichtlich durch einen gesetzten Panda gesperrt ist.
+  // Liefert { what: 'Farbe'|'Zeile'|'Spalte', cells: [...] } oder null.
+  function smartX(n, reg, sol, blocked, queens, cell) {
+    var s = new Solver(n), i, c, m;
+    s.setRegions(reg);
+    for (i = 0; i < n; i++) if (blocked[i * n + sol[i]] && i * n + sol[i] !== cell) return null;   // eigene X schon falsch: lieber nichts sagen
+    for (i = 0; i < n; i++) { m = 0; for (c = 0; c < n; c++) if (!blocked[i * n + c] || i * n + c === cell) m |= 1 << c; s.cand[i] = m; }
+    for (i = 0; i < queens.length; i++) s.place((queens[i] / n) | 0, queens[i] % n);
+    var r = (cell / n) | 0, cc = cell % n;
+    if (!((s.cand[r] >> cc) & 1)) return null;           // ohnehin gesperrt
+    var base = { cand: new Int32Array(s.cand), rowDone: s.rowDone, colDone: s.colDone, regDone: s.regDone }, keep = base.cand;
+    var f = s.hyp(base, r, cc, 1);
+    if (!f) return null;
+    var out = [], k, what;
+    if (f >= 3000) { what = 'Farbe'; for (k = 0; k < n * n; k++) if (reg[k] === f - 3000 && ((keep[(k / n) | 0] >> (k % n)) & 1)) out.push(k); }
+    else if (f >= 2000) { what = 'Spalte'; for (k = 0; k < n; k++) if ((keep[k] >> (f - 2000)) & 1) out.push(k * n + f - 2000); }
+    else { what = 'Zeile'; for (k = 0; k < n; k++) if ((keep[f - 1000] >> k) & 1) out.push((f - 1000) * n + k); }
+    // Hat die Gruppe nur noch ein Feld, ist das kein Kunststück: Dort gehört einfach der Panda hin
+    return out.length >= 2 ? { what: what, cells: out } : null;
+  }
+
   // Fingerabdruck eines Levels: gleiche Farbfelder ergeben überall denselben Code
   function fingerprint(n, reg, givens) {
     var h = 2166136261 ^ n, i;
@@ -901,6 +924,6 @@
     streakBonus: streakBonus, progress: progress, claimAchievements: claimAchievements, touchDay: touchDay, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
     ACHIEVEMENTS: ACHIEVEMENTS, achievements: achievements, achievementCount: achievementCount, cleanName: cleanName, nameKey: nameKey,
     spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
-    generate: generate, fingerprint: fingerprint, hint: hint, rate: rate, countSolutions: countSolutions
+    generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
   };
 });

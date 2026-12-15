@@ -1200,10 +1200,37 @@
     return Number(el.getAttribute('data-i'));
   }
   // Einzelner Tipp: X an oder aus, erst wenn kein zweiter Tipp folgt.
+  // Daumen hoch, wenn ein X gut durchdacht war. Höchstens alle 25 Sekunden und 4-mal pro Level.
+  function checkSmart(cells) {
+    if (!G.n || G.won) return;
+    var now = Date.now();
+    if ((G.thumbs || 0) >= 4 || now - (G.thumbAt || 0) < 25000) return;
+    var blocked = new Uint8Array(G.n * G.n);
+    for (var k = 0; k < blocked.length; k++) blocked[k] = G.manual[k] || G.wrong[k] ? 1 : 0;
+    for (var j = 0; j < cells.length; j++) {
+      var res = E.smartX(G.n, G.reg, G.sol, blocked, G.queens, cells[j]);
+      if (res) { G.thumbs = (G.thumbs || 0) + 1; G.thumbAt = now; thumbUp(cells[j], res); return; }
+    }
+  }
+  function thumbUp(i, res) {
+    var c = G.cells[i];
+    if (!c) return;
+    var tip = document.createElement('div');
+    tip.className = 'thumb';
+    tip.innerHTML = '<svg><use href="#i-thumb"/></svg><span>Gut erkannt!</span>';
+    tip.style.left = (c.offsetLeft + c.offsetWidth / 2) + 'px';
+    tip.style.top = c.offsetTop + 'px';
+    boardEl.appendChild(tip);
+    // kurz zeigen, wen das X geschützt hat
+    res.cells.forEach(function (k) { if (G.cells[k]) G.cells[k].classList.add('saved'); });
+    beep(784, 0.08, 'sine', 0.06); beep(1175, 0.14, 'sine', 0.05, 0.08); vibe(15);
+    setTimeout(function () { res.cells.forEach(function (k) { if (G.cells[k]) G.cells[k].classList.remove('saved'); }); }, 1100);
+    setTimeout(function () { tip.remove(); }, 1700);
+  }
   function toggleX(i) {
     if (G.won || !G.n || G.wrong[i]) return;
     var st = stateOf(i), b = { cells: [], was: [] };
-    if (st === '') { setManual(i, 1, b); sounds.x(); }
+    if (st === '') { setManual(i, 1, b); sounds.x(); setTimeout(function () { checkSmart([i]); }, 120); }
     else if (st === 'm') setManual(i, 0, b);
     if (b.cells.length) G.undo.push(b);
     renderGame(); persistCur();
@@ -1297,6 +1324,7 @@
     }
     if (d.moved) {
       if (d.batch.cells.length) G.undo.push(d.batch);
+      if (d.mode === 'mark' && d.batch.cells.length) { var cs = d.batch.cells.slice(); setTimeout(function () { checkSmart(cs); }, 120); }
       renderGame(); persistCur();
       return;
     }
