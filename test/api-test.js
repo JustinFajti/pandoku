@@ -98,12 +98,16 @@ function call(handler, body) {
   const lost = r.json.users.find((u) => u.name === 'Vergessen'); assert.ok(lost && !JSON.stringify(r.json).includes('PANDA-'));
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Justin F', coins: 999 } }); assert.equal(r.json.ok, false, 'vergebener Name');
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Wieder', coins: 999, level: 12, jokers: 7, minutes: 90 } }); assert.equal(r.json.user.coins, 999); assert.equal(r.json.user.level, 12); assert.equal(r.json.user.playtime, 5400);
+  const check = require('../api/check.js');
+  r = await call(check, { id: 'PANDA-KKKK-LLLL-MMMM' }); assert.equal(r.code, 200); assert.equal(r.json.rev, 1, 'Admin-Änderung sofort sichtbar');
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'rekey', pub: lost.pub }); const nid = r.json.id; assert.ok(/^PANDA-/.test(nid));
   r = await call(sync, { id: nid, events: [] }); assert.equal(r.json.state.name, 'Wieder'); assert.equal(r.json.state.level, 12); assert.equal(r.json.state.jokers, 7);
   r = await call(sync, { id: 'PANDA-KKKK-LLLL-MMMM', create: true, name: 'Alt', events: [] }); assert.equal(r.code, 410, 'alte ID gilt nicht mehr');
   r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, false, 'Name gehört der neuen ID');
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'delete', pub: L.pubOf(nid) }); assert.equal(r.json.ok, true);
   r = await call(sync, { id: nid, events: [] }); assert.equal(r.code, 410, 'gelöscht');
+  r = await call(check, { id: nid }); assert.equal(r.code, 410, 'Check meldet gelöscht sofort');
+  r = await call(check, { id: 'PANDA-KKKK-LLLL-MMMM' }); assert.equal(r.code, 410, 'alte ID nach neuer User-ID abgemeldet');
   r = await call(sync, { id: nid, create: true, name: 'Zurück', events: [] }); assert.equal(r.code, 410, 'gelöscht bleibt gelöscht, auch mit create');
   r = await call(board, {}); assert.ok(!r.json.top.some((t) => t.name === 'Zurück' || t.name === 'Wieder'), 'nicht wieder in der Bestenliste');
   r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, true, 'Name nach Löschen frei');

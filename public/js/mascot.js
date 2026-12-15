@@ -143,12 +143,18 @@
     for (var k = 10; k < len - 2; k += 10) { c.beginPath(); c.moveTo(x + dx * k - dy * lw / 2, y + dy * k + dx * lw / 2); c.lineTo(x + dx * k + dy * lw / 2, y + dy * k - dx * lw / 2); c.stroke(); }
     if (len > 9) { leaf(ex, ey, ang - 0.75, 13, 3.4, G2, G3); leaf(ex, ey, ang + 0.55, 11, 3, G1, G3); }
   }
-  var DARK = false;
+  var DARK = false, BARE = false;   // BARE: der Panda steht auf einer Box, nur ein Bambus neben ihm
   function background(T, shootA, tug) {
     var i, pts;
-    for (i = 0; i < BACK.length; i++) stalk(BACK[i], i + 1, T, true);
-    for (i = 0; i < FRONT.length; i++) { var p2 = stalk(FRONT[i], i, T, false); if (FRONT[i][0] === STALK_X) pts = p2; }
-    fillEll(W / 2, GROUND + 6.5, W * 0.49, 8, DARK ? '#1E1A2E' : '#CFC3AE'); fillEll(W / 2, GROUND + 5, W * 0.49, 8, DARK ? '#2D2942' : '#EADFCB');
+    if (BARE) {
+      stalk(BACK[3], 4, T, true);
+      for (i = 0; i < FRONT.length; i++) if (FRONT[i][0] === STALK_X) pts = stalk(FRONT[i], i, T, false);
+    } else {
+      for (i = 0; i < BACK.length; i++) stalk(BACK[i], i + 1, T, true);
+      for (i = 0; i < FRONT.length; i++) { var p2 = stalk(FRONT[i], i, T, false); if (FRONT[i][0] === STALK_X) pts = p2; }
+    }
+    if (!BARE) fillEll(W / 2, GROUND + 6.5, W * 0.49, 8, DARK ? '#1E1A2E' : '#CFC3AE');
+    if (!BARE) fillEll(W / 2, GROUND + 5, W * 0.49, 8, DARK ? '#2D2942' : '#EADFCB');
     if (shootA > 0.01) {
       c.save(); c.translate(pts[2][0] - 2, GROUND - SHOOT_H); c.scale(shootA, shootA);
       shootShape(0, 0, SHOOT_ANG + (tug || 0), 36, 6.4);
@@ -156,7 +162,7 @@
     }
   }
   function grass(T) {
-    var xs = [14, 58, 100, 152, 204, 258, 306, 352, 400, 430];
+    var xs = BARE ? [356, 396] : [14, 58, 100, 152, 204, 258, 306, 352, 400, 430];
     c.lineCap = 'round'; c.lineWidth = 2.4;
     for (var i = 0; i < xs.length; i++) {
       var x = xs[i], sw = Math.sin(T * 1.6 + i) * 1.2;
@@ -244,6 +250,7 @@
   }
   function snap(v) { return Math.round(v * PXS) / PXS; }
   function shadow(p) {
+    if (BARE) return;
     var sh = clamp01(1 - p.lift / 70);
     fillEll(snap(p.x), GROUND + 4.5, (34 + p.sit * 12) * SC * (0.6 + sh * 0.4), 5.5, 'rgba(70, 58, 84, .3)');
   }
@@ -582,7 +589,7 @@
   function drawBubble() {
     var b = bubble; bubble = null;
     if (!b || b.a <= 0.02) return;
-    var k = view.width / W, px = view.width / LW, text = 'Hallo, ' + userName + '!';
+    var k = view.width / W, px = view.width / LW, text = userName ? 'Hallo, ' + userName + '!' : 'Hallo!';
     vctx.save();
     vctx.globalAlpha = b.a;
     var fs = Math.round(14 * k);
@@ -657,9 +664,12 @@
     if (should && !running) { running = true; lastIdx = -1; raf = requestAnimationFrame(render); }
     else if (!should && running) { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
   }
+  var ready = false;
   window.PandokuMascot = {
     mount: function (canvas) {
       view = canvas; vctx = canvas.getContext('2d');
+      if (ready) { tick(); return; }
+      ready = true;
       var hi = document.createElement('canvas'); hi.width = HW; hi.height = HH;
       c = hi.getContext('2d', { willReadFrequently: true }); c.setTransform(HW / W, 0, 0, HW / W, 0, 0);
       low = document.createElement('canvas'); low.width = LW; low.height = LH; lctx = low.getContext('2d');
@@ -668,6 +678,13 @@
       document.addEventListener('visibilitychange', tick);
       setInterval(tick, 500);
       tick();
+    },
+    // Den Panda auf eine andere Fläche setzen (z. B. oben auf das Willkommensfenster). bare: ohne Bambuswald und Boden.
+    attach: function (canvas, bare) {
+      if (!canvas || (canvas === view && !!bare === BARE)) return;
+      running = false; if (raf) cancelAnimationFrame(raf); raf = 0;
+      BARE = !!bare; lastIdx = -1;
+      this.mount(canvas);
     },
     setDark: function (d) { DARK = !!d; lastIdx = -1; if (running && !raf) raf = requestAnimationFrame(render); },
     setName: function (n) { userName = String(n || '').slice(0, 12); },

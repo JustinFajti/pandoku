@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 36 wird zu 0.3.6, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 36;
+  // Spielversion: Build 37 wird zu 0.3.7, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 37;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -309,6 +309,23 @@
     }
     await loadBoard();
   }
+  // Schneller Check alle paar Sekunden: hat ein Admin dieses Konto geändert oder gelöscht? Dann sofort übernehmen.
+  var checkBusy = false;
+  async function checkAccount() {
+    if (checkBusy || !S || !consented() || document.hidden || !navigator.onLine) return;
+    checkBusy = true;
+    var id = S.id, r = await post('/api/check', { id: id });
+    checkBusy = false;
+    if (!r || S.id !== id) return;
+    if (r.status === 410) { accountGone(id); return; }
+    if (r.status !== 200 || !r.json) return;
+    var rev = r.json.rev || 0;
+    if (rev !== S.adminRev) { S.adminRev = rev; save(); sync(); }
+  }
+  (function checkLoop() {
+    // aktiv: alle 4 Sekunden; nach 2 Minuten ohne Antippen nur noch alle 30 Sekunden
+    setTimeout(function () { checkAccount(); checkLoop(); }, Date.now() - lastInput > 120000 ? 30000 : 4000);
+  })();
   // Der Server sagt: dieses Konto wurde gelöscht. Dann verschwindet es auch hier, und man wird abgemeldet.
   function accountGone(id) {
     try { localStorage.removeItem('pandoku.s.' + id); } catch (e) { /* egal */ }
@@ -807,14 +824,15 @@
     var r = await post('/api/admin', { code: adm.code, action: 'update', pub: adm.pub, fields: f });
     if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Speichern hat nicht geklappt.'; return; }
     if (!r.json.ok) { $('#adm-msg').textContent = 'Diesen Namen hat schon jemand anderes.'; $('#adm-name').classList.add('bad'); return; }
-    $('#adm-msg').textContent = 'Gespeichert. Das Gerät des Spielers übernimmt es beim nächsten Abgleich, spätestens beim nächsten Öffnen.';
+    $('#adm-msg').textContent = 'Gespeichert. Das Gerät des Spielers übernimmt es in wenigen Sekunden.';
+    checkAccount();
     $('#adm-title').textContent = r.json.user.name;
   });
   $('#adm-del').addEventListener('click', async function () {
     if (!adm.delArm) { adm.delArm = 1; this.textContent = 'Wirklich löschen? Nochmal tippen'; return; }
     var r = await post('/api/admin', { code: adm.code, action: 'delete', pub: adm.pub });
     if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Löschen hat nicht geklappt.'; return; }
-    toast('Spieler gelöscht'); admList(); board = null; loadBoard();
+    toast('Spieler gelöscht'); admList(); board = null; loadBoard(); checkAccount();
   });
   $('#adm-rekey').addEventListener('click', async function () {
     $('#adm-msg').textContent = 'Erzeuge neue User-ID …';
@@ -1698,6 +1716,18 @@
     if (window.PandokuMascot) window.PandokuMascot.tap();
     sounds.place(); vibe(20);
   });
+  // Im Willkommensfenster läuft der Panda oben auf der Box herum, danach wieder auf dem Startbildschirm
+  $('#w-mascot').addEventListener('click', function () {
+    if (window.PandokuMascot) window.PandokuMascot.tap();
+    sounds.place(); vibe(20);
+  });
+  function placeMascot() {
+    if (!window.PandokuMascot || !window.PandokuMascot.attach) return;
+    var w = !$('#m-welcome').hidden;
+    window.PandokuMascot.attach(w ? $('#w-mascot') : $('#mascot-canvas'), w);
+  }
+  new MutationObserver(placeMascot).observe($('#m-welcome'), { attributes: true, attributeFilter: ['hidden'] });
+  placeMascot();
   $('#b-next').addEventListener('click', function () { startGame(); });
   $('#b-retry').addEventListener('click', retry);
   $('#b-fail-skip').addEventListener('click', function () { closeModals(); if (!askSkip()) $('#m-fail').hidden = false; });
@@ -1806,7 +1836,7 @@
   window.addEventListener('online', sync);
   window.addEventListener('resize', function () { if (!$('#s-game').hidden && G.n && !G.loading) renderGame(); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { persistCur(); music.stop(); } else { sync(); music.sync(); }
+    if (document.hidden) { persistCur(); music.stop(); } else { checkAccount(); sync(); music.sync(); }
   });
   // Browser erlauben Ton erst nach der ersten Berührung
   document.addEventListener('pointerdown', function () { music.sync(); }, { once: true });

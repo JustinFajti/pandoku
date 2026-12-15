@@ -672,3 +672,12 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .big-text .item .txt { flex: 1 1 calc(100% - 64px); }
 .big-text .item .btn { flex: 1 1 100%; }
 .big-text .sheet { padding-left: 14px; padding-right: 14px; }
+/* Willkommen: der Panda läuft oben auf der Box herum */
+.welcome { --pw: min(calc(100vw - 24px), 340px); }
+.w-wrap { width: 100%; max-width: 456px; display: flex; flex-direction: column; align-items: center; }
+.w-wrap .sheet { max-height: calc(100dvh - 24px - var(--pw) * 0.4); }
+.w-perch { position: relative; z-index: 2; width: var(--pw); height: calc(var(--pw) * 0.4); flex: none; pointer-events: none; }
+/* Szene 440 × 290, Füße bei etwa 265: sie stehen genau auf der Kante der Box */
+.w-perch canvas { position: absolute; left: 0; bottom: calc(var(--pw) * -0.057); width: 100%; aspect-ratio: 440 / 290; image-rendering: pixelated; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+@media (max-height: 720px) { .welcome { --pw: min(calc(100vw - 24px), 250px); } }
+@media (max-height: 560px) { .w-perch { display: none; } .w-wrap .sheet { max-height: calc(100dvh - 24px); } }

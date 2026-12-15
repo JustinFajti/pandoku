@@ -81,6 +81,7 @@ module.exports = async function handler(req, res) {
       if (f.minutes != null && f.minutes !== '') { u.playtime = int(f.minutes, 0, 9999999) * 60; u.playAt = Date.now(); }
       u.rev = (u.rev || 0) + 1;   // Geräte übernehmen den geänderten Stand beim nächsten Abgleich
       await saveUser(pub, u);
+      await store.exec([['HSET', 'rev', pub, String(u.rev)]]);   // das Gerät sieht die Änderung beim nächsten schnellen Check
       return L.send(res, 200, { ok: true, user: L.publicState(u) });
     }
     if (act === 'delete') { await removeAll(pub); return L.send(res, 200, { ok: true }); }
