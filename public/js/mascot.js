@@ -1120,6 +1120,9 @@
     else react = { kind: 'look', at: now, loveAt: now, until: now + 1.7 };
     tapAt = now;
   }
+  // Welcher Stil überwiegt? Danach richten sich Begrüßung, Geste und was beim Doppeltippen aufsteigt.
+  function vibe() { return isRoad() ? 'road' : isFancy() ? 'fancy' : FLYER[STYLE.back] ? 'fly' : isCute() ? 'cute' : ''; }
+  var HELLO = { road: ['Was geht, ', '?', 'Was geht?'], fancy: ['Guten Tag, ', '.', 'Guten Tag.'], fly: ['Flieg mit, ', '!', 'Flieg mit!'], cute: ['Hihi, ', '!', 'Hihi!'], '': ['Hallo, ', '!', 'Hallo!'] };
   function reactTo(p, now) {
     holding = false;
     if (!react || now >= react.until) return;
@@ -1131,8 +1134,9 @@
     p.headTilt = L(p.headTilt, love ? Math.sin(ls * 5) * 0.07 : 0, w);
     if (w > 0.4) {
       p.blink = false; p.chew = 0;
-      p.eyes = love ? 'happy' : (since < 0.32 ? 'wide' : 'open');
-      p.mouth = love ? 'grin' : (since < 0.32 ? 'o' : 'smile');
+      var vb = vibe();
+      p.eyes = love ? (vb === 'road' ? 'open' : vb === 'fancy' ? 'closed' : 'happy') : (since < 0.32 ? 'wide' : 'open');
+      p.mouth = love ? (vb === 'road' ? 'flat' : vb === 'fancy' ? 'smile' : 'grin') : (since < 0.32 ? 'o' : 'smile');
       FX = FX.filter(function (f) { return f.k !== 'z'; });
     }
     if (!busy) {                                          // kurz innehalten und ruhig stehen oder sitzen
@@ -1140,11 +1144,14 @@
       p.lean = L(p.lean, 0, w); p.hip = L(p.hip, 0, w); p.lift = L(p.lift, 0, w); p.sq = L(p.sq, 0, w);
       p.footL = L2(p.footL, [0, 0], w); p.footR = L2(p.footR, [0, 0], w);
       if (love) {
-        var wy = L(-112, -98, s) + p.drop, wx = 46 + Math.sin(ls * 12) * 7;
+        var v2 = vibe(), wy = L(-112, -98, s) + p.drop, wx = 46 + Math.sin(ls * 12) * 7;
+        if (v2 === 'road') { wx = 36; wy = L(-98, -86, s) + p.drop; p.headDy += Math.abs(Math.sin(ls * 6)) * 2.4; }          // Faust hoch und nicken
+        else if (v2 === 'fancy') { wx = 24; wy = L(-116, -102, s) + p.drop; p.drop += Math.sin(Math.min(1, ls / 1.2) * Math.PI) * 5; }   // an den Hut tippen
+        else if (v2 === 'fly') p.lift = L(p.lift, 10 + Math.sin(ls * 7) * 4, w);                                             // kurz abheben
         if (p.shoot) p.handL = L2(p.handL, [-wx, wy], w); else p.handR = L2(p.handR, [wx, wy], w);
       }
     }
-    if (love && userName) {
+    if (love) {
       var hy = GROUND - p.lift + SC * (B3(-100, -86, -42, s, p.tuck) + p.drop + p.headDy);
       bubble = { x: p.x, y: hy, a: Math.min(clamp01(ls / 0.25), clamp01((react.until - now) / 0.35)) };
     }
@@ -1152,7 +1159,12 @@
       var top = GROUND - p.lift + SC * (B3(-100, -86, -42, s, p.tuck) + p.drop + p.headDy - 44), hx = [0, -22, 19, -9, 25, -26];
       for (i = 0; i < 6; i++) {
         var a = ls - i * 0.3;
-        if (a > 0 && a < 1.3) fx({ k: 'heart', x: p.x + hx[i] + Math.sin(a * 5 + i) * 4, y: top - a * 36 - (i % 2) * 7, s: (0.8 + (i % 3) * 0.18) * Math.min(1, a * 6), a: 1 - clamp01((a - 0.85) / 0.45) });
+        if (!(a > 0 && a < 1.3)) continue;
+        var v3 = vibe(), px3 = p.x + hx[i] + Math.sin(a * 5 + i) * 4, py3 = top - a * 36 - (i % 2) * 7, al = 1 - clamp01((a - 0.85) / 0.45), sz = (0.8 + (i % 3) * 0.18) * Math.min(1, a * 6);
+        if (v3 === 'road') { fx({ k: 'ember', x: px3, y: py3, r: 2.6 * sz, a: al }); if (i % 2) fx({ k: 'smoke', x: px3 + 6, y: py3 - 8, r: 4 * sz, a: al * 0.7 }); }      // Funken und Rauch
+        else if (v3 === 'fancy') fx({ k: 'spark', x: px3, y: py3, r: 6.5 * sz, col: i % 2 ? '#FFFDF6' : '#F9CD92', a: al });                                       // Goldglanz
+        else if (v3 === 'fly') fx({ k: 'spark', x: px3, y: top + 30 + a * 44, r: 5 * sz, col: i % 2 ? '#FFFDF6' : '#9DBBF2', a: al });                             // Funken rieseln herab
+        else fx({ k: 'heart', x: px3, y: py3, s: sz, a: al });
       }
     }
   }
@@ -1162,7 +1174,7 @@
   function drawBubble() {
     var b = bubble; bubble = null;
     if (!b || b.a <= 0.02) return;
-    var k = view.width / W, px = view.width / LW, text = userName ? 'Hallo, ' + userName + '!' : 'Hallo!';
+    var k = view.width / W, px = view.width / LW, hl = HELLO[vibe()], text = userName ? hl[0] + userName + hl[1] : hl[2];
     vctx.save();
     vctx.globalAlpha = b.a;
     var fs = Math.round(14 * k);
