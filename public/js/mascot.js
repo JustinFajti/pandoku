@@ -737,6 +737,52 @@
     }
   ];
 
+  // ---------- Tänze je nach Outfit (je 4 Schläge) ----------
+  // Jedes Teil bringt seine Schritte mit. Der Tanz wird aus dem zusammengesetzt, was der Panda gerade trägt.
+  var STYLE_MOVES = {
+    crip: function (p, b) {                              // Straße: Shuffle von einer Seite zur anderen, Knie locker
+      var ph = b * Math.PI * 2, side = Math.sin(b * Math.PI / 2);
+      p.x += side * 46; p.drop = 5; p.hip = Math.sin(ph) * 5; p.lean = -Math.cos(b * Math.PI / 2) * 0.06;
+      p.footL = [7 * Math.cos(ph), -Math.max(0, Math.sin(ph)) * 6]; p.footR = [-7 * Math.cos(ph + 1.2), -Math.max(0, Math.sin(ph + 1.2)) * 6];
+      p.handL = [-34 + Math.sin(ph) * 7, -34]; p.handR = [34 + Math.sin(ph) * 7, -34];
+      p.look = Math.cos(b * Math.PI / 2) * 0.7; p.eyes = 'open'; p.mouth = 'flat'; p.sq = 0;
+    },
+    lean: function (p, b) {                              // Straße: lässig wippen, eine Hand vor der Brust
+      var bob = Math.abs(Math.sin(b * Math.PI));
+      p.drop = 4 + bob * 5; p.lean = Math.sin(b * Math.PI / 2) * 0.15; p.headTilt = Math.sin(b * Math.PI) * 0.08;
+      p.handR = [18, -66 + Math.sin(b * Math.PI * 2) * 5]; p.handL = [-32, -30]; p.armFrontR = true;
+      p.eyes = 'open'; p.mouth = 'flat'; p.look = 0.3; p.sq = 0;
+    },
+    waltz: function (p, b) {                             // schick: Walzer mit Drehung
+      var sway = Math.sin(b * Math.PI / 2), f = seg(b, 1.5, 2.5), fl = Math.cos(2 * Math.PI * f);
+      p.x += sway * 20; p.lean = sway * 0.07; p.lift = Math.abs(Math.sin(b * Math.PI * 0.75)) * 3;
+      p.handL = [-45, -80]; p.handR = [28, -50]; p.eyes = 'closed'; p.mouth = 'smile'; p.sq = 0;
+      if (f > 0 && f < 1) p.flip = Math.abs(fl) < 0.16 ? (fl < 0 ? -0.16 : 0.16) : fl;
+    },
+    tip: function (p, b) {                               // schick: Hut ziehen und verbeugen
+      var u = Math.sin(Math.PI * b / 4);
+      p.handR = L2([35, -42], [24, -114], Math.min(1, u * 2)); p.drop = u * 8; p.headDy = u * 9; p.hip = Math.sin(b * Math.PI) * 3;
+      p.eyes = u > 0.6 ? 'closed' : 'open'; p.mouth = 'smile'; p.sq = 0;
+    },
+    hover: function (p, b) {                             // Flügel/Jetpack: schweben und in der Luft ein Rad schlagen
+      p.fly = 1; p.lift = Math.min(1, b * 2, (4 - b) * 2) * (32 + Math.sin(b * Math.PI) * 6) + Math.sin(Math.PI * seg(b, 0.8, 3.2)) * 62; p.rot = Math.PI * 2 * ease(seg(b, 1, 3));
+      p.handL = [-50, -82]; p.handR = [50, -82]; p.eyes = 'happy'; p.mouth = 'grin'; p.sq = 0;
+    },
+    hop: function (p, b) {                               // süß: hüpfen und über dem Kopf klatschen
+      var cl = Math.abs(Math.cos(b * Math.PI));
+      p.lift = Math.abs(Math.sin(b * Math.PI)) * 15; p.hip = Math.sin(b * Math.PI) * 4;
+      p.handL = [-10 - cl * 16, -118]; p.handR = [10 + cl * 16, -118]; p.eyes = 'happy'; p.mouth = 'grin';
+    }
+  };
+  function dancePool() {
+    var pool = [];
+    if (isRoad()) pool.push('crip', 'lean');
+    if (FLYER[STYLE.back]) pool.push('hover');
+    if (isFancy()) pool.push('waltz', 'tip');
+    if (isCute()) pool.push('hop');
+    return pool;
+  }
+
   // ---------- Schritte ----------
   function walk(x0, x1) {
     var dir = x1 > x0 ? 1 : -1;
@@ -767,7 +813,8 @@
         p.handL = [-46, -122]; p.handR = [46, -122];
         return;
       }
-      MOVES[order[mv]](p, bt - mv * 4);
+      var pool = dancePool();
+      (pool.length ? STYLE_MOVES[pool[mv % pool.length]] : MOVES[order[mv]])(p, bt - mv * 4);
     };
   }
   function crouch(x, dir) {
@@ -1137,7 +1184,7 @@
   function isFancy() { return STYLE.body === 'suit' || STYLE.hat === 'tophat' || STYLE.eyes === 'mono' || STYLE.neck === 'bow'; }
   function isCute() { return STYLE.hat === 'catears' || STYLE.hat === 'bunny' || STYLE.hat === 'ribbon' || STYLE.hat === 'flower' || STYLE.fx === 'hearts' || STYLE.back === 'butterfly'; }
   function styleMoves(p) {
-    FLYING = 0;
+    FLYING = p.fly ? 1 : 0;
     if (p.rollU != null && FLYER[STYLE.back]) {
       var u = p.rollU; FLYING = 1;
       p.tuck = 0; p.sit = 0; p.drop = 0; p.sq = 0;
