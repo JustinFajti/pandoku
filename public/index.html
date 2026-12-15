@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=64">
+<link rel="stylesheet" href="/css/style.css?v=71">
 </head>
 <body>
 
@@ -283,7 +283,8 @@
 <div class="modal" id="m-peek" hidden>
   <div class="sheet has-head peek-sheet">
     <div class="sheet-head"><div class="grow"><h2 id="pk-name">Teil</h2><small class="hint pk-info" id="pk-info"></small></div><button class="x-btn" data-close aria-label="Zurück"><svg><use href="#i-close"/></svg></button></div>
-    <div class="look-stage peek-stage"><img class="look-big av-img" id="pk-img" alt=""></div>
+    <div class="look-stage peek-stage"><canvas id="pk-canvas" role="img" aria-label="Vorschau: dein Panda mit diesem Teil, in Bewegung"></canvas></div>
+    <p class="hint center-text" id="pk-anim" hidden>✦ Dieses Teil bewegt sich</p>
     <button class="btn primary big" id="pk-do">Anprobieren</button>
     <button class="btn ghost" data-close>Zurück</button>
   </div>
@@ -519,8 +520,8 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=64"></script>
-<script src="/js/mascot.js?v=64"></script>
-<script src="/js/app.js?v=64"></script>
+<script src="/js/engine.js?v=71"></script>
+<script src="/js/mascot.js?v=71"></script>
+<script src="/js/app.js?v=71"></script>
 </body>
 </html>

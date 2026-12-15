@@ -150,11 +150,11 @@
     C('round', 'eyes', 'Runde Brille', 250, 'black'), C('sun', 'eyes', 'Sonnenbrille', 400, 'black'), C('heart', 'eyes', 'Herzbrille', 500, 'pink'), C('mono', 'eyes', 'Monokel', 600, 'orange'), C('eyepatch', 'eyes', 'Augenklappe', 350, 'black'), C('pixel', 'eyes', 'Pixel-Brille', 800, 'black'),
     C('bow', 'neck', 'Fliege', 200, 'purple'), C('scarf', 'neck', 'Schal', 300, 'teal'), C('chain', 'neck', 'Kette', 800, 'orange'), C('bandana', 'neck', 'Halstuch', 250, 'pink'), C('bag', 'neck', 'Umhängetasche', 600, 'black'),
     C('tee', 'body', 'T-Shirt', 250, 'teal'), C('hoodie', 'body', 'Hoodie', 400, 'purple'), C('winter', 'body', 'Winter-Hoodie', 500, 'blue'),
-    C('vest', 'body', 'Panzerweste', 700, 'black'), C('suit', 'body', 'Sakko', 900, 'black'), C('tech', 'body', 'Tech-Jacke', 800, 'black'), C('puffer', 'body', 'Pufferjacke', 900, 'black'),
+    C('vest', 'body', 'Panzerweste', 700, 'black'), C('suit', 'body', 'Sakko', 900, 'black'), C('tech', 'body', 'Tech-Jacke', 800, 'black'), C('shiny', 'body', 'Glanzjacke', 1400, 'black'), C('parka', 'body', 'Winterparka', 1800, 'green'), C('puffer', 'body', 'Pufferjacke', 900, 'black'),
     C('jogger', 'legs', 'Jogginghose', 300, 'black'), C('jeans', 'legs', 'Jeans', 300, 'blue'), C('suitpants', 'legs', 'Anzughose', 600, 'black'), C('cargo', 'legs', 'Cargohose', 500, 'black'),
     C('cape', 'back', 'Umhang', 2500, 'pink'), C('angel', 'back', 'Engelsflügel', 5000, 'white'), C('jetpack', 'back', 'Jetpack', 7500, 'white'), C('dragon', 'back', 'Drachenflügel', 10000, 'purple'),
     C('sparkle', 'fx', 'Glitzer', 3000, 'orange'), C('halo', 'fx', 'Heiligenschein', 5000, 'orange'), C('fire', 'fx', 'Feuer-Aura', 10000, 'orange'), C('legend', 'fx', 'Legenden-Aura', 100000, 'orange'),
-    C('butterfly', 'back', 'Schmetterlingsflügel', 4000, 'pink'), C('hearts', 'fx', 'Herzchen', 2000, 'pink'), C('snow', 'fx', 'Schnee', 2500, 'blue'),
+    C('backpack', 'back', 'Rucksack', 900, 'gray'), C('duffel', 'back', 'Duffelbag', 1100, 'black'), C('butterfly', 'back', 'Schmetterlingsflügel', 4000, 'pink'), C('hearts', 'fx', 'Herzchen', 2000, 'pink'), C('snow', 'fx', 'Schnee', 2500, 'blue'),
     C('watch', 'wrist', 'Armbanduhr', 400, 'black'), C('smart', 'wrist', 'Smartwatch', 900, 'teal'), C('gold', 'wrist', 'Golduhr', 5000, 'orange'), C('ice', 'wrist', 'Iced-Out-Uhr', 25000, 'white'),
     C('gloves', 'hand', 'Handschuhe', 300, 'black'), C('runner', 'feet', 'Runner', 450, 'black'),
     C('sneaker', 'feet', 'Sneaker', 300, 'white'), C('boots', 'feet', 'Stiefel', 350, 'orange'), C('dress', 'feet', 'Anzugschuhe', 500, 'black')
@@ -162,7 +162,7 @@
   var COS = {}; COSMETICS.forEach(function (x) { COS[x.id] = x; });
   var SLOTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet', 'back', 'fx', 'hand', 'wrist'];
   // Farben: jedes gekaufte Teil lässt sich kostenlos umfärben
-  var COLORS = [{ id: 'black', name: 'Schwarz', hex: '#2D2942' }, { id: 'white', name: 'Weiß', hex: '#ECE7DF' }, { id: 'pink', name: 'Rosa', hex: '#E0577A' },
+  var COLORS = [{ id: 'black', name: 'Schwarz', hex: '#2D2942' }, { id: 'gray', name: 'Dunkelgrau', hex: '#5D5978' }, { id: 'white', name: 'Weiß', hex: '#ECE7DF' }, { id: 'pink', name: 'Rosa', hex: '#E0577A' },
     { id: 'orange', name: 'Orange', hex: '#F0A04B' }, { id: 'green', name: 'Grün', hex: '#478F3F' }, { id: 'teal', name: 'Türkis', hex: '#4FB3A9' },
     { id: 'blue', name: 'Blau', hex: '#3F6FD8' }, { id: 'purple', name: 'Lila', hex: '#8C6FE6' }];
   var COLOR = {}; COLORS.forEach(function (x) { COLOR[x.id] = x; });
@@ -179,7 +179,7 @@
   }
   // Ganze Outfits: alle fehlenden Teile auf einmal, 20 % günstiger als einzeln
   var OUTFITS = [
-    { id: 'roadman', name: 'Roadman', parts: { hat: 'balaclava:black', neck: 'bag:black', body: 'tech:black', legs: 'cargo:black', feet: 'runner:black', hand: 'gloves:black' } },
+    { id: 'roadman', name: 'Roadman', parts: { hat: 'balaclava:black', neck: 'bag:black', body: 'tech:black', legs: 'cargo:black', feet: 'runner:black', back: 'duffel:black', hand: 'gloves:black' } },
     { id: 'gentleman', name: 'Gentleman', parts: { hat: 'tophat:black', eyes: 'mono:orange', neck: 'bow:pink', body: 'suit:black', legs: 'suitpants:black', feet: 'dress:black', wrist: 'watch:black' } },
     { id: 'fee', name: 'Fee', parts: { hat: 'flower:pink', body: 'tee:pink', back: 'butterfly:pink', fx: 'sparkle:pink' } },
     { id: 'engel', name: 'Engel', parts: { body: 'hoodie:white', back: 'angel:white', fx: 'halo:orange' } },

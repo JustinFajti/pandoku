@@ -156,9 +156,9 @@ function call(handler, body) {
   r = await call(sync, { id: 'PANDA-OHNE-OHNE-OHNE', create: true, name: 'Ohne', events: [] }); assert.equal(r.code, 403, 'ohne Zustimmung kein Konto');
   // Outfit: fehlende Teile zusammen 20 % günstiger; schon Gekauftes wird nicht nochmal berechnet
   { const E3 = require('../public/js/engine.js'); const u = L.newUser('Set'); u.coins = 5000;
-    assert.equal(E3.outfitDeal(u, 'roadman').full, 3150); assert.equal(E3.outfitDeal(u, 'roadman').price, 2520);
-    L.applyEvent(u, { t: 'buy', item: 'cos:balaclava' }); assert.equal(E3.outfitDeal(u, 'roadman').price, 2120);
-    assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:roadman' }), true); assert.equal(u.coins, 5000 - 500 - 2120); assert.ok(u.cos.includes(',cargo,') && u.cos.includes(',gloves,'));
+    assert.equal(E3.outfitDeal(u, 'roadman').full, 4250); assert.equal(E3.outfitDeal(u, 'roadman').price, 3400);
+    L.applyEvent(u, { t: 'buy', item: 'cos:balaclava' }); assert.equal(E3.outfitDeal(u, 'roadman').price, 3000);
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:roadman' }), true); assert.equal(u.coins, 5000 - 500 - 3000); assert.ok(u.cos.includes(',cargo,') && u.cos.includes(',gloves,'));
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:roadman' }), false, 'schon komplett'); assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:teufel' }), false, 'zu teuer'); }
   // Geschenke: über den Freundescode finden, schenken, beim Empfänger einsammeln
   { const gift = require('../api/gift.js'), G1 = 'PANDA-GIFT-AAAA-0001', G2 = 'PANDA-GIFT-BBBB-0002';

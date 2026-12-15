@@ -773,7 +773,7 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .slot-tabs button.try::after { background: var(--points); }
 .color-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 40px; padding: 0 4px; }
 .color-row > span { display: none; }
-.color-row .dot { width: 28px; height: 28px; flex: none; border-radius: 50%; border: none; padding: 0; box-shadow: inset 0 0 0 2px rgba(43, 35, 64, .18); position: relative; }
+.color-row .dot { width: 26px; height: 26px; flex: none; border-radius: 50%; border: none; padding: 0; box-shadow: inset 0 0 0 2px rgba(43, 35, 64, .18); position: relative; }
 .color-row .dot::after { content: ""; position: absolute; inset: -6px; }
 .color-row .dot.on { box-shadow: 0 0 0 2.5px var(--card), 0 0 0 5px var(--accent); }
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
@@ -858,3 +858,10 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .gift-item img { height: 120px; aspect-ratio: 132 / 118; } .gift-item svg { width: 64px; height: 64px; } .gift-item [hidden] { display: none; }
 .gift-item b { font-size: 18px; }
 .gift-sheet .btn.big { width: 100%; }
+/* Bewegte Teile: Sternchen an der Kachel, Vorschau live */
+.ltile .anim-star { position: absolute; top: 5px; left: 7px; font-style: normal; font-size: 15px; color: var(--points); line-height: 1; animation: pulse 1s infinite alternate; }
+.peek-stage { position: relative; height: 230px; overflow: hidden; align-items: stretch; }
+.peek-stage canvas { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); height: 250px; aspect-ratio: 440 / 290; image-rendering: pixelated; }
+#pk-anim { color: var(--points); font-weight: 700; margin: -4px 0 0; }
+#pk-anim[hidden] { display: none; }
+.ltile b { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }

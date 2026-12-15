@@ -195,10 +195,10 @@
   var COLS = {
     pink: { d: '#C9456A', m: '#E0577A', l: '#F5A3B5' }, purple: { d: '#5B41B5', m: '#8C6FE6', l: '#BBA8F3' }, orange: { d: '#C2741F', m: '#F0A04B', l: '#F9CD92' },
     teal: { d: '#2D857C', m: '#4FB3A9', l: '#93D9D1' }, green: { d: '#2F6B34', m: '#478F3F', l: '#9AD67C' }, blue: { d: '#22408A', m: '#3F6FD8', l: '#9DBBF2' },
-    black: { d: '#1E1A2E', m: '#2D2942', l: '#5D5978' }, white: { d: '#AFABBB', m: '#ECE7DF', l: '#FFFDF6' }
+    black: { d: '#1E1A2E', m: '#2D2942', l: '#5D5978' }, gray: { d: '#2D2942', m: '#413D5A', l: '#86829B' }, white: { d: '#AFABBB', m: '#ECE7DF', l: '#FFFDF6' }
   };
   var PARTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet', 'back', 'fx', 'hand', 'wrist'], FLYING = 0, FLYER = { angel: 1, dragon: 1, butterfly: 1, jetpack: 1 }, AT = 0,   // AT: Zeit für bewegte Teile (Flügel, Flammen …)
-    HAT_TOP = { horns: -56, catears: -54, bunny: -80, party: -66, wizard: -72, tophat: -68, crown: -57, beanie: -50, catphones: -56, straw: -46, cap: -42, phones: -47, headset: -47 }, SLEEVED = { hoodie: 1, winter: 1, suit: 1, tech: 1, puffer: 1 };
+    HAT_TOP = { horns: -56, catears: -54, bunny: -80, party: -66, wizard: -72, tophat: -68, crown: -57, beanie: -50, catphones: -56, straw: -46, cap: -42, phones: -47, headset: -47 }, SLEEVED = { hoodie: 1, winter: 1, suit: 1, tech: 1, puffer: 1, shiny: 1, parka: 1 };
   function parseStyle(str) {
     var a = String(str || '').split('|'), o = { g: a[0] === 'w' ? 'w' : 'm', c: {} };
     PARTS.forEach(function (k, i) { var v = String(a[i + 1] || '').split(':'); o[k] = v[0] || ''; o.c[k] = COLS[v[1]] || COLS.black; o.c[k].id = v[1] || 'black'; });
@@ -385,7 +385,7 @@
   }
   // Oberteil: wird in die Körper-Form hineingemalt (die ist schon als Maske gesetzt)
   function drawTop(kind, C, hip, bcy, brx, bry, shy) {
-    var hem = bcy + bry * (kind === 'vest' ? 0.5 : 0.62), x0 = hip - brx - 3, w = 2 * brx + 6, WH = '#FFFDF6';
+    var hem = bcy + bry * (kind === 'vest' ? 0.5 : kind === 'parka' ? 0.8 : 0.62), x0 = hip - brx - 3, w = 2 * brx + 6, WH = '#FFFDF6';
     c.fillStyle = C.m; c.fillRect(x0, bcy - bry - 3, w, hem - (bcy - bry - 3));
     c.globalAlpha = 0.38; fillEll(hip + brx * 0.6, bcy + 2, brx * 0.62, bry, C.d); c.globalAlpha = 1;
     c.fillStyle = C.d; c.fillRect(x0, hem - 4.5, w, 4.5);
@@ -405,6 +405,19 @@
       else { c.strokeStyle = C.l; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hip + 8, bcy - 4); c.lineTo(hip + 18, bcy - 6); c.stroke(); c.fillStyle = C.d; c.fillRect(hip - brx, bcy + 8, 12, 9); }
       c.fillStyle = INK; c.fillRect(hip - 1.6, shy + 6, 3.2, hem - shy - 6); c.fillStyle = C.l; c.fillRect(hip - 0.6, shy + 8, 1.2, hem - shy - 12);
       shape(function () { c.ellipse(hip, shy + 6, 19, 8, 0, 0, 6.2832); }, C.d, INK, 2.2);
+    } else if (kind === 'shiny') {                         // dicke Glanzjacke: breite Wülste mit Lichtstreifen
+      for (var gy = bcy - 16; gy < hem - 3; gy += 11) {
+        c.strokeStyle = C.d; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x0, gy); c.quadraticCurveTo(hip, gy + 4, x0 + w, gy); c.stroke();
+        fillEll(hip - 13, gy + 5.5, 9, 2.2, '#FFFDF6'); fillEll(hip + 12, gy + 6.5, 4, 1.4, C.l);
+      }
+      c.fillStyle = INK; c.fillRect(hip - 1.6, shy + 6, 3.2, hem - shy - 6); c.fillStyle = '#D2CED3'; c.fillRect(hip - 0.6, shy + 8, 1.2, hem - shy - 12);
+      shape(function () { c.ellipse(hip, shy + 6, 20, 9, 0, 0, 6.2832); }, C.m, INK, 2.2); fillEll(hip - 7, shy + 3, 7, 2, '#FFFDF6');
+    } else if (kind === 'parka') {                         // langer Winterparka mit Fellkragen und Klappentaschen
+      c.fillStyle = INK; c.fillRect(hip - 4.6, shy + 6, 9.2, hem - shy - 6); c.fillStyle = C.d; c.fillRect(hip - 3.2, shy + 6, 6.4, hem - shy - 8);
+      for (var pb2 = 0; pb2 < 3; pb2++) fillEll(hip, bcy - 12 + pb2 * 12, 1.7, 1.7, '#D2CED3');
+      for (var ps = -1; ps <= 1; ps += 2) { shape(function () { c.rect(hip + ps * 14 - 7.5, bcy + 6, 15, 12); }, C.m, INK, 1.8); shape(function () { c.rect(hip + ps * 14 - 8.5, bcy + 4, 17, 5); }, C.d, INK, 1.6); }
+      for (var fu = -3; fu <= 3; fu++) fillEll(hip + fu * 6.5, shy + 7 + Math.abs(fu) * 0.8, 5.4, 6.4, fu % 2 ? '#EADFCB' : '#F6EEDF');
+      c.strokeStyle = '#B5A385'; c.lineWidth = 1.4; c.beginPath(); for (fu = -3; fu <= 3; fu++) { c.moveTo(hip + fu * 6.5 - 2, shy + 10); c.lineTo(hip + fu * 6.5, shy + 13); } c.stroke();
     } else if (kind === 'tee') {
       shape(function () { heartPath(hip, bcy - 1, 0.8); }, C.l);
     } else if (kind === 'vest') {                          // Panzerweste: Gurte und Taschen
@@ -422,6 +435,7 @@
   }
   function star4(x, y, r, col) { shape(function () { c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); }, col); }
   // Rücken (Flügel, Umhang, Jetpack) und Effekte hinter dem Panda. Alles bewegt sich mit AT.
+  var TURN = 0;   // wohin der Panda schaut: Rucksack und Tasche kommen auf der abgewandten Seite hervor
   function drawBehind(hip, shx, shy, brx, bcy) {
     var kind = STYLE.back, C = STYLE.c.back, sd, i;
     c.lineCap = 'round'; c.lineJoin = 'round';
@@ -442,6 +456,20 @@
         shape(function () { c.moveTo(fx0 - 8, 2); c.quadraticCurveTo(fx0 - 9, -h * 0.45, fx0 + sw * 0.7, -h - 22); c.quadraticCurveTo(fx0 + 9, -h * 0.45, fx0 + 8, 2); c.closePath(); }, G.m);
         shape(function () { c.moveTo(fx0 - 4, 2); c.quadraticCurveTo(fx0 - 5, -h * 0.3, fx0 + sw * 0.4, -h * 0.9); c.quadraticCurveTo(fx0 + 5, -h * 0.3, fx0 + 4, 2); c.closePath(); }, G.l);
       }
+    }
+    if (kind === 'backpack') {                             // Rucksack: von vorn fast verdeckt, beim Zur-Seite-Schauen kommt er hinten hervor
+      var bx0 = hip - TURN * 27, bw2 = brx - 5;
+      shape(function () { c.moveTo(bx0 - 8, shy - 2); c.quadraticCurveTo(bx0, shy - 17, bx0 + 8, shy - 2); }, null, INK, 6); c.strokeStyle = C.d; c.lineWidth = 3; c.stroke();
+      shape(function () { c.roundRect ? c.roundRect(bx0 - bw2, shy, 2 * bw2, bcy - shy + 21, 12) : c.rect(bx0 - bw2, shy, 2 * bw2, bcy - shy + 21); }, C.m, INK, 2.4);
+      c.fillStyle = C.d; c.fillRect(bx0 - bw2 + 2, bcy + 8, 2 * bw2 - 4, 3);
+      var zs = TURN > 0 ? -1 : 1; for (i = 0; i < 4; i++) fillEll(bx0 + zs * (bw2 - 5), shy + 9 + i * 10, 1.5, 2.4, C.l);
+      shape(function () { c.roundRect ? c.roundRect(bx0 + zs * (bw2 - 16) - 7, bcy - 4, 14, 14, 4) : c.rect(bx0 + zs * (bw2 - 16) - 7, bcy - 4, 14, 14); }, C.d, INK, 1.6);
+    } else if (kind === 'duffel') {                        // Duffelbag quer über dem Rücken
+      c.save(); c.translate(hip - TURN * 20, bcy + 4); c.rotate(-0.28);
+      shape(function () { c.roundRect ? c.roundRect(-40, -13, 80, 26, 12) : c.rect(-40, -13, 80, 26); }, C.m, INK, 2.4);
+      c.fillStyle = C.d; c.fillRect(-40, -2, 80, 3.2); fillEll(-33, 0, 5, 10, C.d); fillEll(33, 0, 5, 10, C.d);
+      c.fillStyle = C.l; c.fillRect(-26, -9, 52, 2); fillEll(36, -5, 2.2, 2.2, '#D2CED3'); fillEll(-36, 5, 2.2, 2.2, '#D2CED3');
+      c.restore();
     }
     if (kind === 'angel' || kind === 'dragon') {           // Flügel schlagen
       var flap = Math.sin(AT * (FLYING ? 14 : 5.2)) * (FLYING ? 0.5 : 0.3);
@@ -524,15 +552,21 @@
   }
 
   // ---------- Panda ----------
+  var RED_UNTIL = 0;   // nach dem Bambus-Rauchen: 2 Minuten rote Augen mit schweren Lidern
   function eye(x, y, p, kind) {
     c.lineCap = 'round';
     if (kind === 'closed') { c.beginPath(); c.moveTo(x - 4.4, y); c.quadraticCurveTo(x, y + 3.6, x + 4.4, y); c.strokeStyle = '#AFABBB'; c.lineWidth = 2.3; c.stroke(); return; }
     if (kind === 'happy') { c.beginPath(); c.moveTo(x - 4.8, y + 1.8); c.quadraticCurveTo(x, y - 4.8, x + 4.8, y + 1.8); c.strokeStyle = '#ECE7DF'; c.lineWidth = 2.5; c.stroke(); return; }
     if (kind === 'dizzy') { c.strokeStyle = '#D2CED3'; c.lineWidth = 1.9; c.beginPath(); c.arc(x, y, 4.4, 0.4, 5.2); c.stroke(); c.beginPath(); c.arc(x + 0.6, y, 1.8, 3.4, 8.4); c.stroke(); return; }
-    var r = kind === 'wide' ? 6 : 5.1, pr = kind === 'wide' ? 3 : 3.5, lk = p.look, ly = p.lookY;
-    fillEll(x, y, r, r, '#E4E0E6');
+    var r = kind === 'wide' ? 6 : 5.1, pr = kind === 'wide' ? 3 : 3.5, lk = p.look, ly = p.lookY, red = now() < RED_UNTIL;
+    fillEll(x, y, r, r, red ? '#F27D95' : '#E4E0E6');
+    if (red) { fillEll(x - r * 0.45, y + r * 0.35, r * 0.3, r * 0.22, '#E0577A'); fillEll(x + r * 0.5, y + r * 0.2, r * 0.26, r * 0.2, '#E0577A'); }
     fillEll(x + lk * 1.5, y + ly * 1.2, pr, pr, '#120E1C');
     fillEll(x + lk * 1.5 - 1.3, y + ly * 1.2 - 1.5, 1.35, 1.35, WHITE);
+    if (red && kind !== 'wide') {                          // schwere Lider
+      c.save(); ell(x, y, r + 0.3, r + 0.3); c.clip(); c.fillStyle = '#201C30'; c.fillRect(x - r - 1, y - r - 1, 2 * r + 2, r * 0.82); c.restore();
+      c.strokeStyle = '#86829B'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - r, y - r * 0.18); c.lineTo(x + r, y - r * 0.18); c.stroke();
+    }
   }
   function drawHead(p, hx, hy, hs) {
     var lk = p.look, f = lk * 6, ch = p.chew * 1.2, sd;
@@ -639,6 +673,19 @@
     var sh = clamp01(1 - p.lift / 70);
     fillEll(snap(p.x), GROUND + 4.5, (34 + p.sit * 12) * SC * (0.6 + sh * 0.4), 5.5, 'rgba(70, 58, 84, .3)');
   }
+  // Körperform: der Panda ist rund, die Pandadame schmaler mit Taille und Hüfte (eingerollt sind beide rund)
+  function bodyPath(x, y, rx, ry, tuck) {
+    if (STYLE.g !== 'w' || tuck > 0.5) { ell(x, y, rx, ry); return; }
+    var top = y - ry, bot = y + ry, sh = rx * 0.86, wa = rx * 0.7, hi = rx * 1.06;
+    c.beginPath(); c.moveTo(x, top);
+    c.bezierCurveTo(x + sh * 0.9, top, x + sh * 1.12, y - ry * 0.55, x + wa, y - ry * 0.05);
+    c.bezierCurveTo(x + wa * 0.96, y + ry * 0.2, x + hi * 1.04, y + ry * 0.3, x + hi, y + ry * 0.55);
+    c.bezierCurveTo(x + hi * 0.96, y + ry * 0.9, x + rx * 0.5, bot, x, bot);
+    c.bezierCurveTo(x - rx * 0.5, bot, x - hi * 0.96, y + ry * 0.9, x - hi, y + ry * 0.55);
+    c.bezierCurveTo(x - hi * 1.04, y + ry * 0.3, x - wa * 0.96, y + ry * 0.2, x - wa, y - ry * 0.05);
+    c.bezierCurveTo(x - sh * 1.12, y - ry * 0.55, x - sh * 0.9, top, x, top);
+    c.closePath();
+  }
   function drawPanda(p) {
     var s = p.sit, k = p.tuck, drop = p.drop, hip = p.hip;
     c.save();
@@ -650,9 +697,11 @@
     if (p.lean) c.rotate(p.lean);
     var bcy = B3(-50, -36, -30, s, k) + drop, brx = B3(29, 35, 30, s, k), bry = B3(31, 33, 30, s, k) * (1 + p.breath * 0.012);
     var shx = B3(23, 27, 22, s, k), shy = B3(-72, -60, -44, s, k) + drop;
+    if (STYLE.g === 'w') { brx *= L(0.86, 0.95, k); shx *= 0.88; }   // Pandadame: schmaler
     var hpx = B3(13, 18, 12, s, k), hpy = B3(-28, -16, -14, s, k) + drop * 0.6;
     var ftx = B3(15, 33, 15, s, k), fty = B3(-6, -11, -7, s, k), frx = B3(13, 14, 12, s, k), fry = B3(8, 13, 9, s, k);
     var hdy = B3(-100, -86, -42, s, k) + drop + p.headDy - p.breath * 0.4, hdx = hip * 0.35, hs = L(1, 0.85, k), padA = s * (1 - k);
+    TURN = p.look || 0;
     if (STYLE.back || STYLE.fx) drawBehind(hip, shx, shy, brx, bcy);
     function legs() {
       for (var sd = -1; sd <= 1; sd += 2) {
@@ -678,11 +727,24 @@
       }
     }
     if (s < 0.5) legs();
-    ell(hip, bcy, brx, bry); c.fillStyle = gLight(hip, bcy, brx * 1.04); c.fill();
+    bodyPath(hip, bcy, brx, bry, k); c.fillStyle = gLight(hip, bcy, brx * 1.04); c.fill();
     c.save(); c.clip();
     fillEll(hip * 0.6, shy + 3, brx + 6, 15, gDark(hip * 0.6, shy + 3, brx + 8));
     if (STYLE.legs) { var wy = bcy + bry * 0.36; c.fillStyle = STYLE.c.legs.m; c.fillRect(hip - brx - 3, wy, 2 * brx + 6, bry); c.fillStyle = STYLE.c.legs.d; c.fillRect(hip - brx - 3, wy, 2 * brx + 6, 3); }
     if (STYLE.body) drawTop(STYLE.body, STYLE.c.body, hip, bcy, brx, bry, shy);
+    if (STYLE.back === 'backpack') {                       // Rucksack-Träger
+      var RC = STYLE.c.back; c.lineCap = 'butt';
+      for (var rs = -1; rs <= 1; rs += 2) {
+        c.beginPath(); c.moveTo(hip + rs * brx * 0.62, shy - 2); c.quadraticCurveTo(hip + rs * brx * 0.86, bcy - 6, hip + rs * brx * 0.74, bcy + bry * 0.34);
+        c.strokeStyle = INK; c.lineWidth = 8.4; c.stroke(); c.strokeStyle = RC.d; c.lineWidth = 5; c.stroke();
+        fillEll(hip + rs * brx * 0.82, bcy - 2, 2.6, 2, '#D2CED3');
+      }
+      c.lineCap = 'round';
+    } else if (STYLE.back === 'duffel') {                  // Tragegurt der Duffelbag
+      var DC = STYLE.c.back; c.lineCap = 'butt';
+      c.beginPath(); c.moveTo(hip + brx, shy + 2); c.lineTo(hip - brx * 0.85, bcy + bry * 0.4); c.strokeStyle = INK; c.lineWidth = 9; c.stroke(); c.strokeStyle = DC.d; c.lineWidth = 5.6; c.stroke();
+      fillEll(hip + brx * 0.3, L(shy + 2, bcy + bry * 0.4, 0.38), 2.6, 2.6, '#D2CED3'); c.lineCap = 'round';
+    }
     if (STYLE.neck === 'bag') {                            // Umhängetasche: Gurt quer über die Brust
       var BG = STYLE.c.neck; c.lineCap = 'butt';
       c.beginPath(); c.moveTo(hip - brx, shy + 2); c.lineTo(hip + brx * 0.8, bcy + bry * 0.45); c.strokeStyle = INK; c.lineWidth = 7.4; c.stroke(); c.strokeStyle = BG.l; c.lineWidth = 4; c.stroke();
@@ -691,7 +753,7 @@
       c.restore(); c.lineCap = 'round';
     }
     c.restore();
-    ell(hip, bcy, brx, bry); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
+    bodyPath(hip, bcy, brx, bry, k); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
     if (s >= 0.5) legs();
     var SL = [hip * 0.6 - shx, shy], SR = [hip * 0.6 + shx, shy];
     if (!p.armFrontL) arm(-1, SL, p.handL, null);
@@ -960,6 +1022,7 @@
     });
     add(5.2, function (p, u, t) {                          // ziehen und ausatmen
       var cyc = 1.3, n = Math.floor(t / cyc), ph = t / cyc - n, inhale = ph > 0.1 && ph < 0.5, i;
+      if (n >= 1) RED_UNTIL = now() + 120;
       var s = LIT(ph < 0.5 ? ease(seg(ph, 0, 0.12)) : 1 - ease(seg(ph, 0.5, 0.66)));
       hold(p, s); p.look = 0.3; p.eyes = inhale ? 'closed' : 'open'; p.mouth = inhale ? 'flat' : ph < 0.86 ? 'o' : 'smile'; p.headTilt = inhale ? -0.04 : 0.04;
       var tp = wp(s.tip[0], s.tip[1]), mo = wp(6, -64);
@@ -1228,11 +1291,12 @@
   // Je nach Outfit bewegt sich der Panda anders:
   // mit Flügeln oder Jetpack fliegt er hoch und macht einen Salto (statt der Rolle am Boden),
   // im Straßen-Outfit (Sturmhaube, Tech-/Pufferjacke, Weste, Cargohose) läuft er lässig mit langsamen, wiegenden Schritten.
-  function isRoad() { return STYLE.hat === 'balaclava' || STYLE.body === 'tech' || STYLE.body === 'puffer' || STYLE.body === 'vest' || STYLE.legs === 'cargo'; }
+  function isRoad() { return STYLE.hat === 'balaclava' || STYLE.body === 'tech' || STYLE.body === 'puffer' || STYLE.body === 'shiny' || STYLE.body === 'vest' || STYLE.legs === 'cargo'; }
   function isFancy() { return STYLE.body === 'suit' || STYLE.hat === 'tophat' || STYLE.eyes === 'mono' || STYLE.neck === 'bow'; }
   function isCute() { return STYLE.hat === 'catears' || STYLE.hat === 'bunny' || STYLE.hat === 'ribbon' || STYLE.hat === 'flower' || STYLE.fx === 'hearts' || STYLE.back === 'butterfly'; }
   function styleMoves(p) {
     FLYING = p.fly ? 1 : 0;
+    if ((STYLE.back === 'backpack' || STYLE.back === 'duffel') && p.walkT == null && p.rollU == null) p.look += (1 - Math.min(1, Math.abs(p.look))) * 0.8 * Math.sin(AT * 0.5);   // dreht sich öfter zur Seite
     if (p.rollU != null && FLYER[STYLE.back]) {
       var u = p.rollU; FLYING = 1;
       p.tuck = 0; p.sit = 0; p.drop = 0; p.sq = 0;
@@ -1459,6 +1523,7 @@
       setup(); c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
       var keep = STYLE, kb = BARE; STYLE = parseStyle(style); BARE = true;
       var p = basePose(0); p.breath = 0; p.x = W / 2; resolve(p); AT = 0.45;
+      if (STYLE.back === 'backpack' || STYLE.back === 'duffel') p.look = 0.85;   // leicht gedreht, damit man sieht, was er trägt
       drawPanda(p); STYLE = keep; BARE = kb;
       grab(false, 0, 0); lctx.putImageData(out, 0, 0);
       var bw = 132, bh = 118, bx = Math.round(W / 2 * PXS - bw / 2), by = Math.round(GROUND * PXS) - bh + 6, cv = mk(bw, bh);

@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 64 wird zu 0.6.4, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 64;
+  // Spielversion: Build 71 wird zu 0.7.1, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 71;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -1163,6 +1163,7 @@
         var one = { g: L.g }; if (c.id) one[slot] = c.id + ':' + (curId === c.id ? colOf(cur) : c.col);
         queuePreview(th, lookStr(one), isFaceSlot(slot) ? 'face' : 'body');
         var nm = document.createElement('b'); nm.textContent = c.name; t.appendChild(nm);
+        if (ANIMATED[c.id]) { var star = document.createElement('i'); star.className = 'anim-star'; star.textContent = '✦'; star.title = 'bewegt sich'; t.appendChild(star); }
         var st = document.createElement('small');
         if (trying) st.textContent = 'Anprobiert · ' + fmt(c.price);
         else if (worn) st.textContent = c.id ? 'Angezogen' : 'Nichts an';
@@ -1227,14 +1228,22 @@
     }
   }
   // Kleines Fenster: das Teil am ganzen Panda ansehen, dann direkt zurück oder anprobieren
-  var peekDo = null;
+  var peekDo = null, peekStyle = 'm';
+  // Teile, die sich bewegen (bekommen ein Sternchen)
+  var ANIMATED = { angel: 1, dragon: 1, butterfly: 1, cape: 1, jetpack: 1, sparkle: 1, halo: 1, fire: 1, legend: 1, hearts: 1, snow: 1, gold: 1, ice: 1 };
+  new MutationObserver(function () {
+    if ($('#m-peek').hidden && window.PandokuMascot && PandokuMascot.unguest) { PandokuMascot.__g = true; PandokuMascot.unguest(); PandokuMascot.__g = false; }
+  }).observe($('#m-peek'), { attributes: true, attributeFilter: ['hidden'] });
+  $('#pk-canvas').addEventListener('click', function () { if (window.PandokuMascot) PandokuMascot.tap(); });
   function openPeek(c, slot, have, active, act) {
     var o = previewLook(); o[slot] = c.id + ':' + (idOf(o[slot]) === c.id ? colOf(o[slot]) : c.col);
-    $('#pk-img').src = pandaUrl(lookStr(o), 'body');
+    peekStyle = lookStr(o); $('#pk-anim').hidden = !ANIMATED[c.id];
     $('#pk-name').textContent = c.name;
     $('#pk-info').innerHTML = have ? 'Gekauft' : icon('i-coin') + fmt(c.price);
     var b = $('#pk-do'); b.hidden = !!active; b.textContent = have ? 'Anziehen' : 'Anprobieren';
     peekDo = act; openModal('m-peek');
+    // live: der Panda läuft mit dem Teil herum, Flügel schlagen, Flammen flackern
+    if (window.PandokuMascot && PandokuMascot.guest) { PandokuMascot.__g = true; PandokuMascot.guest($('#pk-canvas'), peekStyle); PandokuMascot.__g = false; }
   }
   function openStyle() { tryOn = {}; tryBundle = null; lookTab = 'outfits'; openModal('m-style'); renderLook(); $('#m-style .sheet').scrollTop = 0; }
   // Kaufen: erst nachfragen, mit Liste und Summe
