@@ -95,7 +95,7 @@
 
   // ---------- Regeln für Coins ----------
   var RULES = {
-    startCoins: 0, startJokers: 3, startHints: 3, startSkips: 1, lives: 3, debtLimit: -600,
+    startCoins: 0, startJokers: 3, startHints: 3, startSkips: 1, lives: 3,
     prices: { joker: 200, hint: 80, skip: 150, life: 120, pack: 850 },
     bonusClean: 40, bonusNoAid: 20, lifePenalty: 15, minReward: 5
   };

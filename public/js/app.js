@@ -230,7 +230,7 @@
     ['joker', 'hint', 'skip'].forEach(function (item) {
       var el = $('#n-' + item), have = S[INV[item]] || 0, price = RULES.prices[item];
       el.classList.toggle('price', have <= 0);
-      el.classList.toggle('poor', have <= 0 && S.coins < price && !(item === 'skip' && S.coins - price >= RULES.debtLimit));
+      el.classList.toggle('poor', have <= 0 && S.coins < price);
       el.innerHTML = have > 0 ? String(have) : icon('i-coin') + fmt(price);
     });
     renderBoard(); renderSettings(); renderShop();
@@ -459,8 +459,10 @@
         else el.innerHTML = kind === 'q' ? icon('i-panda') : kind ? icon('i-x') : '';
       }
     }
-    var hs = Math.max(12, Math.min(30, Math.floor((wrapEl.clientWidth - (n - 1) * 3) / n)));
-    var heads = $('#g-heads'), html = '';
+    var heads = $('#g-heads'), html = '', room = heads.clientWidth || wrapEl.clientWidth * 0.6;
+    var hs = Math.floor((room - (n - 1) * 2) / n);
+    if (hs < 16) hs = Math.max(14, Math.floor((room - (Math.ceil(n / 2) - 1) * 2) / Math.ceil(n / 2)));   // zweizeilig
+    hs = Math.min(26, hs);
     heads.style.setProperty('--hs', hs + 'px');
     for (i = 0; i < n; i++) html += G.regDone[i] ? icon('i-panda') : '<svg style="fill:' + G.colors[i] + '"><use href="#i-head"/></svg>';
     heads.innerHTML = html;
@@ -705,23 +707,26 @@
     h.unfix.forEach(function (c) { G.manual[c] = 0; });
     sounds.x(); renderGame(); persistCur();
   }
+  // Skip wie Joker und Tipp: erst aus dem Vorrat, sonst nur mit genug Coins. Kein Minus.
   function askSkip() {
-    if (G.loading || G.won) return;
-    var price = RULES.prices.skip, after = S.coins - price, ok = true;
-    if (S.skips > 0) $('#skip-text').textContent = (S.skips === 1 ? 'Du setzt deinen letzten Skip ein.' : 'Du setzt einen deiner ' + S.skips + ' Skips ein.') + ' Für dieses Level gibt es keine Coins.';
-    else {
-      ok = after >= RULES.debtLimit;
-      $('#skip-text').textContent = ok
-        ? 'Du hast keinen Skip mehr. Das kostet ' + price + ' Coins, danach hast du ' + fmt(after) + '.'
-        : 'Das kostet ' + price + ' Coins, aber dein Kontostand darf nicht unter ' + fmt(RULES.debtLimit) + ' fallen. Löse erst wieder ein Level.';
+    if (G.loading || G.won) return false;
+    var price = RULES.prices.skip;
+    if (S.skips > 0) {
+      $('#skip-text').textContent = (S.skips === 1 ? 'Du setzt deinen letzten Skip ein.' : 'Du setzt einen deiner ' + S.skips + ' Skips ein.') + ' Für dieses Level gibt es keine Coins.';
+    } else if (S.coins >= price) {
+      $('#skip-text').textContent = 'Du hast keinen Skip mehr. Er kostet ' + price + ' Coins, danach hast du ' + fmt(S.coins - price) + '.';
+    } else {
+      toast('Dafür fehlen dir ' + fmt(price - S.coins) + ' Coins.');
+      return false;
     }
-    $('#b-skip-yes').disabled = !ok;
     openModal('m-skip');
+    return true;
   }
   function doSkip() {
+    var price = RULES.prices.skip;
     if (S.skips > 0) S.skips--;
-    else if (S.coins - RULES.prices.skip >= RULES.debtLimit) S.coins -= RULES.prices.skip;
-    else return;
+    else if (S.coins >= price) { S.coins -= price; sounds.buy(); }
+    else { closeModals(); toast('Dafür fehlen dir ' + fmt(price - S.coins) + ' Coins.'); return; }
     S.queue.push({ t: 'skip', level: G.level });
     S.level = G.level + 1; S.cur = null;
     save(); syncSoon(); renderAll();
@@ -833,7 +838,7 @@
   $('#b-set-back').addEventListener('click', function () { show('s-home'); renderAll(); });
   $('#b-next').addEventListener('click', startGame);
   $('#b-retry').addEventListener('click', retry);
-  $('#b-fail-skip').addEventListener('click', function () { closeModals(); askSkip(); if ($('#b-skip-yes').disabled) $('#m-fail').hidden = false; });
+  $('#b-fail-skip').addEventListener('click', function () { closeModals(); if (!askSkip()) $('#m-fail').hidden = false; });
   $('#b-skip-yes').addEventListener('click', doSkip);
   $('#m-skip').querySelector('[data-close]').addEventListener('click', function () { if (G.lives <= 0 && !G.won) $('#m-fail').hidden = false; });
   $('#b-help').addEventListener('click', function () { openModal('m-help'); });

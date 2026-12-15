@@ -140,19 +140,18 @@
       <div class="tier" id="g-tier"><b>Leicht</b><span>IQ 60</span></div>
     </header>
 
-    <div class="row center gap8">
+    <div class="statusbar">
       <div class="lives" id="g-lives" role="img" aria-label="Leben"></div>
-      <button class="mini" id="b-help" aria-label="Regeln"><svg class="ic18"><use href="#i-help"/></svg></button>
+      <div class="heads" id="g-heads" role="img" aria-label="Farben"></div>
       <button class="mini" id="b-zoom" aria-label="Feld vergrößern" hidden><svg class="ic18"><use href="#i-zoom"/></svg></button>
+      <button class="mini" id="b-help" aria-label="Spielanleitung"><svg class="ic18"><use href="#i-help"/></svg></button>
     </div>
 
     <div class="rules" id="g-rules">
-      <div><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="#5B3FD9" d="M0 2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zM10 0h8v8h-8zM20 0h8v8h-8zM0 10h8v8H0zM0 20h8v8H0z"/><path fill="#DDD4C6" d="M20 10h8v8h-8zM10 20h8v8h-8zM20 20h8v8h-8z"/><rect x="10" y="10" width="8" height="8" rx="2" fill="#2B2340"/><circle cx="14" cy="14" r="2.2" fill="#fff"/></svg><span>1 Panda pro Farbe</span></div>
-      <div><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="#5B3FD9" d="M0 0h8v8H0zM20 0h8v8h-8zM10 10h8v8h-8zM10 20h8v8h-8z"/><path fill="#DDD4C6" d="M0 10h8v8H0zM20 10h8v8h-8zM0 20h8v8H0zM20 20h8v8h-8z"/><rect x="10" y="0" width="8" height="8" rx="2" fill="#2B2340"/><circle cx="14" cy="4" r="2.2" fill="#fff"/></svg><span>1 Panda pro Zeile und Spalte</span></div>
-      <div><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="#5B3FD9" d="M0 0h8v8H0zM10 0h8v8h-8zM20 0h8v8h-8zM0 10h8v8H0zM20 10h8v8h-8zM0 20h8v8H0zM10 20h8v8h-8zM20 20h8v8h-8z"/><rect x="10" y="10" width="8" height="8" rx="2" fill="#2B2340"/><circle cx="14" cy="14" r="2.2" fill="#fff"/></svg><span>Pandas berühren sich nicht</span></div>
+      <div><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="#5B3FD9" d="M0 2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zM10 0h8v8h-8zM20 0h8v8h-8zM0 10h8v8H0zM0 20h8v8H0z"/><path fill="#DDD4C6" d="M20 10h8v8h-8zM10 20h8v8h-8zM20 20h8v8h-8z"/><use href="#i-panda" x="8.5" y="8.5" width="11" height="11"/></svg><span>1 Panda pro Farbe</span></div>
+      <div><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="#5B3FD9" d="M0 0h8v8H0zM20 0h8v8h-8zM10 10h8v8h-8zM10 20h8v8h-8z"/><path fill="#DDD4C6" d="M0 10h8v8H0zM20 10h8v8h-8zM0 20h8v8H0zM20 20h8v8h-8z"/><use href="#i-panda" x="8.5" y="-1.5" width="11" height="11"/></svg><span>1 Panda pro Zeile und Spalte</span></div>
+      <div><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="#5B3FD9" d="M0 0h8v8H0zM10 0h8v8h-8zM20 0h8v8h-8zM0 10h8v8H0zM20 10h8v8h-8zM0 20h8v8H0zM10 20h8v8h-8zM20 20h8v8h-8z"/><use href="#i-panda" x="8.5" y="8.5" width="11" height="11"/></svg><span>Pandas berühren sich nicht</span></div>
     </div>
-
-    <div class="heads" id="g-heads" role="img" aria-label="Farben"></div>
 
     <div class="board-wrap" id="g-wrap">
       <div class="board" id="g-board"></div>
@@ -205,6 +204,11 @@
       <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
     </div>
     <p class="hint center-text" id="sync-state"></p>
+    <nav class="legal-links" aria-label="Rechtliches">
+      <a href="/impressum.html">Impressum</a>
+      <span aria-hidden="true">·</span>
+      <a href="/datenschutz.html">Datenschutz</a>
+    </nav>
   </section>
 </main>
 
@@ -260,7 +264,7 @@
   <div class="sheet">
     <div class="row between"><h2>Shop</h2><div class="pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div></div>
     <div id="shop-list" class="shop"></div>
-    <p class="hint">Ist dein Vorrat leer, kaufst du direkt beim Antippen im Spiel. Ein Skip darf dich dabei bis −600 Coins ins Minus bringen.</p>
+    <p class="hint">Ist dein Vorrat leer, kaufst du Joker, Tipp und Skip direkt beim Antippen im Spiel, wenn deine Coins reichen.</p>
     <button class="btn ghost" data-close>Schließen</button>
   </div>
 </div>

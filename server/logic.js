@@ -36,7 +36,7 @@ function applyEvent(u, ev) {
       // Erst ein gesammelter Skip, sonst Coins (bis zur Schuldengrenze)
       if (ev.level !== u.level) return false;
       if ((u.skips || 0) > 0) u.skips--;
-      else if (u.coins - sp.skipCost >= E.RULES.debtLimit) u.coins -= sp.skipCost;
+      else if (u.coins >= E.RULES.prices.skip) u.coins -= E.RULES.prices.skip;
       else return false;
       u.skipped++; u.level++; u.reached = Date.now();
       return true;

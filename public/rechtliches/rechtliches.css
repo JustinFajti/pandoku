@@ -1,0 +1,10 @@
+.legal { max-width: 680px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom)); -webkit-user-select: text; user-select: text; }
+.legal header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.legal header a { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--ink); flex: none; }
+.legal h1 { font-size: 26px; }
+.legal h2 { font-size: 18px; margin: 26px 0 8px; }
+.legal p, .legal li { font-size: 15px; line-height: 1.55; margin: 0 0 10px; }
+.legal ul { padding-left: 20px; margin: 0 0 10px; }
+.legal .box { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+.legal a { color: var(--accent-dark); }
+.legal small { display: block; margin-top: 24px; }
