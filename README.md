@@ -78,6 +78,13 @@ pandoku.vorschau()     // öffnet die Level-Vorschau
 | `public/js/preview-levels.json`, `tools-preview.js` | vorgebaute Beispiel-Level für die Level-Vorschau |
 | `server/` | Regeln auf dem Server, 30-Tage-Regel, Anbindung an Redis oder Upstash |
 
+## Admin
+
+In den Einstellungen unter „Andere User-ID benutzen“ den Admin-Code eingeben und auf „Anmelden“ tippen. Dann öffnet sich die
+Admin-Ansicht: Spieler suchen, Name, Level, Coins, Joker, Tipps und Skips ändern, Spieler löschen oder einem Konto eine neue
+User-ID geben (für Konten, deren ID niemand mehr kennt). Der Code steht im Projekt nur als Prüfsumme (SHA-256) in `api/admin.js`,
+nicht im Klartext. Eigenen Code setzen: in Vercel die Umgebungsvariable `PANDOKU_ADMIN_CODE` anlegen, dann gilt nur noch dieser.
+
 ## Version
 
 In den Einstellungen steht die Spielversion. Bei jeder neuen Version `BUILD` oben in `public/js/app.js` und den Namen `pandoku-vNN` in `public/sw.js` um eins erhöhen. Aus Build 26 wird Version 0.2.6, aus 100 wird 1.0.0.

@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 28 wird zu 0.2.8, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 28;
+  // Spielversion: Build 29 wird zu 0.2.9, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 29;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -337,7 +337,7 @@
     if (document.activeElement !== nameIn) nameIn.value = S.name;
     var sp = E.spec(pre ? 1 : S.level);
     $('#start-title').textContent = 'Level ' + sp.level;
-    $('#start-sub').textContent = (sp.boss ? 'Boss-Level · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
+
     $('#h-name').textContent = pre ? '' : S.name;
     fitName();
     if (window.PandokuMascot && window.PandokuMascot.setName) window.PandokuMascot.setName(pre ? '' : S.name);
@@ -674,6 +674,8 @@
     sync();
   }
   async function login() {
+    var raw = $('#in-uid').value.trim();
+    if (/^ADMIN/i.test(raw.replace(/\s+/g, ''))) { openAdmin(raw); return; }
     var msg = $('#login-msg'), id = normalizeId($('#in-uid').value);
     if (!id) { msg.textContent = 'Das ist keine gültige User-ID. Sie sieht so aus: PANDA-XXXX-XXXX-XXXX.'; return; }
     if (id === S.id) { msg.textContent = 'Dieses Konto ist schon aktiv.'; return; }
@@ -697,6 +699,87 @@
     msg.textContent = 'Dein vorheriges Konto bleibt auf diesem Gerät gespeichert.';
     switchTo(id);
   }
+
+  // ---------- Admin: Spieler bearbeiten und löschen (nur mit dem Admin-Code) ----------
+  var adm = { code: '', users: [], pub: null, delArm: 0 };
+  async function openAdmin(code) {
+    var msg = $('#login-msg');
+    msg.textContent = 'Prüfe den Admin-Code …';
+    var r = await post('/api/admin', { code: code, action: 'check' });
+    if (!r || r.status !== 200) { msg.textContent = r && r.status === 403 ? 'Dieser Admin-Code stimmt nicht.' : 'Keine Verbindung zum Server.'; return; }
+    msg.textContent = 'Dein jetziges Konto bleibt auf diesem Gerät gespeichert.';
+    $('#in-uid').value = ''; adm.code = code;
+    openModal('m-admin'); admList();
+  }
+  function admTime(ms) {
+    if (!ms) return 'unbekannt';
+    var d = Math.floor((Date.now() - ms) / 864e5);
+    return d <= 0 ? 'heute' : d === 1 ? 'gestern' : 'vor ' + d + ' Tagen';
+  }
+  async function admList() {
+    $('#adm-edit-view').hidden = true; $('#adm-list-view').hidden = false;
+    $('#adm-info').textContent = 'Lade Spieler …';
+    var r = await post('/api/admin', { code: adm.code, action: 'list' });
+    if (!r || r.status !== 200) { $('#adm-info').textContent = 'Konnte die Spieler nicht laden.'; return; }
+    adm.users = r.json.users; admRender();
+  }
+  function admRender() {
+    var q = $('#adm-search').value.trim().toLowerCase(), box = $('#adm-list'), list = adm.users.filter(function (u) { return !q || u.name.toLowerCase().indexOf(q) >= 0; });
+    $('#adm-info').textContent = adm.users.length + ' Spieler' + (q ? ', ' + list.length + ' passen' : '') + '. Antippen zum Bearbeiten.';
+    box.innerHTML = '';
+    list.forEach(function (u) {
+      var row = document.createElement('div'); row.className = 'lb-row adm-row'; row.setAttribute('role', 'button');
+      var i = document.createElement('i'); i.textContent = u.rank;
+      var sp = document.createElement('span'); sp.textContent = u.name;
+      var sm = document.createElement('small'); sm.textContent = fmtTime(u.time) + ' · ' + admTime(u.seen);
+      var b = document.createElement('b'); b.textContent = 'Level ' + fmt(u.level);
+      sp.appendChild(document.createElement('br')); sp.appendChild(sm);
+      row.appendChild(i); row.appendChild(sp); row.appendChild(b);
+      row.addEventListener('click', function () { admOpen(u.pub); });
+      box.appendChild(row);
+    });
+  }
+  async function admOpen(pub) {
+    adm.pub = pub; adm.delArm = 0;
+    $('#adm-del').textContent = 'Spieler löschen'; $('#adm-msg').textContent = 'Lade …';
+    $('#adm-list-view').hidden = true; $('#adm-edit-view').hidden = false;
+    var r = await post('/api/admin', { code: adm.code, action: 'get', pub: pub });
+    if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Dieses Konto gibt es nicht mehr (vielleicht schon gelöscht).'; return; }
+    var u = r.json.user;
+    $('#adm-title').textContent = u.name;
+    $('#adm-sub').textContent = 'Geschafft: ' + fmt(u.solved) + ' Level · Spielzeit ' + fmtTime(u.playtime) + ' · Erfolge ' + E.achievementCount(u) + ' / ' + E.ACHIEVEMENTS.length;
+    $('#adm-name').value = u.name; $('#adm-level').value = u.level; $('#adm-coins').value = u.coins;
+    $('#adm-jokers').value = u.jokers; $('#adm-hints').value = u.hints; $('#adm-skips').value = u.skips;
+    $('#adm-msg').textContent = '';
+  }
+  $('#adm-search').addEventListener('input', admRender);
+  $('#adm-back').addEventListener('click', admList);
+  $('#b-admin-x').addEventListener('click', function () { $('#m-admin').hidden = true; adm.code = ''; adm.users = []; });
+  $('#adm-name').addEventListener('input', function () { this.classList.remove('bad'); });
+  $('#adm-save').addEventListener('click', async function () {
+    var f = { name: $('#adm-name').value, level: $('#adm-level').value, coins: $('#adm-coins').value, jokers: $('#adm-jokers').value, hints: $('#adm-hints').value, skips: $('#adm-skips').value };
+    $('#adm-msg').textContent = 'Speichere …';
+    var r = await post('/api/admin', { code: adm.code, action: 'update', pub: adm.pub, fields: f });
+    if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Speichern hat nicht geklappt.'; return; }
+    if (!r.json.ok) { $('#adm-msg').textContent = 'Diesen Namen hat schon jemand anderes.'; $('#adm-name').classList.add('bad'); return; }
+    $('#adm-msg').textContent = 'Gespeichert. Der Spieler sieht es beim nächsten Abgleich.';
+    $('#adm-title').textContent = r.json.user.name;
+  });
+  $('#adm-del').addEventListener('click', async function () {
+    if (!adm.delArm) { adm.delArm = 1; this.textContent = 'Wirklich löschen? Nochmal tippen'; return; }
+    var r = await post('/api/admin', { code: adm.code, action: 'delete', pub: adm.pub });
+    if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Löschen hat nicht geklappt.'; return; }
+    toast('Spieler gelöscht'); admList(); board = null; loadBoard();
+  });
+  $('#adm-rekey').addEventListener('click', async function () {
+    $('#adm-msg').textContent = 'Erzeuge neue User-ID …';
+    var r = await post('/api/admin', { code: adm.code, action: 'rekey', pub: adm.pub });
+    if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Das hat nicht geklappt.'; return; }
+    $('#m-admin').hidden = true; adm.code = '';
+    $('#in-uid').value = r.json.id;
+    await login();
+    toast('Neue User-ID: ' + r.json.id);
+  });
 
   // ---------- Shop ----------
   var SHOP = [
@@ -1540,7 +1623,8 @@
     var res = await claimName(id, v);
     btn.disabled = false;
     if (S.id !== id) return;
-    if (!res.ok) { toast(res.msg); $('#in-name').value = S.name; return; }
+    if (!res.ok) { toast(res.msg); $('#in-name').classList.toggle('bad', /schon jemand/.test(res.msg)); return; }
+    $('#in-name').classList.remove('bad');
     S.name = res.name;
     enqueue({ t: 'name', name: res.name });
     if (board && board.top) board.top.forEach(function (t) { if (t.me) t.name = res.name; });
@@ -1633,7 +1717,8 @@
     renderAll();
   }
   function closeWelcome() { $('#m-welcome').hidden = true; $('#app').inert = false; }
-  $('#w-name').addEventListener('input', welcomeCheck);
+  $('#w-name').addEventListener('input', function () { this.classList.remove('bad'); welcomeCheck(); });
+  $('#in-name').addEventListener('input', function () { this.classList.remove('bad'); });
   $('#w-uid').addEventListener('input', welcomeCheck);
   $('#w-consent').addEventListener('change', welcomeCheck);
   $('#w-have-id').addEventListener('click', function () { $('#w-id-area').hidden = false; this.hidden = true; $('#w-uid').focus(); welcomeCheck(); });
@@ -1666,7 +1751,8 @@
       ok.disabled = true; msg.textContent = 'Prüfe den Namen …';
       var res = await claimName(id, v);
       ok.disabled = false;
-      if (!res.ok) { consent = before; msg.textContent = res.msg; return; }
+      if (!res.ok) { consent = before; msg.textContent = res.msg; $('#w-name').classList.toggle('bad', /schon jemand/.test(res.msg)); return; }
+      $('#w-name').classList.remove('bad');
       msg.textContent = ''; v = res.name;
       store.set('pandoku.consent', consent);
       if (welcomeMode === 'new') {

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#F6F1EA">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pandoku">
@@ -101,7 +101,7 @@
       <button class="meta-chip btn-chip" id="b-preview"><svg class="ic16"><use href="#i-eye"/></svg><span>Level-Vorschau</span></button>
     </div>
     <div class="home-actions">
-      <button class="cta orange" id="b-start"><b id="start-title">Level 1</b><small id="start-sub">Leicht · IQ 60</small></button>
+      <button class="cta orange" id="b-start"><b id="start-title">Level 1</b><small id="start-sub" hidden></small></button>
       <button class="cta blue" id="b-board"><b>Bestenliste</b><small id="board-sub">alle Spieler</small></button>
     </div>
   </section>
@@ -298,6 +298,34 @@
     <div class="demo" id="rule-demo" aria-hidden="true"><div class="demo-board" id="rule-board"></div></div>
     <p class="demo-cap" id="rule-cap" aria-live="polite"></p>
     <button class="btn primary big" data-close>Alles klar</button>
+  </div>
+</div>
+
+<div class="modal" id="m-admin" hidden>
+  <div class="sheet has-head">
+    <div class="sheet-head"><h2>Admin</h2><button class="x-btn" id="b-admin-x" aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div id="adm-list-view">
+      <input id="adm-search" placeholder="Name suchen" autocomplete="off" spellcheck="false">
+      <p class="hint" id="adm-info"></p>
+      <div class="lb" id="adm-list"></div>
+    </div>
+    <div id="adm-edit-view" hidden>
+      <button class="linkish" id="adm-back" type="button">← Zur Liste</button>
+      <h3 id="adm-title"></h3>
+      <p class="hint" id="adm-sub"></p>
+      <div class="adm-form">
+        <label>Name<input id="adm-name" maxlength="10" autocomplete="off" spellcheck="false"></label>
+        <label>Level<input id="adm-level" type="number" inputmode="numeric" min="1"></label>
+        <label>Coins<input id="adm-coins" type="number" inputmode="numeric" min="0"></label>
+        <label>Joker<input id="adm-jokers" type="number" inputmode="numeric" min="0"></label>
+        <label>Tipps<input id="adm-hints" type="number" inputmode="numeric" min="0"></label>
+        <label>Skips<input id="adm-skips" type="number" inputmode="numeric" min="0"></label>
+      </div>
+      <p class="hint" id="adm-msg"></p>
+      <button class="btn primary big" id="adm-save">Speichern</button>
+      <button class="btn soft" id="adm-rekey">Neue User-ID erzeugen und hier anmelden</button>
+      <button class="btn danger" id="adm-del">Spieler löschen</button>
+    </div>
   </div>
 </div>
 

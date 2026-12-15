@@ -89,5 +89,22 @@ function call(handler, body) {
   await call(del, { id: A });
   r = await call(sync, { id: A, create: true, name: 'X', restore, events: [] });
   assert.equal(r.json.restored, true); assert.equal(r.json.state.level, lvl); assert.equal(r.json.state.name, 'Justin F');
-  console.log('API-Tests bestanden. Level', r.json.state.level, 'Coins', r.json.state.coins, 'Skips', skips);
+  // Admin: falscher Code abgelehnt; Liste, Bearbeiten, neue User-ID, Löschen
+  const admin = require('../api/admin.js');
+  process.env.PANDOKU_ADMIN_CODE = 'ADMIN-TEST-TEST';
+  r = await call(admin, { code: 'ADMIN-FALSCH', action: 'list' }); assert.equal(r.code, 403);
+  await call(sync, { id: 'PANDA-KKKK-LLLL-MMMM', create: true, name: 'Vergessen', events: [] });
+  r = await call(admin, { code: 'admin-test-test', action: 'list' }); assert.equal(r.code, 200);
+  const lost = r.json.users.find((u) => u.name === 'Vergessen'); assert.ok(lost && !JSON.stringify(r.json).includes('PANDA-'));
+  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Justin F', coins: 999 } }); assert.equal(r.json.ok, false, 'vergebener Name');
+  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Wieder', coins: 999, level: 12 } }); assert.equal(r.json.user.coins, 999); assert.equal(r.json.user.level, 12);
+  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'rekey', pub: lost.pub }); const nid = r.json.id; assert.ok(/^PANDA-/.test(nid));
+  r = await call(sync, { id: nid, events: [] }); assert.equal(r.json.state.name, 'Wieder'); assert.equal(r.json.state.level, 12);
+  r = await call(sync, { id: 'PANDA-KKKK-LLLL-MMMM', events: [] }); assert.equal(r.code, 404, 'alte ID gilt nicht mehr');
+  r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, false, 'Name gehört der neuen ID');
+  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'delete', pub: L.pubOf(nid) }); assert.equal(r.json.ok, true);
+  r = await call(sync, { id: nid, events: [] }); assert.equal(r.code, 404, 'gelöscht');
+  r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, true, 'Name nach Löschen frei');
+  delete process.env.PANDOKU_ADMIN_CODE;
+  console.log('API-Tests bestanden (inklusive Admin).');
 })().catch((e) => { console.error('FEHLER', e); process.exit(1); });
