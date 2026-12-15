@@ -48,6 +48,8 @@ svg { display: block; flex: none; }
 .btn.soft, .sq.soft { background: var(--soft); color: var(--accent-dark); }
 .btn.gold { background: var(--gold); color: var(--ink); }
 .btn.ghost { background: transparent; color: var(--mute); }
+.btn.danger { background: #FBE3E3; color: #B42318; }
+.btn.danger.big { background: #D92D20; color: #fff; }
 .sheet.dark .btn.ghost { color: #fff; opacity: .85; }
 .btn.dashed { border: 1.5px dashed #B9AEDB; background: transparent; color: var(--accent-dark); font-weight: 600; font-size: 14px; }
 .btn.outline { border: 1.5px solid var(--accent); background: #fff; color: var(--accent-dark); font-size: 13.5px; padding: 0 12px; }

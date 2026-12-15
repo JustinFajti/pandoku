@@ -870,6 +870,34 @@
   $('#in-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveName(); });
   $('#b-login').addEventListener('click', login);
   $('#in-uid').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+  $('#b-delete').addEventListener('click', function () {
+    $('#delete-text').textContent = 'Das Konto „' + S.name + '“ (Level ' + S.level + ') wird vom Server und von diesem Gerät gelöscht, auch aus der Bestenliste. ' +
+      'Das lässt sich nicht rückgängig machen.';
+    openModal('m-delete');
+  });
+  $('#b-delete-yes').addEventListener('click', async function () {
+    var btn = this, id = S.id;
+    btn.disabled = true;
+    var r = await post('/api/delete', { id: id });
+    btn.disabled = false;
+    // Ohne eingerichteten Online-Speicher liegt nichts auf dem Server: dann nur hier löschen.
+    if (!r || (r.status !== 200 && r.status !== 503)) {
+      closeModals();
+      toast(r ? 'Löschen hat nicht geklappt. Versuch es gleich nochmal.' : 'Zum Löschen brauchst du Internet.');
+      return;
+    }
+    try { localStorage.removeItem('pandoku.s.' + id); } catch (e) { /* egal */ }
+    delete memStore['pandoku.s.' + id];
+    accounts = accounts.filter(function (a) { return a.id !== id; });
+    store.set('pandoku.accounts', accounts);
+    var next = accounts.length ? accounts[0].id : newId();
+    activate(next);
+    board = null; G.level = 0;
+    closeModals();
+    renderAll();
+    toast('Konto gelöscht');
+    sync();
+  });
   $('#b-new-acc').addEventListener('click', function () {
     var id = newId();
     accounts.push({ id: id, name: '', level: 1 });

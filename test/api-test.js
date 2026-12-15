@@ -37,5 +37,11 @@ function call(handler, body) {
   assert.ok(!JSON.stringify(r.json).includes('PANDA-'), 'keine User-ID in der Bestenliste');
   // anderes Gerät meldet sich mit der ID an und bekommt denselben Stand
   r = await call(sync, { id: A, events: [] }); assert.equal(r.json.state.level, 4 + skips);
+  // Konto löschen: weg vom Server und aus der Bestenliste
+  const del = require('../api/delete.js');
+  r = await call(del, { id: B }); assert.equal(r.json.deleted, true);
+  r = await call(sync, { id: B, events: [] }); assert.equal(r.code, 404);
+  r = await call(board, {}); assert.equal(r.json.total, 1); assert.ok(!r.json.top.some((t) => t.name === 'Mara'));
+  r = await call(sync, { id: A, events: [] });
   console.log('API-Tests bestanden. Level', r.json.state.level, 'Coins', r.json.state.coins, 'Skips', skips);
 })().catch((e) => { console.error('FEHLER', e); process.exit(1); });

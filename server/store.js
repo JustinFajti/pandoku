@@ -43,6 +43,8 @@ function memExec(cmd) {
       const all = [...(mem.z.get(key) || new Map()).entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1));
       const i = all.findIndex((e) => e[0] === String(cmd[2])); return i < 0 ? null : i;
     }
+    case 'ZREM': { const z = mem.z.get(key); return z && z.delete(String(cmd[2])) ? 1 : 0; }
+    case 'HDEL': { const h = mem.h.get(key); return h && h.delete(String(cmd[2])) ? 1 : 0; }
     case 'HSET': { if (!mem.h.has(key)) mem.h.set(key, new Map()); mem.h.get(key).set(String(cmd[2]), String(cmd[3])); return 1; }
     case 'HMGET': { const h = mem.h.get(key) || new Map(); return cmd.slice(2).map((f) => (h.has(String(f)) ? h.get(String(f)) : null)); }
     default: throw new Error('unbekannter Befehl ' + op);

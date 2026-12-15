@@ -3,11 +3,11 @@
  * Pflicht im Impressum: vollständiger Name, ladungsfähige Anschrift (kein Postfach), E-Mail.
  */
 window.PANDOKU_ANGABEN = {
-  name: '[Vor- und Nachname]',
-  strasse: '[Straße und Hausnummer]',
-  ort: '[PLZ und Ort]',
-  email: '[E-Mail-Adresse]',
-  datenbankRegion: 'Frankfurt am Main (EU)',   // die Region, die du bei Upstash gewählt hast
+  name: 'Justin Fajt',
+  strasse: 'Lochweg 11',
+  ort: '67304 Kerzenheim',
+  email: 'justin.fajt@gmail.com',
+  datenbankRegion: 'USA (US East, N. Virginia)',   // die Region, die du bei Upstash gewählt hast
   stand: 'Dezember 2026'
 };
 (function () {

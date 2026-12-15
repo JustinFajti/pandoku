@@ -203,6 +203,7 @@
       <div class="row between line"><span>Ton</span><button class="switch" id="sw-sound" role="switch" aria-label="Ton"><i></i></button></div>
       <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
     </div>
+    <button class="btn danger" id="b-delete">Konto und Daten löschen</button>
     <p class="hint center-text" id="sync-state"></p>
     <nav class="legal-links" aria-label="Rechtliches">
       <a href="/impressum.html">Impressum</a>
@@ -239,6 +240,15 @@
     <p id="skip-text"></p>
     <button class="btn primary big" id="b-skip-yes">Überspringen</button>
     <button class="btn ghost" data-close>Weiterspielen</button>
+  </div>
+</div>
+
+<div class="modal" id="m-delete" hidden>
+  <div class="sheet">
+    <h2>Konto löschen?</h2>
+    <p id="delete-text"></p>
+    <button class="btn danger big" id="b-delete-yes">Endgültig löschen</button>
+    <button class="btn ghost" data-close>Abbrechen</button>
   </div>
 </div>
 
