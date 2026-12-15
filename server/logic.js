@@ -161,7 +161,7 @@ async function canonLevel(store, level) {
   if (raw) { try { canon = JSON.parse(raw); } catch (e) { canon = null; } }
   if (!canon) {
     const g = E.generate(level);
-    canon = { fp: E.fingerprint(g.n, g.reg), sol: g.sol };
+    canon = { fp: E.fingerprint(g.n, g.reg, g.givens), sol: g.sol };
     await store.exec([['HSETNX', key, String(level), JSON.stringify(canon)]]);
     const [again] = await store.exec([['HGET', key, String(level)]]);   // falls zwei gleichzeitig gebaut haben: das gespeicherte gilt
     try { canon = JSON.parse(again) || canon; } catch (e) { /* bleibt */ }

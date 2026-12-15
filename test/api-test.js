@@ -24,7 +24,7 @@ function call(handler, body) {
   r = await call(sync, { id: A, events: [{ t: 'complete', level: 1, sol: g1.sol, fp: 'deadbeef', v: E.VERSION, mistakes: 0, aids: false }] });
   assert.deepEqual(r.json.results, [false], 'fremdes Level abgelehnt'); assert.equal(r.json.state.level, 1);
   // richtige Lösung: Level 1 und 2 in einem Rutsch, dann Skip, Kauf, Name
-  const ev = [1, 2].map((lv) => { const g = E.generate(lv); return { t: 'complete', level: lv, sol: g.sol, fp: E.fingerprint(g.n, g.reg), v: E.VERSION, mistakes: 0, aids: false, pts: 500 }; });
+  const ev = [1, 2].map((lv) => { const g = E.generate(lv); return { t: 'complete', level: lv, sol: g.sol, fp: E.fingerprint(g.n, g.reg, g.givens), v: E.VERSION, mistakes: 0, aids: false, pts: 500 }; });
   r = await call(sync, { id: A, events: ev.concat([{ t: 'skip', level: 3 }, { t: 'buy', item: 'pack' }, { t: 'use', item: 'hint' }, { t: 'name', name: 'Justin' }]) });
   assert.deepEqual(r.json.results, [true, true, true, false, true, true]);
   // gleiche Rechnung wie der Server: zwei Level, Skip, Tipp benutzt, dann Erfolge auszahlen

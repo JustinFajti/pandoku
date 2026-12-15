@@ -62,6 +62,7 @@
     <symbol id="i-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5.500 8h13l1 12.500h-15z"/><path d="M9 8a3 3 0 0 1 6 0"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .300 1.800l.100.100a2 2 0 1 1-2.800 2.800l-.100-.100a1.700 1.700 0 0 0-1.800-.300 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.100a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.300l-.100.100a2 2 0 1 1-2.800-2.800l.100-.100a1.700 1.700 0 0 0 .300-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.100a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.300-1.800l-.100-.100a2 2 0 1 1 2.800-2.800l.100.100a1.700 1.700 0 0 0 1.800.300H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.100a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.300l.100-.100a2 2 0 1 1 2.800 2.800l-.100.100a1.700 1.700 0 0 0-.300 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.100a1.700 1.700 0 0 0-1.500 1z"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.500A2.500 2.500 0 0 1 7.500 4H15"/></symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></symbol>
     <symbol id="i-zoom" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 7.800v5.400M7.800 10.500h5.400"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.500"/><path d="M9.300 9.300a2.800 2.800 0 1 1 3.900 2.600c-.800.400-1.200 1-1.200 1.900"/><circle cx="12" cy="17.200" r=".6" fill="currentColor"/></symbol>
   </defs>
@@ -112,7 +113,7 @@
     </header>
 
     <div class="statusbar">
-      <div class="side"><button class="mini" id="b-zoom" aria-label="Feld vergrößern" hidden><svg class="ic18"><use href="#i-zoom"/></svg></button></div>
+      <div class="side zoomctl"><button class="mini" id="b-zoom" aria-label="Hineinzoomen" hidden><svg class="ic18"><use href="#i-zoom"/></svg></button><button class="mini" id="b-zoom-out" aria-label="Herauszoomen" hidden><svg class="ic18"><use href="#i-zoom-out"/></svg></button></div>
       <div class="lives" id="g-lives" role="img" aria-label="Leben"></div>
       <div class="side right"></div>
     </div>
@@ -344,6 +345,8 @@
       <li>Die X setzt du selbst. Hast du rund um einen Panda welche vergessen, zeigt der Tipp das gratis.</li>
       <li>Deine Leben sind 3 Bambushalme. Ein falscher Panda kostet einen, das Feld bekommt ein rotes X.</li>
       <li>Tippe oben auf eine Regel, dann siehst du sie groß mit einer kleinen Animation.</li>
+      <li>Manche Level haben schon einen oder zwei Pandas mit weißem Rahmen. Die sind vorgegeben und verraten dir, wo du mit der Logik anfangen kannst.</li>
+      <li>Große Felder vergrößerst du mit der Lupe oder mit zwei Fingern. Dann verschiebst du das Feld mit einem Finger, die blassen Ränder zeigen, dass dort noch Felder sind.</li>
       <li>Sperrt ein gesetzter Panda das Feld schon, zeigt ein Strich, welcher Panda im Weg ist. Das kostet ein Leben und das Feld bekommt ein orangenes X.</li>
     </ul>
     <button class="btn primary big" data-close>Alles klar</button>

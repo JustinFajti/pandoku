@@ -91,6 +91,9 @@ Level 5 ist also bei jedem Spieler dasselbe Level. Zur Sicherheit steht in `serv
 (Fingerabdruck und Lösung). Höhere Level baut der Server einmal und merkt sie sich in Redis. Jedes geschaffte Level wird damit verglichen:
 Passt es nicht, zählt es nicht. So ist die Bestenliste fair.
 
+**Vorgegebene Pandas:** Bei schweren, extremen und Boss-Leveln sitzen manchmal ein oder zwei Pandas schon fest (`givens` in `spec()`).
+Das Level wird um sie herum gebaut: Ohne die Vorgabe gäbe es mehr als eine Lösung, mit ihr ist es eindeutig und ohne Raten lösbar.
+
 ## Schutz gegen Schummeln
 
 Der Server rechnet Coins und Level selbst nach. Ein Level zählt nur, wenn die eingeschickte Lösung stimmt.

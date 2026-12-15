@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = 4;
+  var VERSION = 5;
 
   // ---------- Zufall (ganzzahlig, auf jedem Gerät gleich) ----------
   function mulberry32(seed) {
@@ -90,8 +90,17 @@
     var iq = Math.round(st.iq0 + (st.iq1 - st.iq0) * mix) + (hash2(level, 99) % 7);
     if (boss) iq += 10;
     if (level > 8000) iq += Math.floor((level - 8000) / 20);
+    // Vorgegebene Pandas: vor allem bei schweren, extremen und Boss-Leveln. Das Level wird um sie herum gebaut.
+    var roll = hash2(level, 4242) % 100, givens = 0;
+    if (n >= 7 && level > 12) {
+      if (boss) givens = n >= 14 ? 2 : 1;
+      else if (tier === 'E') givens = roll < 60 ? (n >= 14 && roll < 30 ? 2 : 1) : 0;
+      else if (tier === 'S') givens = roll < 35 ? 1 : 0;
+      else if (tier === 'M') givens = roll < 8 ? 1 : 0;
+    }
+    if (givens) iq += 6 * givens;
     return {
-      level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq,
+      level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq, givens: givens,
       strength: tier === 'L' || tier === 'M' ? 1 : tier === 'S' ? 2 : 3,
       pay: TIER_PAY[tier] * (boss ? 2 : 1),
       skipCost: 500
@@ -540,10 +549,15 @@
     }
     return total;
   };
-  function countSolutions(n, reg, limit) {
+  function countSolutions(n, reg, limit, givens, sol) {
     var s = new Solver(n);
     s.setRegions(reg);
     for (var i = 0; i < n; i++) s.cand[i] = s.full;
+    if (givens) for (i = 0; i < givens.length; i++) {
+      var g = givens[i];
+      if (!((s.cand[g] >> sol[g]) & 1)) return 0;
+      s.place(g, sol[g]);
+    }
     return s.count(0, limit || 2);
   }
 
@@ -551,7 +565,8 @@
   // Ein Feld kommt nur zu einer Farbe, wenn "Panda dieser Farbe auf diesem Feld"
   // nachweislich unmöglich ist. So entsteht nie eine zweite Lösung, und jedes
   // Level bleibt mit denselben Schlüssen lösbar, mit denen es gebaut wurde.
-  function grow(n, sol, sp, rng, attempt) {
+  function grow(n, sol, sp, rng, attempt, givens) {
+    givens = givens || [];
     var N2 = n * n, s = new Solver(n), reg = s.reg, rr = s.rr, i, R;
     reg.fill(-1);
     var asg = new Int32Array(n), size = new Int32Array(n), app = new Int32Array(n);
@@ -572,6 +587,13 @@
     if (hi > 4) hi = 4;
     var useSearch = a12 >= 9 && n < 16;
     var base = { cand: asg, rowDone: 0, colDone: 0, regDone: 0 };
+    // Mit Vorgaben: geprüft wird immer gegen den Stand, in dem die vorgegebenen Pandas schon sitzen
+    var gb = givens.length ? { cand: new Int32Array(n), rowDone: 0, colDone: 0, regDone: 0 } : base;
+    function givenBase() {
+      s.load(asg, 0, 0, 0);
+      for (var q = 0; q < givens.length; q++) s.place(givens[q], sol[givens[q]]);
+      gb.cand.set(s.cand); gb.rowDone = s.rowDone; gb.colDone = s.colDone; gb.regDone = s.regDone;
+    }
     var left = N2 - n, nbm = new Int32Array(N2), wts = new Int32Array(N2), regW = new Int32Array(n);
     var NBW = [1, 1, 6, 40, 300];
     var kicks = 0, maxKicks = 20 + n * 2, hardAdds = 0, maxStrength = 0;
@@ -640,9 +662,11 @@
       while (mm) { b = mm & -mm; mm ^= b; R = bitIndex(b); if (pick < regW[R]) break; pick -= regW[R]; }
       var cr2 = (chosen / n) | 0, cc2 = chosen % n, cbit = 1 << cc2, rb = 1 << R;
       reg[chosen] = R; rr[R * n + cr2] |= cbit; asg[cr2] |= cbit;
-      var okAt = s.hyp(base, cr2, cc2, hi) ? hi : 0;
+      var okAt;
+      if (givens.length) { givenBase(); okAt = !((gb.cand[cr2] >> cc2) & 1) ? 1 : s.hyp(gb, cr2, cc2, hi) ? hi : 0; }
+      else okAt = s.hyp(base, cr2, cc2, hi) ? hi : 0;
       if (!okAt && useSearch) {
-        s.hyp(base, cr2, cc2, 4);
+        s.hyp(gb, cr2, cc2, 4);
         s.budget = 3000;
         if (s.search(0) === 0) { okAt = 5; hardAdds++; }
       }
@@ -652,30 +676,48 @@
     return { reg: reg, strength: maxStrength, hardAdds: hardAdds, kicks: kicks };
   }
 
+  // Welche Zeilen bekommen einen vorgegebenen Panda? Eher in der Mitte des Feldes, nicht nebeneinander.
+  function pickGivens(n, k, rng) {
+    var out = [], lo = Math.floor(n * 0.2), hi = Math.ceil(n * 0.8) - 1, tries = 0;
+    while (out.length < k && tries++ < 60) {
+      var r = lo + Math.floor(rng() * (hi - lo + 1)), ok = true;
+      for (var j = 0; j < out.length; j++) if (Math.abs(out[j] - r) < 2) ok = false;
+      if (ok) out.push(r);
+    }
+    return out.sort(function (a, b) { return a - b; });
+  }
   function generate(level) {
-    var sp = spec(level), n = sp.n;
+    var sp = spec(level), n = sp.n, spare = null;
     for (var att = 0; att < SALTS * 12; att++) {
       var salt = Math.floor(att / 12);
       var sol = solutionFor(level, salt);
-      var res = grow(n, sol, sp, mulberry32(hash2(level * 31 + att, 0xABCDEF)), att);
-      if (res) {
-        return {
-          v: VERSION, level: level, n: n, reg: Array.prototype.slice.call(res.reg), sol: sol,
-          attempt: att, strength: res.strength, hardAdds: res.hardAdds, kicks: res.kicks
-        };
-      }
+      var rng = mulberry32(hash2(level * 31 + att, 0xABCDEF));
+      var givens = sp.givens ? pickGivens(n, sp.givens, mulberry32(hash2(level * 17 + att, 0x5EED))) : [];
+      var res = grow(n, sol, sp, rng, att, givens);
+      if (!res) continue;
+      var reg = Array.prototype.slice.call(res.reg);
+      var out = { v: VERSION, level: level, n: n, reg: reg, sol: sol, givens: givens,
+        attempt: att, strength: res.strength, hardAdds: res.hardAdds, kicks: res.kicks };
+      if (!givens.length) return out;
+      if (countSolutions(n, reg, 2, givens, sol) !== 1) continue;
+      // Die Vorgabe soll nötig sein: ohne sie gäbe es mehr als eine Lösung
+      if (countSolutions(n, reg, 2) > 1) return out;
+      if (!spare) spare = out;
+      if (att >= 5) return spare;
     }
+    if (spare) return spare;
     // Notfall (praktisch nie): eine große Farbe, alle anderen bestehen nur aus ihrem Panda-Feld
-    var sol0 = solutionFor(level, 0), reg = [];
-    for (var i = 0; i < n * n; i++) reg.push(0);
-    for (var r = 1; r < n; r++) reg[r * n + sol0[r]] = r;
-    return { v: VERSION, level: level, n: n, reg: reg, sol: sol0, attempt: -1, strength: 0, hardAdds: 0, kicks: 0 };
+    var sol0 = solutionFor(level, 0), reg0 = [];
+    for (var i = 0; i < n * n; i++) reg0.push(0);
+    for (var r = 1; r < n; r++) reg0[r * n + sol0[r]] = r;
+    return { v: VERSION, level: level, n: n, reg: reg0, sol: sol0, givens: [], attempt: -1, strength: 0, hardAdds: 0, kicks: 0 };
   }
 
   // Fingerabdruck eines Levels: gleiche Farbfelder ergeben überall denselben Code
-  function fingerprint(n, reg) {
-    var h = 2166136261 ^ n;
-    for (var i = 0; i < reg.length; i++) { h ^= reg[i] + 1; h = Math.imul(h, 16777619); }
+  function fingerprint(n, reg, givens) {
+    var h = 2166136261 ^ n, i;
+    for (i = 0; i < reg.length; i++) { h ^= reg[i] + 1; h = Math.imul(h, 16777619); }
+    for (i = 0; givens && i < givens.length; i++) { h ^= 1000 + givens[i]; h = Math.imul(h, 16777619); }
     return ('0000000' + (h >>> 0).toString(16)).slice(-8);
   }
 
@@ -843,7 +885,7 @@
   }
   // Schwierigkeit messen: Level nur mit Tipps durchspielen (für Tests)
   function rate(lv) {
-    var n = lv.n, blocked = new Uint8Array(n * n), queens = [], score = 0, kinds = {}, steps = 0;
+    var n = lv.n, blocked = new Uint8Array(n * n), queens = (lv.givens || []).map(function (g) { return g * n + lv.sol[g]; }), score = 0, kinds = {}, steps = 0;
     while (queens.length < n && steps < 5000) {
       var h = hint(n, lv.reg, lv.sol, blocked, queens);
       if (!h) break;

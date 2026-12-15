@@ -178,8 +178,8 @@
 
   // ---------- Level holen: aus dem Zwischenspeicher oder im Hintergrund bauen ----------
   var levelMem = {}, worker = null, waiting = {};
-  function pack(l) { return { n: l.n, sol: l.sol, reg: l.reg.map(function (x) { return x.toString(36); }).join('') }; }
-  function unpack(p) { return { n: p.n, sol: p.sol, reg: p.reg.split('').map(function (ch) { return parseInt(ch, 36); }) }; }
+  function pack(l) { return { n: l.n, sol: l.sol, g: l.givens || [], reg: l.reg.map(function (x) { return x.toString(36); }).join('') }; }
+  function unpack(p) { return { n: p.n, sol: p.sol, givens: p.g || [], reg: p.reg.split('').map(function (ch) { return parseInt(ch, 36); }) }; }
   function rememberLevel(level, data) {
     levelMem[level] = data;
     var c = store.get('pandoku.levels', null);
@@ -210,10 +210,10 @@
   }
   function getLevel(level, test) {
     if (levelMem[level]) return Promise.resolve(levelMem[level]);
-    if (test) return buildLevel(level).then(function (d) { levelMem[level] = { n: d.n, reg: d.reg, sol: d.sol }; return levelMem[level]; });
+    if (test) return buildLevel(level).then(function (d) { levelMem[level] = { n: d.n, reg: d.reg, sol: d.sol, givens: d.givens || [] }; return levelMem[level]; });
     var c = store.get('pandoku.levels', null);
     if (c && c.v === E.VERSION && c.items[level]) { levelMem[level] = unpack(c.items[level]); return Promise.resolve(levelMem[level]); }
-    return buildLevel(level).then(function (d) { var data = { n: d.n, reg: d.reg, sol: d.sol }; rememberLevel(level, data); return data; });
+    return buildLevel(level).then(function (d) { var data = { n: d.n, reg: d.reg, sol: d.sol, givens: d.givens || [] }; rememberLevel(level, data); return data; });
   }
 
   // ---------- Abgleich mit dem Server ----------
@@ -461,7 +461,7 @@
     card.querySelector('b').textContent = label || ('Level ' + fmt(level));
     card.querySelector('small').textContent = sp.n + ' × ' + sp.n + ' Felder · ' + sp.n + ' Farben · IQ ' + sp.iq;
     var tags = card.querySelector('.tags');
-    [[sp.tierName, 't-' + sp.tier]].concat(sp.boss ? [['Boss', 't-E']] : []).forEach(function (t) {
+    [[sp.tierName, 't-' + sp.tier]].concat(sp.boss ? [['Boss', 't-E']] : [], sp.givens ? [[sp.givens + ' Panda' + (sp.givens > 1 ? 's' : '') + ' vorgegeben', 't-M']] : []).forEach(function (t) {
       var sEl = document.createElement('span'); sEl.className = t[1]; sEl.textContent = t[0]; tags.appendChild(sEl);
     });
     card.querySelector('button').addEventListener('click', function () { startGame(level); });
@@ -709,8 +709,8 @@
     tier.className = 'tier t-' + sp.tier + (test ? ' test' : '');
     tier.textContent = (test ? 'Probe · ' : '') + (sp.boss ? 'Boss · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
     hideHint();
-    $('#b-zoom').hidden = sp.n < 12; $('#b-zoom').classList.remove('on'); wrapEl.classList.remove('zoomed');
-    boardEl.innerHTML = ''; $('#g-heads').innerHTML = ''; $('#g-lives').innerHTML = '';
+    resetZoom(); $('#b-zoom').hidden = sp.n < ZOOM_FROM;
+    boardEl.innerHTML = ''; $('#g-heads').innerHTML = ''; $('#g-heads').removeAttribute('data-html'); $('#g-lives').innerHTML = ''; $('#g-lives').removeAttribute('data-l');
     boardEl.style.setProperty('--n', sp.n);
     boardEl.style.height = wrapEl.clientWidth - 16 + 'px';
     $('#g-loading').hidden = false;
@@ -719,6 +719,7 @@
       if (G.level !== level || G.test !== test || (!test && S.level !== level)) return;
       var n = data.n, N2 = n * n, i;
       G.n = n; G.reg = data.reg; G.sol = data.sol; G.colors = colorsFor(level, n);
+      G.givens = (data.givens || []).map(function (g) { return g * n + data.sol[g]; });
       G.manual = new Uint8Array(N2); G.wrong = new Uint8Array(N2); G.queenAt = new Uint8Array(N2); G.auto = new Uint8Array(N2);
       G.queens = []; G.lives = RULES.lives; G.mistakes = 0; G.aids = false; G.pts = 0; G.shown = new Array(N2).fill('');
       var cur = S.cur;
@@ -727,7 +728,10 @@
         (cur.q || []).forEach(function (q) { if (data.sol[(q / n) | 0] === q % n && !G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
         G.lives = Math.max(1, Math.min(RULES.lives, cur.lives | 0)); G.mistakes = cur.mistakes | 0; G.aids = !!cur.aids; G.pts = cur.pts | 0;
       }
+      G.givens.forEach(function (q) { if (!G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
       buildBoard();
+      G.givens.forEach(function (q) { G.cells[q].classList.add('given'); });
+      if (G.givens.length && !(cur && cur.level === level)) toast(G.givens.length === 1 ? 'Ein Panda ist schon vorgegeben. Er verrät dir etwas!' : G.givens.length + ' Pandas sind schon vorgegeben.');
       G.loading = false;
       $('#g-loading').hidden = true;
       boardEl.style.height = '';
@@ -928,6 +932,8 @@
     h.focus.forEach(add); h.elim.forEach(add); h.unfix.forEach(add);
     if (h.place >= 0) add(h.place);
     Object.keys(lit).forEach(function (c) { G.cells[c].classList.add('lit'); });
+    var fk = Object.keys(lit).map(Number);
+    if (G.zoom && fk.length) zoomTo(fk[Math.floor(fk.length / 2)]);
     function ghost(c, kind) {
       var g = document.createElement('span');
       g.className = 'ghost' + (kind === 'panda' ? ' panda' : '');
@@ -1010,6 +1016,7 @@
   }
   function retry() {
     G.manual.fill(0); G.wrong.fill(0); G.queenAt.fill(0); G.queens = []; G.lives = RULES.lives; G.pts = 0; G.undo = []; G.combo = 0;
+    (G.givens || []).forEach(function (q) { G.queenAt[q] = 1; G.queens.push(q); });
     clearHint(); recompute(); renderGame(); persistCur(); closeModals();
   }
   function win() {
@@ -1024,7 +1031,7 @@
     var rw = E.progress(S, G.level, G.mistakes, G.aids, Date.now());
     S.points += G.pts;
     if (sp.iq > S.bestIQ) S.bestIQ = sp.iq;
-    S.queue.push({ t: 'complete', level: G.level, sol: G.sol, fp: E.fingerprint(G.n, G.reg), v: E.VERSION, mistakes: G.mistakes, aids: G.aids, pts: G.pts });
+    S.queue.push({ t: 'complete', level: G.level, sol: G.sol, fp: E.fingerprint(G.n, G.reg, (G.givens || []).map(function (q) { return (q / G.n) | 0; })), v: E.VERSION, mistakes: G.mistakes, aids: G.aids, pts: G.pts });
     S.level = G.level + 1; S.cur = null;
     save(); syncSoon();
     var next = E.spec(S.level);
@@ -1145,6 +1152,48 @@
 
   // ---------- Tippen und Wischen auf dem Feld ----------
   var drag = null, pendingTap = null, DOUBLE_MS = 260;
+  // ---------- Zoom: große Felder vergrößern, Ränder bleiben blass sichtbar ----------
+  var ZOOM_FROM = 9, Z = { z: 1, pts: {}, pinch: null, told: false };
+  function zoomMax() { var w = Math.max(100, wrapEl.clientWidth - 16); return Math.max(1.6, 56 * (G.n || 10) / w); }
+  function zoomFade() {
+    var on = G.zoom, w = wrapEl, f = function (more) { return on && more ? 0.32 : 1; };
+    w.style.setProperty('--fl', f(w.scrollLeft > 2)); w.style.setProperty('--fr', f(w.scrollLeft < w.scrollWidth - w.clientWidth - 2));
+    w.style.setProperty('--ft', f(w.scrollTop > 2)); w.style.setProperty('--fb', f(w.scrollTop < w.scrollHeight - w.clientHeight - 2));
+  }
+  function zoomButtons() {
+    $('#b-zoom-out').hidden = !G.zoom;
+    $('#b-zoom').disabled = G.zoom && Z.z >= zoomMax() - 0.01;
+    $('#b-zoom').classList.toggle('on', G.zoom);
+  }
+  function resetZoom() {
+    G.zoom = false; Z.z = 1; Z.pinch = null; Z.pts = {};
+    wrapEl.classList.remove('zoomed'); boardEl.style.width = ''; wrapEl.style.height = '';
+    wrapEl.scrollLeft = 0; wrapEl.scrollTop = 0; zoomFade(); zoomButtons();
+  }
+  // fx/fy: Punkt im sichtbaren Ausschnitt, der beim Zoomen an seiner Stelle bleibt
+  function setZoom(z, fx, fy) {
+    if (!G.n || G.sp.n < ZOOM_FROM) return;
+    z = Math.max(1, Math.min(zoomMax(), z));
+    if (z < 1.05) { resetZoom(); return; }
+    if (!G.zoom) { wrapEl.style.height = wrapEl.offsetHeight + 'px'; wrapEl.classList.add('zoomed'); }
+    if (fx == null) { fx = wrapEl.clientWidth / 2; fy = wrapEl.clientHeight / 2; }
+    var oldW = boardEl.offsetWidth || 1, oldH = boardEl.offsetHeight || 1;
+    var px = (wrapEl.scrollLeft + fx) / oldW, py = (wrapEl.scrollTop + fy) / oldH;
+    G.zoom = true; Z.z = z;
+    boardEl.style.width = (z * 100) + '%';
+    wrapEl.scrollLeft = px * boardEl.offsetWidth - fx; wrapEl.scrollTop = py * boardEl.offsetHeight - fy;
+    zoomFade(); zoomButtons();
+  }
+  function zoomHelp() { if (!Z.told) { Z.told = true; toast('Ziehen verschiebt das Feld. Mit zwei Fingern zoomen. Tippen setzt X, doppelt tippen einen Panda.'); } }
+  // Feld so verschieben, dass ein bestimmtes Feld in der Mitte ist
+  function zoomTo(i) {
+    if (!G.zoom || !G.cells[i]) return;
+    var c = G.cells[i];
+    wrapEl.scrollLeft = c.offsetLeft + c.offsetWidth / 2 - wrapEl.clientWidth / 2;
+    wrapEl.scrollTop = c.offsetTop + c.offsetHeight / 2 - wrapEl.clientHeight / 2;
+    zoomFade();
+  }
+  window.addEventListener('resize', function () { if (G.zoom) resetZoom(); });
   function cellAt(x, y) {
     var el = document.elementFromPoint(x, y);
     if (!el || !el.classList || !el.classList.contains('cell')) return -1;
@@ -1181,16 +1230,32 @@
     if (G.queenAt[i]) return;
     pendingTap = { i: i, timer: setTimeout(flushTap, DOUBLE_MS) };
   }
+  function pinchInfo() {
+    var ids = Object.keys(Z.pts), a = Z.pts[ids[0]], b = Z.pts[ids[1]], r = wrapEl.getBoundingClientRect();
+    return { d: Math.max(20, Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))), x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+  }
   boardEl.addEventListener('pointerdown', function (e) {
     if (G.loading || G.won || !G.n || G.busy) return;
     if ($('#s-game').classList.contains('hinting')) { e.preventDefault(); hideHint(); return; }
+    Z.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    try { boardEl.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    var count = Object.keys(Z.pts).length;
+    if (count >= 2) {                                    // zwei Finger: zoomen statt X setzen
+      e.preventDefault();
+      if (count > 2 || G.sp.n < ZOOM_FROM) return;
+      if (drag && !drag.zoom && drag.moved && drag.batch.cells.length) G.undo.push(drag.batch);
+      drag = null;
+      if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
+      var pi = pinchInfo(); Z.pinch = { d: pi.d, z: G.zoom ? Z.z : 1 };
+      zoomHelp(); renderGame(); persistCur();
+      return;
+    }
     var i = cellAt(e.clientX, e.clientY);
+    if (G.zoom) { e.preventDefault(); drag = { zoom: true, start: i, x: e.clientX, y: e.clientY, sl: wrapEl.scrollLeft, st: wrapEl.scrollTop, moved: false }; return; }
     if (i < 0) return;
     if (pendingTap && pendingTap.i !== i) flushTap();
-    if (G.zoom) { drag = { zoom: true, start: i, x: e.clientX, y: e.clientY }; return; }
     e.preventDefault();
     clearHint();
-    try { boardEl.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
     var st = stateOf(i);
     drag = { start: i, last: i, moved: false, mode: st === 'm' ? 'erase' : 'mark', batch: { cells: [], was: [] } };
   });
@@ -1200,7 +1265,15 @@
     else if (drag.mode === 'erase' && st === 'm') setManual(j, 0, drag.batch);
   }
   boardEl.addEventListener('pointermove', function (e) {
-    if (!drag || drag.zoom) return;
+    if (Z.pts[e.pointerId]) Z.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Z.pinch) { if (Object.keys(Z.pts).length >= 2) { var pi = pinchInfo(); setZoom(Z.pinch.z * pi.d / Z.pinch.d, pi.x, pi.y); } return; }
+    if (drag && drag.zoom) {                             // vergrößert: Ziehen verschiebt das Feld
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && dx * dx + dy * dy > 64) drag.moved = true;
+      if (drag.moved) { wrapEl.scrollLeft = drag.sl - dx; wrapEl.scrollTop = drag.st - dy; zoomFade(); }
+      return;
+    }
+    if (!drag) return;
     var j = cellAt(e.clientX, e.clientY);
     if (j < 0 || j === drag.last) return;
     if (!drag.moved) {
@@ -1216,7 +1289,8 @@
     var d = drag; drag = null;
     if (!d || G.won) return;
     if (d.zoom) {
-      if (cancelled || Math.abs(e.clientX - d.x) > 10 || Math.abs(e.clientY - d.y) > 10) return;
+      if (cancelled || d.moved || d.start < 0) return;
+      if (pendingTap && pendingTap.i !== d.start) flushTap();
       clearHint();
       onTap(d.start);
       return;
@@ -1228,8 +1302,13 @@
     }
     if (!cancelled) onTap(d.start);
   }
-  boardEl.addEventListener('pointerup', function (e) { endDrag(e, false); });
-  boardEl.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+  function pointerEnd(e, cancelled) {
+    delete Z.pts[e.pointerId];
+    if (Z.pinch) { if (Object.keys(Z.pts).length < 2) { Z.pinch = null; drag = null; } return; }
+    endDrag(e, cancelled);
+  }
+  boardEl.addEventListener('pointerup', function (e) { pointerEnd(e, false); });
+  boardEl.addEventListener('pointercancel', function (e) { pointerEnd(e, true); });
   boardEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ---------- Fenster und Knöpfe ----------
@@ -1288,11 +1367,8 @@
   $$('#m-skip [data-close]').forEach(function (b) { b.addEventListener('click', function () { if (G.lives <= 0 && !G.won) $('#m-fail').hidden = false; }); });
   $('#b-win-x').addEventListener('click', function () { goHome(); });
   $('#b-help').addEventListener('click', function () { openModal('m-help'); });
-  $('#b-zoom').addEventListener('click', function () {
-    G.zoom = !G.zoom;
-    wrapEl.classList.toggle('zoomed', G.zoom); $('#b-zoom').classList.toggle('on', G.zoom);
-    toast(G.zoom ? 'Vergrößert: Ziehen verschiebt das Feld, Tippen setzt X, Doppeltipp einen Panda' : 'Normale Ansicht');
-  });
+  $('#b-zoom').addEventListener('click', function () { zoomHelp(); setZoom(G.zoom ? Z.z * 1.6 : 2); });
+  $('#b-zoom-out').addEventListener('click', function () { setZoom(Z.z / 1.6); });
   $('#t-joker').addEventListener('click', useJoker);
   $('#t-hint').addEventListener('click', useHint);
   $('#t-skip').addEventListener('click', askSkip);
