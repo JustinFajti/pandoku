@@ -33,7 +33,10 @@ module.exports = async function handler(req, res) {
         // Nach 30 Tagen ohne Aktivität gelöscht? Dann die unterschriebene Kopie vom Gerät übernehmen.
         user = L.fromSnapshot(pub, body.restore);
         if (user) restored = true;
-        else if (body.create) { user = L.newUser(body.name); created = true; }
+        else if (body.create) {
+          if (body.consent !== true) return L.send(res, 403, { error: 'no_consent' });   // ohne Zustimmung kein Konto
+          user = L.newUser(body.name); created = true; user.consentAt = Date.now();
+        }
         else return L.send(res, 404, { error: 'unknown_id' });
         // Name schon vergeben (z. B. nach 30 Tagen von jemand anderem genommen)? Dann mit Zahl dahinter.
         const got = await L.claimFree(store, pub, user.name);
@@ -53,9 +56,10 @@ module.exports = async function handler(req, res) {
       E.claimAchievements(user);   // erreichte Erfolge zahlen ihre Coins aus
       user.updated = Date.now();
       const snap = L.snapshot(user);
-      const [, , , , , , rank, total] = await store.exec([
+      const [, , , , , , , rank, total] = await store.exec([
         ['SET', key, JSON.stringify(user), 'EX', String(L.KEEP_SEC)],
-        ['ZADD', 'lb', String(L.scoreOf(user)), pub],
+        L.listed(user) ? ['ZADD', 'lb', String(L.scoreOf(user)), pub] : ['ZREM', 'lb', pub],
+        ['ZADD', 'all', String(L.scoreOf(user)), pub],
         ['HSET', 'names', pub, user.name],
         ['HSET', 'stats', pub, L.statsOf(user)],
         ['ZADD', 'seen', String(Date.now()), pub],

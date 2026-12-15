@@ -749,3 +749,14 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .style-chip img { width: 24px; height: 24px; margin: -4px 0; }
 .style-chip small { font-size: 12px; color: var(--mute); font-weight: 600; }
 #mascot, #mascot-canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* Bestenliste: eintragen */
+.join-card { background: var(--soft); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.join-card b { font-size: 16px; color: var(--accent-dark); }
+.join-card p { margin: 0; font-size: 13.5px; line-height: 1.4; }
+.join-card small { font-size: 12.5px; line-height: 1.35; color: var(--mute); }
+.join-card .btn { width: 100%; }
+.join-card .plus { font-size: 22px; font-weight: 800; margin-right: 4px; line-height: 1; }
+.line-sub { display: block; font-size: 12px; font-weight: 500; color: var(--mute); margin-top: 1px; }
+/* Spielerprofil: der Panda des Spielers, groß und lebendig */
+.pl-stage { --pw: min(100%, 320px); position: relative; width: var(--pw); height: calc(min(100vw - 60px, 320px) * 0.5); margin: 0 auto -4px; flex: none; }
+.pl-stage canvas { position: absolute; left: 0; bottom: calc(min(100vw - 60px, 320px) * -0.02); width: 100%; aspect-ratio: 440 / 290; image-rendering: pixelated; }

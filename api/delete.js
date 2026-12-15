@@ -12,7 +12,7 @@ module.exports = async function handler(req, res) {
   try {
     await L.releaseName(store, pub);
     await store.exec([['HSET', 'deleted', pub, String(Date.now())]]);   // merken: dieses Konto kommt nicht wieder
-    const [deleted] = await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub], ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
+    const [deleted] = await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['ZREM', 'all', pub], ['HDEL', 'names', pub], ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
     return L.send(res, 200, { ok: true, deleted: Number(deleted) > 0 });
   } catch (err) {
     return L.send(res, 500, { error: 'server', detail: String(err && err.message || err).slice(0, 120) });

@@ -909,7 +909,7 @@
 
   // ---------- Auf der Seite ----------
   var worker = null, ids = new Map(), active = null, activeBare = false, lastRun = null, ro = null;
-  var CLOCK_KEY = 'pandoku.mascot', lastClock = 0;
+  var CLOCK_KEY = 'pandoku.mascot', lastClock = 0, styleStr = 'm|||', guestPrev = null;
   try { animT = Math.max(0, +(JSON.parse(localStorage.getItem(CLOCK_KEY) || '{}').t) || 0) % CYCLE; } catch (e) { animT = 0; }
   function saveClock(v) { if (v === lastClock) return; lastClock = v; try { localStorage.setItem(CLOCK_KEY, JSON.stringify({ t: Math.round(v * 100) / 100 })); } catch (e) { /* egal */ } }
   function canWorker(cv) {
@@ -941,7 +941,7 @@
     if (!worker && !ids.size && canWorker(cv)) {
       try {
         worker = new Worker(SRC); post({ t: 'reduce', on: reduce }); post({ t: 'dark', on: DARK }); post({ t: 'clock', v: animT }); post({ t: 'style', v: [STYLE.g, STYLE.hat, STYLE.eyes, STYLE.neck].join('|') });
-        worker.onmessage = function (e) { if (e.data && e.data.t === 'clock') { animT = e.data.v; saveClock(animT); } };
+        worker.onmessage = function (e) { if (e.data && e.data.t === 'clock' && !guestPrev) { animT = e.data.v; saveClock(animT); } };
       }
       catch (e) { worker = null; }
     }
@@ -965,7 +965,7 @@
     window.addEventListener('resize', function () { if (active) sizeOf(active); });
     document.addEventListener('visibilitychange', tick);
     setInterval(tick, 400);
-    if (!worker) setInterval(function () { if (running) saveClock(animT); }, 1000);
+    if (!worker) setInterval(function () { if (running && !guestPrev) saveClock(animT); }, 1000);
     window.addEventListener('pagehide', function () { saveClock(animT); });
   }
   window.PandokuMascot = {
@@ -976,10 +976,23 @@
       hook(); show(canvas, bare);
     },
     setDark: function (d) { DARK = !!d; lastIdx = -1; if (worker) post({ t: 'dark', on: DARK }); else wake(); },
-    setName: function (n) { userName = String(n || '').slice(0, 12); if (worker) post({ t: 'name', name: userName }); },
+    setName: function (n) { if (guestPrev && n) { guestPrev.name = String(n).slice(0, 12); return; } userName = String(n || '').slice(0, 12); if (worker) post({ t: 'name', name: userName }); },
     tap: function () { if (worker) post({ t: 'tap' }); else { tapped(now()); wake(); } },
     usesWorker: function () { return !!worker; },
-    setStyle: function (v) { STYLE = parseStyle(v); lastIdx = -1; if (worker) post({ t: 'style', v: v }); else wake(); },
+    setStyle: function (v) { if (guestPrev && !this.__g) { guestPrev.style = v || 'm|||'; return; } styleStr = v || 'm|||'; STYLE = parseStyle(v); lastIdx = -1; if (worker) post({ t: 'style', v: v }); else wake(); },
+    // Panda eines anderen Spielers zeigen (z. B. im Profil aus der Bestenliste). Danach kommt der eigene genau so zurück, wie er war.
+    guest: function (canvas, style) {
+      if (!canvas) return;
+      if (!guestPrev) guestPrev = { el: active, bare: activeBare, style: styleStr, t: animT, name: userName };
+      this.setStyle(style); this.setName(''); hook(); show(canvas, true);
+    },
+    unguest: function () {
+      if (!guestPrev) return;
+      var g = guestPrev; guestPrev = null;
+      this.setStyle(g.style); this.setName(g.name);
+      animT = g.t; if (worker) post({ t: 'clock', v: g.t }); else lastIdx = -1;
+      if (g.el) show(g.el, g.bare);
+    },
     feast: function () { if (worker) post({ t: 'feast' }); else { startFeast(); wake(); } },
     _feast: function (t) { FEAST = null; startFeast(); feastT = t; run(false); resize(); frame(0, 1e9); },
     // Nur das Gesicht als Pixelbild (für die Symbole im Spiel). Liefert PNG als data-URL und die Größe.

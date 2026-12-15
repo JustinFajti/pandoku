@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=49">
+<link rel="stylesheet" href="/css/style.css?v=51">
 </head>
 <body>
 
@@ -271,6 +271,7 @@
       <div class="row between line"><span>Soundeffekte</span><button class="switch" id="sw-sound" role="switch" aria-label="Soundeffekte"><i></i></button></div>
       <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
       <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
+      <div class="row between line"><span>Bestenliste<small class="line-sub">Name, Level und Panda für alle sichtbar</small></span><button class="switch" id="sw-board" role="switch" aria-label="In der Bestenliste zeigen"><i></i></button></div>
       <div class="line theme-line"><span>Darstellung</span>
         <div class="seg" id="seg-theme" role="radiogroup" aria-label="Darstellung">
           <button role="radio" data-theme="system">System</button><button role="radio" data-theme="light">Hell</button><button role="radio" data-theme="dark">Dunkel</button>
@@ -375,7 +376,8 @@
 
 <div class="modal" id="m-player" hidden>
   <div class="sheet has-head">
-    <div class="sheet-head"><div class="row gap12 grow"><img class="ic44 av-img" id="pl-avatar" alt=""><div class="grow"><h2 id="pl-name">Panda</h2><small class="hint" id="pl-rank"></small></div></div><button class="x-btn" id="b-player-x" aria-label="Zurück zur Bestenliste"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><div class="row gap12 grow"><div class="grow"><h2 id="pl-name">Panda</h2><small class="hint" id="pl-rank"></small></div></div><button class="x-btn" id="b-player-x" aria-label="Zurück zur Bestenliste"><svg><use href="#i-close"/></svg></button></div>
+    <div class="pl-stage"><canvas id="pl-mascot" role="img" aria-label="Panda dieses Spielers"></canvas></div>
     <div class="stat-grid" id="pl-stats"></div>
   </div>
 </div>
@@ -457,8 +459,8 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=49"></script>
-<script src="/js/mascot.js?v=49"></script>
-<script src="/js/app.js?v=49"></script>
+<script src="/js/engine.js?v=51"></script>
+<script src="/js/mascot.js?v=51"></script>
+<script src="/js/app.js?v=51"></script>
 </body>
 </html>

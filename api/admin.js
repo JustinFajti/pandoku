@@ -30,13 +30,13 @@ async function loadUser(pub) {
 }
 async function saveUser(pub, u) {
   u.updated = Date.now();
-  await store.exec([['SET', 'u:' + pub, JSON.stringify(u), 'EX', String(L.KEEP_SEC)], ['ZADD', 'lb', String(L.scoreOf(u)), pub],
+  await store.exec([['SET', 'u:' + pub, JSON.stringify(u), 'EX', String(L.KEEP_SEC)], L.listed(u) ? ['ZADD', 'lb', String(L.scoreOf(u)), pub] : ['ZREM', 'lb', pub], ['ZADD', 'all', String(L.scoreOf(u)), pub],
     ['HSET', 'names', pub, u.name], ['HSET', 'stats', pub, L.statsOf(u)]]);
 }
 async function removeAll(pub) {
   await L.releaseName(store, pub);
   await store.exec([['HSET', 'deleted', pub, String(Date.now())]]);   // Geräte mit alter Kopie werden abgemeldet
-  await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub], ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
+  await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['ZREM', 'all', pub], ['HDEL', 'names', pub], ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
 }
 
 module.exports = async function handler(req, res) {
@@ -48,15 +48,19 @@ module.exports = async function handler(req, res) {
     const act = body.action, pub = body.pub;
     if (act === 'check') return L.send(res, 200, { ok: true });
     if (act === 'list') {
-      const [flat, total] = await store.exec([['ZREVRANGE', 'lb', '0', '499', 'WITHSCORES'], ['ZCARD', 'lb']]);
-      const pubs = [], levels = [];
-      for (let i = 0; i < (flat || []).length; i += 2) { pubs.push(flat[i]); levels.push(Math.floor(Number(flat[i + 1]))); }
+      // alle Spieler: Bestenliste plus die, die sich (noch) nicht eingetragen haben
+      const [flatLb, flatAll] = await store.exec([['ZREVRANGE', 'lb', '0', '499', 'WITHSCORES'], ['ZREVRANGE', 'all', '0', '499', 'WITHSCORES']]);
+      const score = new Map(), inLb = new Set();
+      for (let i = 0; i < (flatLb || []).length; i += 2) { score.set(flatLb[i], Number(flatLb[i + 1])); inLb.add(flatLb[i]); }
+      for (let i = 0; i < (flatAll || []).length; i += 2) if (!score.has(flatAll[i])) score.set(flatAll[i], Number(flatAll[i + 1]));
+      const sorted = [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, 500);
+      const pubs = sorted.map((e) => e[0]), levels = sorted.map((e) => Math.floor(e[1])), total = score.size;
       if (!pubs.length) return L.send(res, 200, { ok: true, users: [], total: 0 });
       const [names, stats] = await store.exec([['HMGET', 'names', ...pubs], ['HMGET', 'stats', ...pubs]]);
       const seen = await store.exec(pubs.map((p) => ['ZSCORE', 'seen', p]));
       const users = pubs.map((p, i) => {
         let st = {}; try { st = JSON.parse(stats[i] || '{}') || {}; } catch (e) { st = {}; }
-        return { pub: p, rank: i + 1, name: names[i] || 'Panda', level: levels[i], solved: st.s || 0, time: st.t || 0, seen: Number(seen[i]) || 0 };
+        return { pub: p, rank: i + 1, name: names[i] || 'Panda', level: levels[i], solved: st.s || 0, time: st.t || 0, seen: Number(seen[i]) || 0, board: inLb.has(p) };
       });
       return L.send(res, 200, { ok: true, users, total: Number(total) || users.length });
     }
@@ -92,7 +96,7 @@ module.exports = async function handler(req, res) {
       const id = newId(), np = L.pubOf(id);
       const [key, seenAt] = await store.exec([['HGET', 'nameof', pub], ['ZSCORE', 'seen', pub]]);
       await saveUser(np, u);
-      const cmds = [['ZADD', 'seen', String(Number(seenAt) || Date.now()), np], ['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub],
+      const cmds = [['ZADD', 'seen', String(Number(seenAt) || Date.now()), np], ['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['ZREM', 'all', pub], ['HDEL', 'names', pub],
         ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['HDEL', 'nameof', pub], ['HSET', 'deleted', pub, String(Date.now())]];
       if (key) cmds.push(['HSET', 'nameidx', key, np], ['HSET', 'nameof', np, key]);
       await store.exec(cmds);

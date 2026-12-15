@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 49 wird zu 0.4.9, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 49;
+  // Spielversion: Build 51 wird zu 0.5.1, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 51;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -63,7 +63,7 @@
     return { id: id, name: name || 'Panda' + (1000 + Math.floor(Math.random() * 9000)), level: 1, coins: RULES.startCoins,
       jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null,
       streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0,
-      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm|||' };
+      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm|||', lb: false };
   }
   var accounts = store.get('pandoku.accounts', []);
   var S = null;
@@ -293,7 +293,7 @@
     queueTime();
     for (var round = 0; round < 60; round++) {
       var id = S.id, sent = S.queue.slice(0, 20);
-      var r = await post('/api/sync', { id: id, create: true, name: S.name, events: sent, restore: S.snap && S.sig ? { snap: S.snap, sig: S.sig } : undefined });
+      var r = await post('/api/sync', { id: id, create: true, consent: consented(), name: S.name, events: sent, restore: S.snap && S.sig ? { snap: S.snap, sig: S.sig } : undefined });
       if (S.id !== id) return;
       if (!r) { net.online = false; return; }
       net.online = true;
@@ -375,7 +375,7 @@
   }
   function adopt(st) {
     var jumped = st.level !== S.level;
-    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'bamboo', 'boostUntil', 'boostFrom', 'cos', 'look', 'solved', 'points', 'bestIQ', 'ach'].concat(E.STAT_KEYS).forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'bamboo', 'boostUntil', 'boostFrom', 'cos', 'look', 'lb', 'solved', 'points', 'bestIQ', 'ach'].concat(E.STAT_KEYS).forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     // was der Server schon ausgezahlt hat, wird nicht nochmal gemeldet
     String(S.ach || '').split(',').forEach(function (id) { if (id && S.achSeen.indexOf(',' + id + ',') < 0) S.achSeen = (S.achSeen || ',') + id + ','; });
     if (jumped) {
@@ -429,7 +429,7 @@
     fitName();
     if (window.PandokuMascot && window.PandokuMascot.setName) window.PandokuMascot.setName(pre ? '' : S.name);
     renderTime();
-    $('#board-sub').textContent = board && board.total ? 'Platz ' + (board.rank || S.rank || '?') + ' von ' + board.total : 'Wer schafft das höchste Level?';
+    $('#board-sub').textContent = !pre && !inBoard() ? 'Trag dich ein' : board && board.total ? 'Platz ' + (board.rank || S.rank || '?') + ' von ' + board.total : 'Wer schafft das höchste Level?';
     ['joker', 'hint', 'skip'].forEach(function (item) {
       var el = $('#n-' + item), have = S[INV[item]] || 0, price = RULES.prices[item];
       el.classList.toggle('price', have <= 0);
@@ -470,16 +470,19 @@
   function renderBoard() {
     var list = $('#lb-list'), info = $('#lb-info');
     list.innerHTML = '';
+    var mine = inBoard();
+    if (!mine && consented()) list.appendChild(joinCard());
     if (board && board.top && net.store !== false) {
       var seenMe = false;
       board.top.slice(0, 10).forEach(function (t) {
+        if (t.me && !mine) return;
         if (t.me) seenMe = true;
         list.appendChild(lbRow(t.rank, t.me ? S.name : t.name, t.me ? Math.max(t.level, S.level) : t.level, t.me, false, t));
       });
-      if (!seenMe) list.appendChild(lbRow(board.rank || S.rank || '?', S.name, S.level, true, true));
-      info.textContent = 'Tippe auf einen Namen für Spielzeit und Statistik.';
+      if (!seenMe && mine) list.appendChild(lbRow(board.rank || S.rank || '?', S.name, S.level, true, true));
+      info.textContent = board.top.length ? 'Tippe auf einen Namen, um seinen Panda und seine Statistik zu sehen.' : '';
     } else {
-      list.appendChild(lbRow(1, S.name, S.level, true));
+      if (mine) list.appendChild(lbRow(1, S.name, S.level, true));
       info.textContent = '';
     }
     var note = '';
@@ -488,17 +491,42 @@
     if (note) { var p = document.createElement('p'); p.className = 'lb-note'; p.textContent = note; list.appendChild(p); }
   }
 
+  // ---------- Eintragen in die Bestenliste (neue Konten sind erst einmal nicht drin) ----------
+  function inBoard() { return S.lb !== false && S.lb !== 0; }
+  function joinCard() {
+    var c = document.createElement('div'); c.className = 'join-card';
+    c.innerHTML = '<b>Du bist noch nicht in der Bestenliste</b><p>Trag dich ein, dann sehen alle deinen Namen, dein Level und deinen Panda.</p>' +
+      '<button class="btn primary big join-btn"><span class="plus">+</span> In die Bestenliste eintragen</button>' +
+      '<small>Hinweis: Hier kannst du dich danach nicht mehr austragen. Das geht nur in den Einstellungen unter „Bestenliste“.</small>';
+    c.querySelector('.join-btn').addEventListener('click', function () { setBoard(true); });
+    return c;
+  }
+  function setBoard(on) {
+    if (inBoard() === on) return;
+    S.lb = on; enqueue({ t: 'board', on: on });
+    board = board && board.top ? board : null;
+    sounds.place(); vibe(20);
+    toast(on ? 'Du bist jetzt in der Bestenliste!' : 'Du bist nicht mehr in der Bestenliste.');
+    renderAll();
+  }
+
   // Spielerprofil aus der Bestenliste: Level, Spielzeit, gelöste Level, Serie, Erfolge
+  var plStyle = 'm|||';
+  $('#pl-mascot').addEventListener('click', function () { if (window.PandokuMascot) PandokuMascot.tap(); });
+  new MutationObserver(function () {
+    if ($('#m-player').hidden && window.PandokuMascot && PandokuMascot.unguest) { PandokuMascot.__g = true; PandokuMascot.unguest(); PandokuMascot.__g = false; }
+  }).observe($('#m-player'), { attributes: true, attributeFilter: ['hidden'] });
   function openPlayer(rank, name, level, me, t) {
     var d = me ? { solved: S.solved, time: S.playtime, streak: S.bestStreak, ach: E.achievementCount(S), iq: S.bestIQ }
       : { solved: t.solved || 0, time: t.time || 0, streak: t.streak || 0, ach: t.ach || 0, iq: t.iq || 0 };
     $('#pl-name').textContent = name;
-    $('#pl-avatar').src = avatarUrl(me ? S.look : (t && t.look) || 'm|||');
+    plStyle = me ? S.look : (t && t.look) || 'm|||';
     $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + 'Platz ' + rank;
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
     $('#pl-stats').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
     openModal('m-player');
+    if (window.PandokuMascot && PandokuMascot.guest) { PandokuMascot.__g = true; PandokuMascot.guest($('#pl-mascot'), plStyle); PandokuMascot.__g = false; }
   }
   // Statistik: was man bisher alles gemacht hat
   function renderStats() {
@@ -757,6 +785,7 @@
     $('#sw-sound').setAttribute('aria-checked', String(!!prefs.sound));
     $('#sw-vibe').setAttribute('aria-checked', String(!!prefs.vibe));
     $('#sw-music').setAttribute('aria-checked', String(!!prefs.music));
+    $('#sw-board').setAttribute('aria-checked', String(inBoard()));
     $$('#seg-theme button').forEach(function (b) { var on = b.getAttribute('data-theme') === prefs.theme; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     renderSyncState();
   }
@@ -837,7 +866,7 @@
       var row = document.createElement('div'); row.className = 'lb-row adm-row'; row.setAttribute('role', 'button');
       var i = document.createElement('i'); i.textContent = u.rank;
       var sp = document.createElement('span'); sp.textContent = u.name;
-      var sm = document.createElement('small'); sm.textContent = fmtTime(u.time) + ' · ' + admTime(u.seen);
+      var sm = document.createElement('small'); sm.textContent = fmtTime(u.time) + ' · ' + admTime(u.seen) + (u.board === false ? ' · nicht in der Bestenliste' : '');
       var b = document.createElement('b'); b.textContent = 'Level ' + fmt(u.level);
       sp.appendChild(document.createElement('br')); sp.appendChild(sm);
       row.appendChild(i); row.appendChild(sp); row.appendChild(b);
@@ -1110,6 +1139,7 @@
   }
   // test: Probespiel aus der Vorschau oder per Befehl. Zählt nicht, kostet nichts, bringt nichts.
   function startGame(test) {
+    if (!consented()) { guardConsent(); return; }
     var level = typeof test === 'number' ? test : S.level, sp = E.spec(level);
     test = typeof test === 'number';
     show('s-game');
@@ -2074,6 +2104,7 @@
     if (key === 'sound') sounds.place(); else if (key === 'music') music.sync(); else vibe(30);
   }
   $('#sw-sound').addEventListener('click', function () { toggle('sound', this); });
+  $('#sw-board').addEventListener('click', function () { setBoard(!inBoard()); });
   $('#sw-vibe').addEventListener('click', function () { toggle('vibe', this); });
   $('#sw-music').addEventListener('click', function () { toggle('music', this); });
   $$('#seg-theme button').forEach(function (b) {
@@ -2106,6 +2137,7 @@
     if (!useId) $('#w-msg').textContent = '';
   }
   function openWelcome(mode) {
+    if (!$('#m-welcome').hidden && mode === welcomeMode) { $('#app').inert = true; return; }   // ist schon offen: Eingaben bleiben
     welcomeMode = mode;
     $('#w-name').value = mode === 'first' && !isFresh(S) ? S.name : '';
     $('#w-uid').value = ''; $('#w-id-area').hidden = true; $('#w-have-id').hidden = false;
@@ -2118,7 +2150,16 @@
     $('#m-welcome').hidden = false;
     renderAll();
   }
-  function closeWelcome() { $('#m-welcome').hidden = true; $('#app').inert = false; }
+  function closeWelcome() { if (!consented()) return; $('#m-welcome').hidden = true; $('#app').inert = false; }
+  // Wächter: Ohne Zustimmung bleibt das Willkommensfenster offen, egal was passiert (Neuladen, Fehler, Tricks in der Konsole).
+  function guardConsent() {
+    if (consented()) return;
+    if ($('#s-home').hidden) show('s-home');
+    if ($('#m-welcome').hidden || !$('#app').inert || welcomeMode !== 'first') openWelcome('first');
+  }
+  setInterval(guardConsent, 700);
+  document.addEventListener('visibilitychange', guardConsent);
+  window.addEventListener('pageshow', guardConsent);
   $('#w-name').addEventListener('input', function () { this.classList.remove('bad'); welcomeCheck(); });
   $('#in-name').addEventListener('input', function () { this.classList.remove('bad'); });
   $('#w-uid').addEventListener('input', welcomeCheck);
@@ -2130,34 +2171,36 @@
     if (!$('#w-id-area').hidden && isAdminCode(idIn.value)) { ok.disabled = true; await openAdmin(idIn.value.trim(), msg); ok.disabled = false; welcomeCheck(); return; }
     if (!$('#w-consent').checked) return;
     var useId = !$('#w-id-area').hidden && idIn.value.trim();
-    var before = consent, placeholder = welcomeMode === 'first' && isFresh(S) ? S.id : null;
-    consent = { v: 1, at: new Date().toISOString() };
+    var placeholder = welcomeMode === 'first' && isFresh(S) ? S.id : null;
+    var agreed = { v: 1, at: new Date().toISOString() };
     if (useId) {
       var want = normalizeId(idIn.value);
-      if (!want) { consent = before; msg.textContent = 'Das ist keine gültige User-ID. Sie sieht so aus: PANDA-XXXX-XXXX-XXXX.'; return; }
+      if (!want) { msg.textContent = 'Das ist keine gültige User-ID. Sie sieht so aus: PANDA-XXXX-XXXX-XXXX.'; return; }
       ok.disabled = true; msg.textContent = 'Suche das Konto …';
       $('#in-uid').value = idIn.value;
       await login();
       ok.disabled = false;
-      if (S.id !== want) { consent = before; msg.textContent = $('#login-msg').textContent; return; }
+      if (S.id !== want) { msg.textContent = $('#login-msg').textContent; return; }
       if (placeholder && placeholder !== want) {   // das leere Platzhalter-Konto wird nicht gebraucht
         accounts = accounts.filter(function (a) { return a.id !== placeholder; });
         store.set('pandoku.accounts', accounts);
         try { localStorage.removeItem('pandoku.s.' + placeholder); } catch (e) { /* egal */ }
         delete memStore['pandoku.s.' + placeholder];
       }
-      store.set('pandoku.consent', consent);
+      if (!$('#w-consent').checked) return;   // Häkchen inzwischen weg? Dann gilt es nicht
+      consent = agreed; store.set('pandoku.consent', consent);
     } else {
       var v = E.cleanName($('#w-name').value);
-      if (Array.from(v).length < 2) { consent = before; return; }
+      if (Array.from(v).length < 2) return;
       var id = welcomeMode === 'new' ? newId() : S.id;
       ok.disabled = true; msg.textContent = 'Prüfe den Namen …';
       var res = await claimName(id, v);
       ok.disabled = false;
-      if (!res.ok) { consent = before; msg.textContent = res.msg; $('#w-name').classList.toggle('bad', /schon jemand/.test(res.msg)); return; }
+      if (!res.ok) { msg.textContent = res.msg; $('#w-name').classList.toggle('bad', /schon jemand/.test(res.msg)); return; }
       $('#w-name').classList.remove('bad');
       msg.textContent = ''; v = res.name;
-      store.set('pandoku.consent', consent);
+      if (!$('#w-consent').checked) return;   // Häkchen inzwischen weg? Dann gilt es nicht
+      consent = agreed; store.set('pandoku.consent', consent);
       if (welcomeMode === 'new') {
         store.set('pandoku.s.' + id, freshState(id, v));
         accounts.push({ id: id, name: v, level: 1 });
