@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 37 wird zu 0.3.7, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 37;
+  // Spielversion: Build 38 wird zu 0.3.8, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 38;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -223,7 +223,7 @@
     return new Promise(function (resolve) {
       if (worker === null) {
         try {
-          worker = new Worker('/js/worker.js');
+          worker = new Worker('/js/worker.js?v=' + BUILD);
           worker.onmessage = function (ev) { var list = waiting[ev.data.level] || []; delete waiting[ev.data.level]; list.forEach(function (fn) { fn(ev.data); }); };
           worker.onerror = function () {
             worker = false;
@@ -307,8 +307,10 @@
       if (S.queue.length === 0) { adopt(r.json.state); save(); break; }
       save();
     }
-    await loadBoard();
+    // Bestenliste nur holen, wenn man sie gerade sieht (Startbildschirm oder Fenster offen), sonst beim nächsten Mal
+    if (!$('#s-home').hidden || !$('#m-board').hidden) { boardStale = false; await loadBoard(); } else boardStale = true;
   }
+  var boardStale = false;
   // Schneller Check alle paar Sekunden: hat ein Admin dieses Konto geändert oder gelöscht? Dann sofort übernehmen.
   var checkBusy = false;
   async function checkAccount() {
@@ -365,6 +367,7 @@
   // ---------- Anzeige: Start ----------
   function show(id) {
     $$('.screen').forEach(function (s) { s.hidden = s.id !== id; });
+    if (id === 's-home' && boardStale) { boardStale = false; loadBoard(); }
     window.scrollTo(0, 0);
     fitScreens();
   }
@@ -522,7 +525,7 @@
   function firstLevelWith(n) { for (var l = 1; l < 40000; l++) if (E.spec(l).n >= n) return l; return null; }
   function pvLoad() {
     if (pvData) return Promise.resolve(pvData);
-    return fetch('/js/preview-levels.json').then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (j) {
+    return fetch('/js/preview-levels.json?v=' + BUILD).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (j) {
       pvData = j && j.v === E.VERSION ? j.items : {};
       return pvData;
     });
@@ -539,7 +542,7 @@
     return new Promise(function (resolve) {
       if (pvWorker === null) {
         try {
-          pvWorker = new Worker('/js/worker.js');
+          pvWorker = new Worker('/js/worker.js?v=' + BUILD);
           pvWorker.onmessage = function (ev) { var fn = pvWait[ev.data.level]; delete pvWait[ev.data.level]; if (fn) fn({ reg: ev.data.reg, g: cellsOf(ev.data) }); };
         } catch (e) { pvWorker = false; }
       }

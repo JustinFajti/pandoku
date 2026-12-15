@@ -8,6 +8,14 @@
  */
 (function () {
   'use strict';
+  // Läuft entweder im Hintergrund-Thread (Worker mit OffscreenCanvas, die Seite bleibt dann flüssig) oder direkt auf der Seite.
+  var IN_WORKER = typeof document === 'undefined';
+  var SRC = !IN_WORKER && document.currentScript ? document.currentScript.src : '';
+  function mk(w, h) {
+    if (IN_WORKER) return new OffscreenCanvas(w, h);
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv;
+  }
+  function now() { return performance.now() / 1000; }
   var W = 440, H = 290, GROUND = 262, SC = 1.2, BEAT = 0.5, BL = 0.22;
   var PXS = 0.6, LW = Math.round(W * PXS), LH = Math.round(H * PXS), SS = 3, HW = LW * SS, HH = LH * SS, FPS = 12;
   var ROLL = Math.PI * 2 * 30 * SC;                 // eine volle Umdrehung der eingerollten Kugel
@@ -19,7 +27,8 @@
 
   var view = null, vctx = null, c = null, low = null, lctx = null, out = null, O32 = null;
   var running = false, raf = 0, t0 = 0, lastIdx = -1, paused = 0, holding = false, tapAt = -10, react = null, userName = '', bubble = null;
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reduce = !IN_WORKER && !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var cssW = 360, dpr = 1, want = false, ready = false;
   var FX = [], FXOFF = false;
   function fx(o) { if (!FXOFF) FX.push(o); }
 
@@ -57,13 +66,18 @@
     }
   })();
   // Holt das fein gezeichnete Bild ab und macht daraus Pixel. ox/oy verschieben die Körnung, damit sie am Panda klebt.
+  // Schnell: der Browser nimmt per „nächster Nachbar“ genau das mittlere Pixel jedes 3×3-Blocks, wir lesen nur das kleine Bild.
+  var smp = null, sctx = null;
   function grab(over, ox, oy) {
-    var src = new Uint32Array(c.getImageData(0, 0, HW, HH).data.buffer), x, y, v, a, th, key, row, o;
+    if (!smp) { smp = mk(LW, LH); sctx = smp.getContext('2d', { willReadFrequently: true }); }
+    sctx.imageSmoothingEnabled = false; sctx.clearRect(0, 0, LW, LH);
+    sctx.drawImage(c.canvas, 0, 0, HW, HH, 0, 0, LW, LH);
+    var src = new Uint32Array(sctx.getImageData(0, 0, LW, LH).data.buffer), x, y, v, a, th, key, row, o;
     if (!over) O32.fill(0);
     for (y = 0; y < LH; y++) {
-      row = (y * SS + 1) * HW + 1; o = y * LW;
+      row = y * LW; o = row;
       for (x = 0; x < LW; x++) {
-        v = src[row + x * SS]; a = v >>> 24;
+        v = src[row + x]; a = v >>> 24;
         if (a < (over ? 56 : 128)) continue;
         th = NOISE[((y - oy) & 63) << 6 | ((x - ox) & 63)];
         if (over && a < 200 && a < 56 + th * 0.56) continue;   // halb durchsichtig = löst sich in Pixel auf
@@ -640,74 +654,143 @@
   }
   function resize() {
     if (!view) return;
-    var cssW = view.clientWidth || 360, dpr = Math.min(3, window.devicePixelRatio || 1), k = Math.max(1, Math.round(cssW * dpr / LW));
+    var k = Math.max(1, Math.round(cssW * dpr / LW));
     if (view.width !== LW * k || view.height !== LH * k) { view.width = LW * k; view.height = LH * k; lastIdx = -1; }
   }
-  function reacting(now) { return !!react && now < react.until; }
-  function render(ts) {
+  function reacting(t) { return !!react && t < react.until; }
+  // 12 Bilder pro Sekunde: der Zeitgeber weckt genau zum nächsten Bild, dazwischen passiert nichts
+  function render() {
     raf = 0;
     if (!running) return;
-    var now = ts / 1000, idx = Math.floor(now * FPS);
+    var t = now(), idx = Math.floor(t * FPS);
     if (!t0) t0 = idx / FPS;
     resize();
-    if (idx !== lastIdx) {                                // 12 Bilder pro Sekunde, wie bei einem Sprite
+    if (idx !== lastIdx) {
       if (holding && lastIdx >= 0) paused += Math.min(3, idx - lastIdx) / FPS;
       lastIdx = idx;
       frame(reduce ? PROG[0].snap + 2.2 : Math.max(0, idx / FPS - t0 - paused), idx / FPS);
     }
-    if (!reduce || reacting(now)) raf = requestAnimationFrame(render);
+    if (!reduce || reacting(t)) raf = setTimeout(render, Math.max(4, ((idx + 1) / FPS - now()) * 1000 + 1));
   }
-  function visible() { return view && !document.hidden && view.offsetParent !== null; }
+  function wake() { if (running && !raf) raf = setTimeout(render, 0); }
+  function run(on) {
+    on = !!on && !!view;
+    if (on && !running) { running = true; lastIdx = -1; wake(); }
+    else if (!on && running) { running = false; if (raf) clearTimeout(raf); raf = 0; }
+  }
+  function setup() {
+    if (ready) return; ready = true;
+    var hi = mk(HW, HH);
+    c = hi.getContext('2d', { willReadFrequently: true }); c.setTransform(HW / W, 0, 0, HW / W, 0, 0);
+    low = mk(LW, LH); lctx = low.getContext('2d');
+    out = lctx.createImageData(LW, LH); O32 = new Uint32Array(out.data.buffer);
+  }
+  function useView(cv, bare) {
+    var keep = running; run(false);
+    setup(); view = cv; vctx = cv.getContext('2d'); BARE = !!bare; lastIdx = -1;
+    if (keep) run(true);
+  }
+
+  // ---------- Im Hintergrund-Thread: Befehle von der Seite ----------
+  if (IN_WORKER) {
+    var views = {};
+    self.onmessage = function (e) {
+      var d = e.data || {};
+      if (d.t === 'add') views[d.id] = d.canvas;
+      else if (d.t === 'show') { useView(views[d.id], d.bare); cssW = d.w || cssW; dpr = d.dpr || dpr; }
+      else if (d.t === 'size') { cssW = d.w || cssW; dpr = d.dpr || dpr; lastIdx = -1; wake(); }
+      else if (d.t === 'run') { want = !!d.on; run(want); }
+      else if (d.t === 'dark') { DARK = !!d.on; lastIdx = -1; wake(); }
+      else if (d.t === 'name') userName = String(d.name || '').slice(0, 12);
+      else if (d.t === 'reduce') reduce = !!d.on;
+      else if (d.t === 'tap') { tapped(now()); wake(); }
+    };
+    return;
+  }
+
+  // ---------- Auf der Seite ----------
+  var worker = null, ids = new Map(), active = null, activeBare = false, lastRun = null, ro = null;
+  function canWorker(cv) {
+    if (!SRC || window.__pauseMascot || /[?&]nomworker/.test(location.search)) return false;
+    if (!cv.transferControlToOffscreen || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
+    try { return !!new OffscreenCanvas(1, 1).getContext('2d'); } catch (e) { return false; }
+  }
+  function post(msg, transfer) { try { worker.postMessage(msg, transfer || []); } catch (e) { /* egal */ } }
+  function measure(cv) { return { w: cv.clientWidth || 360, dpr: Math.min(3, window.devicePixelRatio || 1) }; }
+  // läuft nur, wenn die Fläche zu sehen ist (kein anderes Fenster darüber, Seite nicht im Hintergrund)
+  function shown() {
+    if (!active || document.hidden || window.__pauseMascot || active.offsetParent === null) return false;
+    var over = document.querySelectorAll('.modal:not([hidden])');
+    for (var i = 0; i < over.length; i++) if (!over[i].contains(active)) return false;
+    return true;
+  }
   function tick() {
-    if (window.__pauseMascot) return;
-    var should = visible();
-    if (should && !running) { running = true; lastIdx = -1; raf = requestAnimationFrame(render); }
-    else if (!should && running) { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
+    var on = shown();
+    if (worker) { if (on !== lastRun) { lastRun = on; post({ t: 'run', on: on }); } }
+    else run(on);
   }
-  var ready = false;
+  function sizeOf(cv) {
+    var m = measure(cv);
+    if (worker) { if (cv === active) post({ t: 'size', w: m.w, dpr: m.dpr }); }
+    else if (cv === active) { cssW = m.w; dpr = m.dpr; lastIdx = -1; wake(); }
+  }
+  function show(cv, bare) {
+    if (!cv) return;
+    if (!worker && !ids.size && canWorker(cv)) {
+      try { worker = new Worker(SRC); post({ t: 'reduce', on: reduce }); post({ t: 'dark', on: DARK }); }
+      catch (e) { worker = null; }
+    }
+    if (worker && !ids.has(cv)) {
+      var id = 'v' + ids.size, off;
+      try { off = cv.transferControlToOffscreen(); } catch (e) { off = null; }
+      if (off) { ids.set(cv, id); post({ t: 'add', id: id, canvas: off }, [off]); }
+    }
+    if (!ids.has(cv)) ids.set(cv, null);
+    if (ro) ro.observe(cv);
+    active = cv; activeBare = !!bare; lastRun = null;
+    var m = measure(cv);
+    if (worker && ids.get(cv)) post({ t: 'show', id: ids.get(cv), bare: activeBare, w: m.w, dpr: m.dpr });
+    else { cssW = m.w; dpr = m.dpr; useView(cv, activeBare); }
+    tick();
+  }
+  var hooked = false;
+  function hook() {
+    if (hooked) return; hooked = true;
+    if (window.ResizeObserver) ro = new ResizeObserver(function (en) { en.forEach(function (x) { sizeOf(x.target); }); });
+    window.addEventListener('resize', function () { if (active) sizeOf(active); });
+    document.addEventListener('visibilitychange', tick);
+    setInterval(tick, 400);
+  }
   window.PandokuMascot = {
-    mount: function (canvas) {
-      view = canvas; vctx = canvas.getContext('2d');
-      if (ready) { tick(); return; }
-      ready = true;
-      var hi = document.createElement('canvas'); hi.width = HW; hi.height = HH;
-      c = hi.getContext('2d', { willReadFrequently: true }); c.setTransform(HW / W, 0, 0, HW / W, 0, 0);
-      low = document.createElement('canvas'); low.width = LW; low.height = LH; lctx = low.getContext('2d');
-      out = lctx.createImageData(LW, LH); O32 = new Uint32Array(out.data.buffer);
-      window.addEventListener('resize', function () { lastIdx = -1; if (running && !raf) raf = requestAnimationFrame(render); });
-      document.addEventListener('visibilitychange', tick);
-      setInterval(tick, 500);
-      tick();
-    },
+    mount: function (canvas) { hook(); show(canvas, false); },
     // Den Panda auf eine andere Fläche setzen (z. B. oben auf das Willkommensfenster). bare: ohne Bambuswald und Boden.
     attach: function (canvas, bare) {
-      if (!canvas || (canvas === view && !!bare === BARE)) return;
-      running = false; if (raf) cancelAnimationFrame(raf); raf = 0;
-      BARE = !!bare; lastIdx = -1;
-      this.mount(canvas);
+      if (!canvas || (canvas === active && !!bare === activeBare)) return;
+      hook(); show(canvas, bare);
     },
-    setDark: function (d) { DARK = !!d; lastIdx = -1; if (running && !raf) raf = requestAnimationFrame(render); },
-    setName: function (n) { userName = String(n || '').slice(0, 12); },
-    tap: function () { tapped(performance.now() / 1000); if (running && !raf) raf = requestAnimationFrame(render); },
+    setDark: function (d) { DARK = !!d; lastIdx = -1; if (worker) post({ t: 'dark', on: DARK }); else wake(); },
+    setName: function (n) { userName = String(n || '').slice(0, 12); if (worker) post({ t: 'name', name: userName }); },
+    tap: function () { if (worker) post({ t: 'tap' }); else { tapped(now()); wake(); } },
+    usesWorker: function () { return !!worker; },
     // Nur das Gesicht als Pixelbild (für die Symbole im Spiel). Liefert PNG als data-URL und die Größe.
     _face: function (o, fs) {
       o = o || {}; fs = fs || 0.9;
       var p = basePose(0); p.breath = 0; p.look = o.look || 0; p.lookY = o.lookY || 0; p.eyes = o.eyes || 'open'; p.mouth = o.mouth || 'smile';
       p.mouthOpen = o.open || 0; p.wink = !!o.wink; p.brows = o.brows || false; p.tear = !!o.tear; p.blink = !!o.blink;
-      c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
+      setup(); c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
       c.save(); c.translate(W / 2, H / 2 + 2); c.scale(fs, fs); drawHead(p, 0, 0, 1); c.restore();
       grab(false, 0, 0);
       var x0 = LW, y0 = LH, x1 = -1, y1 = -1, x, y;
       for (y = 0; y < LH; y++) for (x = 0; x < LW; x++) if (O32[y * LW + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       var box = o.box || [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
       lctx.putImageData(out, 0, 0);
-      var cv = document.createElement('canvas'); cv.width = box[2]; cv.height = box[3];
+      var cv = mk(box[2], box[3]);
       cv.getContext('2d').drawImage(low, box[0], box[1], box[2], box[3], 0, 0, box[2], box[3]);
       return { url: cv.toDataURL('image/png'), box: box };
     },
-    // für Tests: ein bestimmtes Bild zeichnen (auf Wunsch mitten in einer Reaktion) und die Schrittzeiten abfragen
+    // für Tests (nur ohne Hintergrund-Thread): ein bestimmtes Bild zeichnen und die Schrittzeiten abfragen
     _draw: function (t, kind, since) {
-      running = false; if (raf) cancelAnimationFrame(raf); raf = 0; resize();
+      run(false); resize();
       react = kind ? { kind: kind, at: 1000 - since, loveAt: 1000 - since, until: 1000 - since + (kind === 'love' ? 3.2 : 1.7) } : null;
       frame(t, kind ? 1000 : 1e9);
     },

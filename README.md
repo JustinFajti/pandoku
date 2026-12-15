@@ -87,7 +87,13 @@ nicht im Klartext. Eigenen Code setzen: in Vercel die Umgebungsvariable `PANDOKU
 
 ## Version
 
-In den Einstellungen steht die Spielversion. Bei jeder neuen Version `BUILD` oben in `public/js/app.js` und den Namen `pandoku-vNN` in `public/sw.js` um eins erhöhen. Aus Build 26 wird Version 0.2.6, aus 100 wird 1.0.0.
+In den Einstellungen steht die Spielversion. Bei jeder neuen Version `BUILD` oben in `public/js/app.js` um eins erhöhen und dann `node tools-version.js` ausführen: das trägt die Nummer in `index.html` (`?v=…`) und `public/sw.js` ein. `node test/version-test.js` prüft, dass überall dieselbe steht. Aus Build 26 wird Version 0.2.6, aus 100 wird 1.0.0.
+
+## Schnell laden
+
+- Dateien mit `?v=…` ändern sich nie (neue Version = neue Adresse). Vercel schickt sie mit „ein Jahr behalten“, der Offline-Speicher gibt sie sofort heraus.
+- Die Seite selbst kommt aus dem Netz, damit Updates sofort ankommen. Ist das Netz nach 3 Sekunden noch nicht da, kommt sie aus dem Speicher.
+- Der Panda wird in einem eigenen Hintergrund-Thread gezeichnet (OffscreenCanvas). Ältere Browser zeichnen ihn wie früher auf der Seite. Zum Testen ohne Thread: `/?nomworker`.
 
 ## Werte anpassen
 

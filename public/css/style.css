@@ -115,7 +115,7 @@ input:focus { border-color: var(--accent); }
 .cell { aspect-ratio: 1 / 1; border: none; padding: 0; margin: 0; border-radius: var(--rad, 8px); display: flex; align-items: center; justify-content: center; position: relative; color: rgba(43, 35, 64, .55); }
 .cell.darkc { color: rgba(255, 255, 255, .8); }
 .cell svg { width: 86%; height: 86%; pointer-events: none; }
-.cell.x svg, .cell svg.out { width: 70%; height: 70%; color: #fff; filter: drop-shadow(0 1px 1.2px rgba(43, 35, 64, .45)); }
+.cell.x svg, .cell svg.out { width: 70%; height: 70%; color: #fff; }   /* Schatten steckt im Symbol: schneller als ein Filter auf jedem Feld */
 .cell.x svg { animation: xin .22s cubic-bezier(.2, 1.5, .4, 1); }
 .cell svg.out { animation: xout .25s ease-in forwards; }
 .cell.q svg { animation: pop .28s cubic-bezier(.2, 1.6, .4, 1); }
