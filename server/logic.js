@@ -14,7 +14,7 @@ function cleanName(name) {
 }
 function newUser(name) {
   const now = Date.now();
-  return { v: 1, name: cleanName(name), level: 1, coins: E.RULES.startCoins, jokers: E.RULES.startJokers, hints: E.RULES.startHints,
+  return { v: 1, name: cleanName(name), level: 1, coins: E.RULES.startCoins, jokers: E.RULES.startJokers, hints: E.RULES.startHints, skips: E.RULES.startSkips,
     extra: 0, solved: 0, skipped: 0, points: 0, bestIQ: 0, created: now, updated: now, reached: now };
 }
 const int = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(x) || 0)));
@@ -33,8 +33,12 @@ function applyEvent(u, ev) {
       return true;
     }
     case 'skip': {
-      if (ev.level !== u.level || u.coins - sp.skipCost < E.RULES.debtLimit) return false;
-      u.coins -= sp.skipCost; u.skipped++; u.level++; u.reached = Date.now();
+      // Erst ein gesammelter Skip, sonst Coins (bis zur Schuldengrenze)
+      if (ev.level !== u.level) return false;
+      if ((u.skips || 0) > 0) u.skips--;
+      else if (u.coins - sp.skipCost >= E.RULES.debtLimit) u.coins -= sp.skipCost;
+      else return false;
+      u.skipped++; u.level++; u.reached = Date.now();
       return true;
     }
     case 'buy': {
@@ -43,6 +47,7 @@ function applyEvent(u, ev) {
       u.coins -= price;
       if (ev.item === 'joker') u.jokers += 1; else if (ev.item === 'pack') u.jokers += 5;
       else if (ev.item === 'hint') u.hints += 1; else if (ev.item === 'life') u.extra += 1;
+      else if (ev.item === 'skip') u.skips = (u.skips || 0) + 1;
       return true;
     }
     case 'use': {
@@ -56,7 +61,7 @@ function applyEvent(u, ev) {
 }
 // Rang: höheres Level zuerst, bei Gleichstand wer es früher erreicht hat.
 const scoreOf = (u) => u.level + (1 - Math.min(u.reached || u.created, 3.9e12) / 4e12);
-const publicState = (u) => ({ name: u.name, level: u.level, coins: u.coins, jokers: u.jokers, hints: u.hints, extra: u.extra,
+const publicState = (u) => ({ name: u.name, level: u.level, coins: u.coins, jokers: u.jokers, hints: u.hints, skips: u.skips || 0, extra: u.extra,
   solved: u.solved, skipped: u.skipped, points: u.points, bestIQ: u.bestIQ });
 
 async function readBody(req) {

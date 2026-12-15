@@ -159,17 +159,10 @@
       <div class="loading" id="g-loading" hidden><svg class="spin"><use href="#i-panda"/></svg><span>Level wird gebaut …</span></div>
     </div>
 
-    <div class="tip" id="g-tip" hidden>
-      <svg class="ic26"><use href="#i-bulb"/></svg>
-      <span id="g-tip-text"></span>
-      <button class="btn gold small" id="b-tip-apply">Anwenden</button>
-    </div>
-
     <div class="tools">
       <button id="t-joker"><svg><use href="#i-wink"/></svg><span>Joker</span><em id="n-joker">3</em></button>
       <button id="t-hint"><svg><use href="#i-bulb"/></svg><span>Tipp</span><em id="n-hint">3</em></button>
-      <button id="t-undo"><svg><use href="#i-undo"/></svg><span>Zurück</span></button>
-      <button id="t-skip"><svg><use href="#i-skip"/></svg><span>Skip</span><em class="warn" id="n-skip">−150</em></button>
+      <button id="t-skip"><svg><use href="#i-skip"/></svg><span>Skip</span><em id="n-skip">1</em></button>
     </div>
   </section>
 
@@ -255,8 +248,9 @@
       <li>Einmal tippen setzt ein X, nochmal tippen nimmt es weg.</li>
       <li>Doppelt tippen setzt einen Panda.</li>
       <li>Über die Felder wischen setzt viele X. Wer auf einem X anfängt, wischt sie wieder weg.</li>
-      <li>Die X setzt du selbst. Der Tipp-Knopf zeigt dir gratis, wo du welche vergessen hast.</li>
+      <li>Die X setzt du selbst. Hast du rund um einen Panda welche vergessen, zeigt der Tipp das gratis.</li>
       <li>Ein falscher Panda kostet ein Leben, das Feld bekommt ein rotes X.</li>
+      <li>Sperrt ein gesetzter Panda das Feld schon, zeigt ein roter Strich auf ihn. Das kostet kein Leben.</li>
     </ul>
     <button class="btn primary big" data-close>Alles klar</button>
   </div>
@@ -266,10 +260,15 @@
   <div class="sheet">
     <div class="row between"><h2>Shop</h2><div class="pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div></div>
     <div id="shop-list" class="shop"></div>
-    <p class="hint">Skip kostet 150 Coins, bei Extrem 300. Dein Kontostand darf dabei bis −600 ins Minus gehen.</p>
+    <p class="hint">Ist dein Vorrat leer, kaufst du direkt beim Antippen im Spiel. Ein Skip darf dich dabei bis −600 Coins ins Minus bringen.</p>
     <button class="btn ghost" data-close>Schließen</button>
   </div>
 </div>
+
+<!-- Tipp-Ansicht: alles abgedunkelt, betroffene Felder hell, Erklärung oben, Anwenden unten -->
+<div class="hint-dim" id="hint-dim" hidden></div>
+<div class="hint-card" id="hint-card" hidden><p id="hint-text"></p></div>
+<button class="hint-apply" id="hint-apply" hidden>Anwenden</button>
 
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>

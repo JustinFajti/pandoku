@@ -89,14 +89,14 @@
       level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq,
       strength: tier === 'L' || tier === 'M' ? 1 : tier === 'S' ? 2 : 3,
       pay: TIER_PAY[tier] * (boss ? 2 : 1),
-      skipCost: tier === 'E' ? 300 : 150
+      skipCost: 150
     };
   }
 
   // ---------- Regeln für Coins ----------
   var RULES = {
-    startCoins: 0, startJokers: 3, startHints: 3, lives: 3, debtLimit: -600,
-    prices: { joker: 200, hint: 80, life: 120, pack: 850 },
+    startCoins: 0, startJokers: 3, startHints: 3, startSkips: 1, lives: 3, debtLimit: -600,
+    prices: { joker: 200, hint: 80, skip: 150, life: 120, pack: 850 },
     bonusClean: 40, bonusNoAid: 20, lifePenalty: 15, minReward: 5
   };
   function reward(sp, mistakes, aids) {
@@ -559,7 +559,7 @@
     for (i = 0; i < n; i++) {
       if (!has[i] && blocked[i * n + sol[i]]) {
         return { kind: 'fixx', weight: 0, place: -1, elim: [], unfix: [i * n + sol[i]], focus: [i * n + sol[i]],
-          text: 'Dieses X steht falsch. Hier kann noch ein Panda sitzen, ich nehme das X weg.' };
+          text: 'Dieses X ist falsch, hier kann noch ein Panda hin. Nimm es wieder weg.' };
       }
     }
     for (i = 0; i < n; i++) {
@@ -580,16 +580,16 @@
     for (R = 0; R < n; R++) {
       if ((base.regDone >> R) & 1) continue;
       cells = regionCells(R);
-      if (cells.length === 1) return done('single', cells[0], [], cells, 'Diese Farbe hat nur noch ein freies Feld. Dort sitzt ihr Panda.');
+      if (cells.length === 1) return done('single', cells[0], [], cells, 'In dieser Farbe ist nur noch ein Feld frei. Da kommt ihr Panda hin.');
     }
     for (i = 0; i < n; i++) {
       if ((base.rowDone >> i) & 1) continue;
-      if (popcount(cand[i]) === 1) return done('single', i * n + bitIndex(cand[i]), [], rowCells(i), 'In dieser Zeile ist nur noch ein Feld frei. Dort sitzt ein Panda.');
+      if (popcount(cand[i]) === 1) return done('single', i * n + bitIndex(cand[i]), [], rowCells(i), 'In dieser Zeile ist nur noch ein Feld frei. Da kommt der Panda hin.');
     }
     for (c = 0; c < n; c++) {
       if ((base.colDone >> c) & 1) continue;
       cells = colCells(c);
-      if (cells.length === 1) return done('single', cells[0], [], cells, 'In dieser Spalte ist nur noch ein Feld frei. Dort sitzt ein Panda.');
+      if (cells.length === 1) return done('single', cells[0], [], cells, 'In dieser Spalte ist nur noch ein Feld frei. Da kommt der Panda hin.');
     }
     // 2. Farbe in einer Linie / Linie in einer Farbe
     var regRows = [], regCols = [];
@@ -604,12 +604,12 @@
       if (rw && (rw & (rw - 1)) === 0) {
         i = bitIndex(rw);
         elim = cellsOfMask(n, i, cand[i] & ~rr[R * n + i], []);
-        if (elim.length) return done('line', -1, elim, regionCells(R), 'Die markierte Farbe passt nur noch in eine Zeile. Alle anderen Felder dieser Zeile bekommen ein X.');
+        if (elim.length) return done('line', -1, elim, regionCells(R), 'Diese Farbe passt nur noch in diese Zeile. Ihr Panda sitzt also hier, der Rest der Zeile bekommt ein X.');
       }
       if (cw && (cw & (cw - 1)) === 0) {
         elim = [];
         for (i = 0; i < n; i++) if ((cand[i] & cw) && !(rr[R * n + i] & cw)) elim.push(i * n + bitIndex(cw));
-        if (elim.length) return done('line', -1, elim, regionCells(R), 'Die markierte Farbe passt nur noch in eine Spalte. Alle anderen Felder dieser Spalte bekommen ein X.');
+        if (elim.length) return done('line', -1, elim, regionCells(R), 'Diese Farbe passt nur noch in diese Spalte. Ihr Panda sitzt also hier, der Rest der Spalte bekommt ein X.');
       }
     }
     for (i = 0; i < n; i++) {
@@ -619,7 +619,7 @@
       if ((m & ~rr[R * n + i]) === 0) {
         elim = [];
         for (var j = 0; j < n; j++) if (j !== i) cellsOfMask(n, j, cand[j] & rr[R * n + j], elim);
-        if (elim.length) return done('line', -1, elim, rowCells(i), 'In der markierten Zeile ist nur noch eine Farbe frei. Ihr Panda sitzt also in dieser Zeile, der Rest der Farbe bekommt ein X.');
+        if (elim.length) return done('line', -1, elim, rowCells(i), 'In dieser Zeile ist nur noch eine Farbe frei. Ihr Panda sitzt also hier, der Rest der Farbe bekommt ein X.');
       }
     }
     for (c = 0; c < n; c++) {
@@ -629,7 +629,7 @@
       if (one && first >= 0) {
         elim = [];
         for (i = 0; i < n; i++) cellsOfMask(n, i, cand[i] & rr[first * n + i] & ~bit, elim);
-        if (elim.length) return done('line', -1, elim, colCells(c), 'In der markierten Spalte ist nur noch eine Farbe frei. Ihr Panda sitzt also in dieser Spalte, der Rest der Farbe bekommt ein X.');
+        if (elim.length) return done('line', -1, elim, colCells(c), 'In dieser Spalte ist nur noch eine Farbe frei. Ihr Panda sitzt also hier, der Rest der Farbe bekommt ein X.');
       }
     }
     // 3. k Farben in k Zeilen/Spalten (kleinste Gruppen zuerst)
@@ -658,7 +658,7 @@
               if (inR) fo.push(q);
               else if ((all >> (isRow ? cr : cc)) & 1) el.push(q);
             }
-            if (el.length) return done('range', -1, el, fo, 'Die ' + k + ' markierten Farben liegen komplett in ' + k + ' ' + word + '. Sie brauchen diese ' + word + ' ganz für sich, andere Farben bekommen dort ein X.');
+            if (el.length) return done('range', -1, el, fo, 'Diese ' + k + ' Farben passen nur in diese ' + k + ' ' + word + '. Für andere Farben ist dort kein Platz: Setz X.');
           }
           if (touch.length === k) {
             el = []; fo = [];
@@ -669,7 +669,7 @@
               if (inRange) fo.push(q);
               else if (touch.indexOf(reg[q]) >= 0) el.push(q);
             }
-            if (el.length) return done('range', -1, el, fo, 'In den ' + k + ' markierten ' + word + ' sind nur noch ' + k + ' Farben frei. Ihre Pandas sitzen also dort, außerhalb bekommen diese Farben ein X.');
+            if (el.length) return done('range', -1, el, fo, 'In diesen ' + k + ' ' + word + ' sind nur noch ' + k + ' Farben frei. Ihre Pandas sitzen hier, außerhalb bekommen sie ein X.');
           }
         }
       }
@@ -689,20 +689,20 @@
           if (!f) continue;
           var cell = i * n + c, focus = [], what = 'einer Farbe';
           if (strength === 1) {
-            if (f >= 3000) { focus = regionCells(f - 3000); what = 'der markierten Farbe'; }
-            else if (f >= 2000) { focus = colCells(f - 2000); what = 'der markierten Spalte'; }
-            else { focus = rowCells(f - 1000); what = 'der markierten Zeile'; }
-            return done('kill', -1, [cell], focus, 'Ein Panda auf dem blinkenden Feld würde ' + what + ' jedes freie Feld nehmen. Also kommt dort ein X hin.');
+            if (f >= 3000) { focus = regionCells(f - 3000); what = 'dieser Farbe'; }
+            else if (f >= 2000) { focus = colCells(f - 2000); what = 'dieser Spalte'; }
+            else { focus = rowCells(f - 1000); what = 'dieser Zeile'; }
+            return done('kill', -1, [cell], focus, 'Ein Panda hier würde ' + what + ' den letzten Platz nehmen. Also: X.');
           }
-          if (strength === 2) return done('chain', -1, [cell], [], 'Mit einem Panda auf dem blinkenden Feld ginge es ein paar Züge später nicht mehr auf. Also kommt dort ein X hin.');
-          return done('deep', -1, [cell], [], 'Auf dem blinkenden Feld kann kein Panda sitzen, sonst fehlt später einer Farbe der Platz. Dort kommt ein X hin.');
+          if (strength === 2) return done('chain', -1, [cell], [], 'Denk es kurz durch: Mit einem Panda hier geht es ein paar Züge später nicht mehr auf. Also: X.');
+          return done('deep', -1, [cell], [], 'Ein Panda hier nimmt später einer Farbe den ganzen Platz weg. Also: X.');
         }
       }
     }
     // 7. Notlösung
     for (i = 0; i < n; i++) {
       m = cand[i] & ~(1 << sol[i]);
-      if (m) return done('reveal', -1, [i * n + bitIndex(m & -m)], [], 'Auf dem blinkenden Feld sitzt kein Panda. Dort kommt ein X hin.');
+      if (m) return done('reveal', -1, [i * n + bitIndex(m & -m)], [], 'Hier sitzt kein Panda. Setz ein X.');
     }
     return null;
   }

@@ -23,8 +23,8 @@ function call(handler, body) {
   const ev = [1, 2].map((lv) => ({ t: 'complete', level: lv, sol: E.generate(lv).sol, mistakes: 0, aids: false, pts: 500 }));
   r = await call(sync, { id: A, events: ev.concat([{ t: 'skip', level: 3 }, { t: 'buy', item: 'pack' }, { t: 'use', item: 'hint' }, { t: 'name', name: 'Justin' }]) });
   assert.deepEqual(r.json.results, [true, true, true, false, true, true]);
-  const pay = E.reward(E.spec(1), 0, false).total + E.reward(E.spec(2), 0, false).total - E.spec(3).skipCost;
-  assert.equal(r.json.state.level, 4); assert.equal(r.json.state.coins, pay); assert.equal(r.json.state.hints, 2); assert.equal(r.json.state.name, 'Justin');
+  const pay = E.reward(E.spec(1), 0, false).total + E.reward(E.spec(2), 0, false).total; // Skip kam aus dem Vorrat
+  assert.equal(r.json.state.level, 4); assert.equal(r.json.state.coins, pay); assert.equal(r.json.state.skips, 0); assert.equal(r.json.state.hints, 2); assert.equal(r.json.state.name, 'Justin');
   // Skip nur bis zur Schuldengrenze
   let skips = 0;
   for (let i = 0; i < 12; i++) { const s = await call(sync, { id: A, events: [{ t: 'skip', level: 4 + skips }] }); if (s.json.results[0]) skips++; }
