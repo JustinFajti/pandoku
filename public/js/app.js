@@ -459,14 +459,10 @@
   }
   function buildBoard() {
     var n = G.n, reg = G.reg, html = '';
-    var gap = n <= 8 ? 4 : n <= 12 ? 3 : 2, rad = n <= 8 ? 8 : n <= 12 ? 6 : 4, edge = n <= 12 ? '2px' : '1.5px';
+    var gap = n <= 8 ? 4 : n <= 12 ? 3 : 2, rad = n <= 8 ? 8 : n <= 12 ? 6 : 4;
     boardEl.style.setProperty('--n', n); boardEl.style.setProperty('--gap', gap + 'px'); boardEl.style.setProperty('--rad', rad + 'px');
     for (var i = 0; i < n * n; i++) {
       var r = (i / n) | 0, c = i % n, R = reg[i], col = G.colors[R], st = 'background:' + col + ';';
-      if (r > 0 && reg[i - n] !== R) st += '--et:' + edge + ';';
-      if (r < n - 1 && reg[i + n] !== R) st += '--eb:' + edge + ';';
-      if (c > 0 && reg[i - 1] !== R) st += '--el:' + edge + ';';
-      if (c < n - 1 && reg[i + 1] !== R) st += '--er:' + edge + ';';
       html += '<button class="cell' + (DARK[col] ? ' darkc' : '') + '" data-i="' + i + '" style="' + st + '" aria-label="Zeile ' + (r + 1) + ', Spalte ' + (c + 1) + '"></button>';
     }
     boardEl.innerHTML = html;
