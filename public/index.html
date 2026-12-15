@@ -28,6 +28,29 @@
       <path d="M20.5 35.5q3.5 3 7 0" fill="none" stroke="#2B2340" stroke-width="1.7" stroke-linecap="round"/>
       <circle cx="9.5" cy="33.5" r="2.8" fill="#F5A3B5"/><circle cx="38.5" cy="33.5" r="2.8" fill="#F5A3B5"/>
     </symbol>
+    <symbol id="i-shock" viewBox="0 0 48 48">
+      <circle cx="10" cy="11" r="7.5" fill="#2B2340"/><circle cx="38" cy="11" r="7.5" fill="#2B2340"/>
+      <ellipse cx="24" cy="27" rx="20" ry="17.5" fill="#fff" stroke="#2B2340" stroke-width="2"/>
+      <ellipse cx="15.5" cy="25" rx="5.8" ry="6.8" transform="rotate(14 15.5 25)" fill="#2B2340"/>
+      <ellipse cx="32.5" cy="25" rx="5.8" ry="6.8" transform="rotate(-14 32.5 25)" fill="#2B2340"/>
+      <circle cx="16" cy="24.5" r="3.4" fill="#fff"/><circle cx="32" cy="24.5" r="3.4" fill="#fff"/>
+      <circle cx="16.4" cy="25" r="1.5" fill="#2B2340"/><circle cx="31.6" cy="25" r="1.5" fill="#2B2340"/>
+      <path d="M11 16.5l5 2M37 16.5l-5 2" stroke="#2B2340" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="24" cy="31" rx="2.3" ry="1.6" fill="#2B2340"/>
+      <ellipse cx="24" cy="37" rx="3.6" ry="3.2" fill="#2B2340"/><ellipse cx="24" cy="38.2" rx="2.2" ry="1.5" fill="#F26D8A"/>
+      <circle cx="9.5" cy="33.5" r="2.8" fill="#F5A3B5"/><circle cx="38.5" cy="33.5" r="2.8" fill="#F5A3B5"/>
+    </symbol>
+    <symbol id="i-sad" viewBox="0 0 48 48">
+      <circle cx="11" cy="13" r="7.5" fill="#2B2340"/><circle cx="37" cy="13" r="7.5" fill="#2B2340"/>
+      <ellipse cx="24" cy="28" rx="20" ry="17" fill="#fff" stroke="#2B2340" stroke-width="2"/>
+      <ellipse cx="15.5" cy="27.5" rx="5.5" ry="6.2" transform="rotate(30 15.5 27.5)" fill="#2B2340"/>
+      <ellipse cx="32.5" cy="27.5" rx="5.5" ry="6.2" transform="rotate(-30 32.5 27.5)" fill="#2B2340"/>
+      <circle cx="16" cy="29" r="2.1" fill="#fff"/><circle cx="32" cy="29" r="2.1" fill="#fff"/>
+      <path d="M12 20.5l6-2.4M36 20.5l-6-2.4" stroke="#2B2340" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="24" cy="33" rx="2.4" ry="1.7" fill="#2B2340"/>
+      <path d="M20 39.5q4-3.2 8 0" fill="none" stroke="#2B2340" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M11 33.5q-1.6 3 0 4.3q1.6-1.3 0-4.3z" fill="#6BB8F0"/>
+    </symbol>
     <symbol id="i-wink" viewBox="0 0 48 48">
       <circle cx="11" cy="12" r="7.5" fill="#2B2340"/><circle cx="37" cy="12" r="7.5" fill="#2B2340"/>
       <ellipse cx="24" cy="27" rx="20" ry="17.5" fill="#fff" stroke="#2B2340" stroke-width="2"/>
@@ -89,42 +112,69 @@
 
   <!-- 1 · Startbildschirm -->
   <section class="screen" id="s-home">
-    <header class="row between">
-      <div class="pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div>
-      <div class="row gap8">
-        <button class="round" id="b-shop" aria-label="Shop"><svg class="ic22"><use href="#i-bag"/></svg></button>
-        <button class="round" id="b-settings" aria-label="Einstellungen und Konten"><svg class="ic22"><use href="#i-gear"/></svg></button>
-      </div>
+    <header class="home-top">
+      <button class="avatar" id="b-profile" aria-label="Profil und Einstellungen">
+        <svg><use href="#i-panda"/></svg><span id="h-name">Panda</span>
+      </button>
+      <button class="pill coins" id="b-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></button>
+      <button class="round" id="b-settings" aria-label="Einstellungen"><svg class="ic22"><use href="#i-gear"/></svg></button>
     </header>
 
-    <div class="logo">
-      <div class="row gap5 center" aria-hidden="true">
-        <i class="tile" style="background:#E07A9B"></i><i class="tile" style="background:#4FB3A9"></i>
-        <svg class="logo-panda"><use href="#i-panda"/></svg>
-        <i class="tile" style="background:#F2CF5B"></i><i class="tile" style="background:#8C6FE6"></i>
+    <h1 class="wordmark" aria-label="Pandoku">Pand<svg aria-hidden="true"><use href="#i-panda"/></svg>ku</h1>
+
+    <div class="stage">
+      <div class="mascot-wrap">
+      <div class="bubble" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><path d="M17 36V6" stroke="#5FA04E" stroke-width="7" stroke-linecap="round"/><path d="M13.5 15h7M13.5 25h7" stroke="#3F7A33" stroke-width="2.4" stroke-linecap="round"/><path d="M20 11c6-6 13-6 16-4-4 3-10 5-16 4z" fill="#7CC37A"/><path d="M19 21c5 1 10 4 12 8-5 0-9-3-12-8z" fill="#7CC37A"/></svg>
       </div>
-      <h1>Pandoku</h1>
-      <p>Ein Panda pro Farbe. Ohne Werbung.</p>
-    </div>
-
-    <div class="card">
-      <label class="label" for="in-name">Dein Spielername</label>
-      <div class="row gap8">
-        <input id="in-name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false">
-        <button class="btn soft" id="b-name">Ändern</button>
+      <button class="mascot-btn" id="mascot" aria-label="Panda streicheln">
+        <svg class="mascot" viewBox="0 0 240 250" aria-hidden="true">
+          <ellipse class="m-shadow" cx="120" cy="238" rx="64" ry="8" fill="rgba(43,35,64,.13)"/>
+          <g class="m-all">
+            <g class="m-legs">
+              <ellipse cx="92" cy="216" rx="22" ry="21" fill="#2B2340"/>
+              <ellipse cx="148" cy="216" rx="22" ry="21" fill="#2B2340"/>
+              <ellipse class="m-pad" cx="92" cy="224" rx="10" ry="7" fill="#F5A3B5"/><ellipse class="m-pad" cx="148" cy="224" rx="10" ry="7" fill="#F5A3B5"/>
+            </g>
+            <g class="m-body">
+              <ellipse cx="120" cy="166" rx="52" ry="50" fill="#fff" stroke="#2B2340" stroke-width="3"/>
+              <path d="M84 128q36 14 72 0" fill="none" stroke="#2B2340" stroke-width="16" stroke-linecap="round"/>
+            </g>
+            <g class="m-arm-l"><rect x="60" y="124" width="27" height="72" rx="13.5" fill="#2B2340" transform="rotate(12 73 130)"/></g>
+            <g class="m-head">
+              <circle cx="80" cy="42" r="19" fill="#2B2340"/><circle cx="160" cy="42" r="19" fill="#2B2340"/>
+              <ellipse cx="120" cy="82" rx="58" ry="49" fill="#fff" stroke="#2B2340" stroke-width="3"/>
+              <ellipse cx="97" cy="80" rx="14" ry="17" transform="rotate(20 97 80)" fill="#2B2340"/>
+              <ellipse cx="143" cy="80" rx="14" ry="17" transform="rotate(-20 143 80)" fill="#2B2340"/>
+              <g class="m-eyes">
+                <ellipse cx="99" cy="80" rx="7" ry="7.5" fill="#fff"/><ellipse cx="141" cy="80" rx="7" ry="7.5" fill="#fff"/>
+                <g class="m-pupils"><circle cx="100" cy="81" r="4" fill="#2B2340"/><circle cx="142" cy="81" r="4" fill="#2B2340"/>
+                <circle cx="101.5" cy="79" r="1.4" fill="#fff"/><circle cx="143.5" cy="79" r="1.4" fill="#fff"/></g>
+              </g>
+              <ellipse cx="120" cy="98" rx="7" ry="5" fill="#2B2340"/>
+              <path class="m-smile" d="M110 108q10 9 20 0" fill="none" stroke="#2B2340" stroke-width="3" stroke-linecap="round"/>
+              <ellipse class="m-chew" cx="120" cy="110" rx="7" ry="5" fill="#2B2340"/>
+              <circle cx="80" cy="102" r="7.5" fill="#F5A3B5"/><circle cx="160" cy="102" r="7.5" fill="#F5A3B5"/>
+            </g>
+            <g class="m-arm-r">
+              <g class="m-bamboo">
+                <rect x="165" y="120" width="12" height="74" rx="6" fill="#6DB35A" stroke="#3F7A33" stroke-width="2"/>
+                <path d="M165 142h12M165 166h12" stroke="#3F7A33" stroke-width="2.4"/>
+                <path d="M177 130c10-9 22-9 28-5-7 5-17 8-28 5z" fill="#7CC37A" stroke="#3F7A33" stroke-width="1.5"/>
+                <path d="M165 154c-9-3-17 0-22 5 7 1 15 0 22-5z" fill="#7CC37A" stroke="#3F7A33" stroke-width="1.5"/>
+              </g>
+              <rect x="154" y="124" width="27" height="72" rx="13.5" fill="#2B2340" transform="rotate(-12 167 130)"/>
+            </g>
+            <g class="m-crumbs"><circle cx="128" cy="118" r="2.6" fill="#7CC37A"/><circle cx="114" cy="120" r="2.2" fill="#6DB35A"/><circle cx="124" cy="124" r="2" fill="#8FD07C"/></g>
+          </g>
+        </svg>
+      </button>
       </div>
     </div>
 
-    <div class="card">
-      <div class="row between baseline"><span class="label">Deine nächsten Level</span><span class="hint">Schwierigkeit wechselt</span></div>
-      <div class="chips" id="next-levels"></div>
-    </div>
-
-    <button class="btn primary big" id="b-start">Level 1 starten</button>
-
-    <div class="card grow" id="board-card">
-      <div class="row between baseline"><h2>Bestenliste</h2><span class="hint" id="lb-info">höchstes Level</span></div>
-      <div id="lb-list" class="lb"></div>
+    <div class="home-actions">
+      <button class="cta orange" id="b-start"><b id="start-title">Level 1</b><small id="start-sub">Leicht · IQ 60</small></button>
+      <button class="cta blue" id="b-board"><b>Bestenliste</b><small id="board-sub">alle Spieler</small></button>
     </div>
   </section>
 
@@ -135,16 +185,14 @@
       <div class="row stats">
         <div><small>Level</small><b id="g-level">1</b></div>
         <div><small>Punkte</small><b id="g-points">0</b></div>
-        <div><small>Coins</small><b data-bind="coins">0</b></div>
       </div>
-      <div class="tier" id="g-tier"><b>Leicht</b><span>IQ 60</span></div>
+      <button class="round" id="b-game-settings" aria-label="Einstellungen"><svg class="ic22"><use href="#i-gear"/></svg></button>
     </header>
 
     <div class="statusbar">
+      <div class="side"><button class="mini" id="b-zoom" aria-label="Feld vergrößern" hidden><svg class="ic18"><use href="#i-zoom"/></svg></button></div>
       <div class="lives" id="g-lives" role="img" aria-label="Leben"></div>
-      <div class="heads" id="g-heads" role="img" aria-label="Farben"></div>
-      <button class="mini" id="b-zoom" aria-label="Feld vergrößern" hidden><svg class="ic18"><use href="#i-zoom"/></svg></button>
-      <button class="mini" id="b-help" aria-label="Spielanleitung"><svg class="ic18"><use href="#i-help"/></svg></button>
+      <div class="side right"></div>
     </div>
 
     <div class="rules" id="g-rules">
@@ -153,10 +201,16 @@
       <div><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="#5B3FD9" d="M0 0h8v8H0zM10 0h8v8h-8zM20 0h8v8h-8zM0 10h8v8H0zM20 10h8v8h-8zM0 20h8v8H0zM10 20h8v8h-8zM20 20h8v8h-8z"/><use href="#i-panda" x="8.5" y="8.5" width="11" height="11"/></svg><span>Pandas berühren sich nicht</span></div>
     </div>
 
+    <div class="board-area">
+    <div class="heads" id="g-heads" role="img" aria-label="Farben"></div>
     <div class="board-wrap" id="g-wrap">
       <div class="board" id="g-board"></div>
       <div class="loading" id="g-loading" hidden><svg class="spin"><use href="#i-panda"/></svg><span>Level wird gebaut …</span></div>
     </div>
+    <div class="tier" id="g-tier">Leicht · IQ 60</div>
+    </div>
+
+    <div class="purse"><div class="pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div></div>
 
     <div class="tools">
       <button id="t-joker"><svg><use href="#i-wink"/></svg><span>Joker</span><em id="n-joker">3</em></button>
@@ -168,9 +222,27 @@
   <!-- 5 · Einstellungen und Konten -->
   <section class="screen" id="s-settings" hidden>
     <header class="row gap12">
-      <button class="round" id="b-set-back" aria-label="Zurück zum Start"><svg class="ic22"><use href="#i-back"/></svg></button>
+      <button class="round" id="b-set-back" aria-label="Zurück"><svg class="ic22"><use href="#i-back"/></svg></button>
       <h1 class="h-small">Einstellungen</h1>
     </header>
+
+    <div class="card">
+      <label class="label" for="in-name">Dein Spielername</label>
+      <div class="row gap8">
+        <input id="in-name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false">
+        <button class="btn soft" id="b-name">Ändern</button>
+      </div>
+      <p class="hint">So erscheinst du in der Bestenliste. Nimm lieber nicht deinen vollen echten Namen.</p>
+    </div>
+
+    <div class="card slim">
+      <div class="row between line"><span>Soundeffekte</span><button class="switch" id="sw-sound" role="switch" aria-label="Soundeffekte"><i></i></button></div>
+      <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
+      <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
+      <button class="row between line linkrow" id="b-help"><span>So wird gespielt</span><svg class="ic18"><use href="#i-help"/></svg></button>
+    </div>
+
+    <h2 class="section-title">Konto</h2>
 
     <div class="card dark">
       <div class="row gap12">
@@ -199,10 +271,6 @@
       <button class="btn dashed" id="b-new-acc">Neues Konto anlegen</button>
     </div>
 
-    <div class="card slim">
-      <div class="row between line"><span>Ton</span><button class="switch" id="sw-sound" role="switch" aria-label="Ton"><i></i></button></div>
-      <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
-    </div>
     <button class="btn danger" id="b-delete">Konto und Daten löschen</button>
     <p class="hint center-text" id="sync-state"></p>
     <nav class="legal-links" aria-label="Rechtliches">
@@ -252,6 +320,14 @@
   </div>
 </div>
 
+<div class="modal" id="m-board" hidden>
+  <div class="sheet">
+    <div class="row between baseline"><h2>Bestenliste</h2><span class="hint" id="lb-info">höchstes Level</span></div>
+    <div id="lb-list" class="lb"></div>
+    <button class="btn ghost" data-close>Schließen</button>
+  </div>
+</div>
+
 <div class="modal" id="m-help" hidden>
   <div class="sheet">
     <h2>So geht’s</h2>
@@ -264,7 +340,7 @@
       <li>Über die Felder wischen setzt viele X. Wer auf einem X anfängt, wischt sie wieder weg.</li>
       <li>Die X setzt du selbst. Hast du rund um einen Panda welche vergessen, zeigt der Tipp das gratis.</li>
       <li>Ein falscher Panda kostet ein Leben, das Feld bekommt ein rotes X.</li>
-      <li>Sperrt ein gesetzter Panda das Feld schon, zeigt ein roter Strich auf ihn. Das kostet kein Leben.</li>
+      <li>Sperrt ein gesetzter Panda das Feld schon, zeigt ein Strich, welcher Panda im Weg ist. Das kostet ein Leben und das Feld bekommt ein orangenes X.</li>
     </ul>
     <button class="btn primary big" data-close>Alles klar</button>
   </div>

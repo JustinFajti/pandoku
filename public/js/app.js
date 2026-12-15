@@ -14,7 +14,8 @@
     get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? (k in memStore ? memStore[k] : d) : JSON.parse(v); } catch (e) { return k in memStore ? memStore[k] : d; } },
     set: function (k, v) { memStore[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* voll oder gesperrt */ } }
   };
-  var prefs = store.get('pandoku.prefs', { sound: true, vibe: true });
+  var prefs = store.get('pandoku.prefs', { sound: true, vibe: true, music: true });
+  if (prefs.music === undefined) prefs.music = true;
 
   // ---------- Konten per User-ID ----------
   var ID_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -94,6 +95,39 @@
     hapticLabel.click();
   }
   // Kurzes Rütteln: Android über navigator.vibrate, iPhone über das Schalter-Feedback von Safari.
+  // Hintergrundmusik: ruhige Pentatonik, wird im Browser erzeugt (keine Datei, nichts aus dem Netz).
+  var music = (function () {
+    var timer = 0, next = 0, step = 0, note = 4, master = null;
+    var SCALE = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3, 784.0];
+    var BASS = [130.8, 110.0, 98.0, 87.3];
+    function tone(freq, t, dur, vol, type) {
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function schedule() {
+      while (next < audio.currentTime + 0.6) {
+        if (step % 8 === 0) tone(BASS[(step / 8) % 4], next, 2.6, 0.05, 'sine');
+        if (Math.random() < 0.72) {
+          note = Math.max(0, Math.min(SCALE.length - 1, note + [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)]));
+          tone(SCALE[note], next, 1.1, 0.035, 'triangle');
+        }
+        next += 0.42; step++;
+      }
+    }
+    function start() {
+      if (timer || !prefs.music || document.hidden) return;
+      try {
+        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        if (audio.state === 'suspended') audio.resume();
+        if (!master) { master = audio.createGain(); master.gain.value = 0.8; master.connect(audio.destination); }
+        next = audio.currentTime + 0.1; timer = setInterval(schedule, 200); schedule();
+      } catch (e) { timer = 0; }
+    }
+    function stop() { clearInterval(timer); timer = 0; }
+    return { start: start, stop: stop, sync: function () { if (prefs.music) start(); else stop(); } };
+  })();
   function vibe(p) {
     if (!prefs.vibe) return;
     if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* egal */ } return; }
@@ -220,13 +254,11 @@
     $$('[data-bind="coins"]').forEach(function (el) { el.textContent = fmt(S.coins); });
     var nameIn = $('#in-name');
     if (document.activeElement !== nameIn) nameIn.value = S.name;
-    $('#b-start').textContent = 'Level ' + S.level + ' starten';
-    var chips = '';
-    for (var i = 0; i < 4; i++) {
-      var sp = E.spec(S.level + i);
-      chips += '<div class="chip t-' + sp.tier + (i === 0 ? ' now' : '') + '"><b>' + sp.level + '</b><strong>' + (sp.boss ? 'Boss' : sp.tierName) + '</strong>IQ ' + sp.iq + '</div>';
-    }
-    $('#next-levels').innerHTML = chips;
+    var sp = E.spec(S.level);
+    $('#start-title').textContent = 'Level ' + S.level;
+    $('#start-sub').textContent = (sp.boss ? 'Boss-Level · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
+    $('#h-name').textContent = S.name;
+    $('#board-sub').textContent = board && board.total ? 'Platz ' + (board.rank || S.rank || '?') + ' von ' + board.total : 'Wer schafft das höchste Level?';
     ['joker', 'hint', 'skip'].forEach(function (item) {
       var el = $('#n-' + item), have = S[INV[item]] || 0, price = RULES.prices[item];
       el.classList.toggle('price', have <= 0);
@@ -288,6 +320,7 @@
     });
     $('#sw-sound').setAttribute('aria-checked', String(!!prefs.sound));
     $('#sw-vibe').setAttribute('aria-checked', String(!!prefs.vibe));
+    $('#sw-music').setAttribute('aria-checked', String(!!prefs.music));
     renderSyncState();
   }
   function renderSyncState() {
@@ -300,7 +333,7 @@
   function switchTo(id) {
     save();
     activate(id);
-    board = null; G.level = 0;
+    board = null; G.level = 0; settingsFrom = 's-home';
     renderAll();
     toast('Konto gewechselt: ' + S.name);
     sync();
@@ -375,7 +408,7 @@
   function persistCur() {
     if (!G.n || G.won) return;
     var m = '';
-    for (var i = 0; i < G.n * G.n; i++) m += G.wrong[i] ? '2' : G.manual[i] ? '1' : '0';
+    for (var i = 0; i < G.n * G.n; i++) m += G.wrong[i] === 2 ? '3' : G.wrong[i] ? '2' : G.manual[i] ? '1' : '0';
     S.cur = { level: G.level, m: m, q: G.queens.slice(), lives: G.lives, mistakes: G.mistakes, aids: G.aids, pts: G.pts };
     save();
   }
@@ -383,12 +416,12 @@
     var level = S.level, sp = E.spec(level);
     show('s-game');
     closeModals();
-    G = { level: level, sp: sp, n: 0, won: false, loading: true, hint: null, zoom: false, undo: [], combo: 0, lastPlace: 0 };
+    G = { level: level, account: S.id, sp: sp, n: 0, won: false, loading: true, hint: null, zoom: false, undo: [], combo: 0, lastPlace: 0 };
     $('#g-level').textContent = level;
     $('#g-points').textContent = '0';
     var tier = $('#g-tier');
     tier.className = 'tier t-' + sp.tier;
-    tier.innerHTML = '<b>' + (sp.boss ? 'Boss' : sp.tierName) + '</b><span>IQ ' + sp.iq + '</span>';
+    tier.textContent = (sp.boss ? 'Boss · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
     hideHint();
     $('#b-zoom').hidden = sp.n < 12; $('#b-zoom').classList.remove('on'); wrapEl.classList.remove('zoomed');
     boardEl.innerHTML = ''; $('#g-heads').innerHTML = ''; $('#g-lives').innerHTML = '';
@@ -403,7 +436,7 @@
       G.queens = []; G.lives = RULES.lives; G.mistakes = 0; G.aids = false; G.pts = 0; G.shown = new Array(N2).fill('');
       var cur = S.cur;
       if (cur && cur.level === level && typeof cur.m === 'string' && cur.m.length === N2) {
-        for (i = 0; i < N2; i++) { if (cur.m.charAt(i) === '1') G.manual[i] = 1; else if (cur.m.charAt(i) === '2') G.wrong[i] = 1; }
+        for (i = 0; i < N2; i++) { var ch = cur.m.charAt(i); if (ch === '1') G.manual[i] = 1; else if (ch === '2') G.wrong[i] = 1; else if (ch === '3') G.wrong[i] = 2; }
         (cur.q || []).forEach(function (q) { if (data.sol[(q / n) | 0] === q % n && !G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
         G.lives = Math.max(1, Math.min(RULES.lives, cur.lives | 0)); G.mistakes = cur.mistakes | 0; G.aids = !!cur.aids; G.pts = cur.pts | 0;
       }
@@ -449,33 +482,42 @@
   function renderGame() {
     var n = G.n, i;
     for (i = 0; i < n * n; i++) {
-      var st = stateOf(i), kind = st === 'q' ? 'q' : st === 'w' ? 'bad' : st === 'm' ? 'x' : '';
+      var st = stateOf(i), kind = st === 'q' ? 'q' : st === 'w' ? (G.wrong[i] === 2 ? 'bad2' : 'bad') : st === 'm' ? 'x' : '';
       if (G.shown[i] !== kind) {
         var prev = G.shown[i];
         G.shown[i] = kind;
         var el = G.cells[i];
-        el.classList.toggle('q', kind === 'q'); el.classList.toggle('x', kind === 'x'); el.classList.toggle('bad', kind === 'bad');
+        el.classList.toggle('q', kind === 'q'); el.classList.toggle('x', kind === 'x'); el.classList.toggle('bad', kind === 'bad'); el.classList.toggle('bad2', kind === 'bad2');
         if (prev === 'x' && kind === '') fadeOutX(el, i);
         else el.innerHTML = kind === 'q' ? icon('i-panda') : kind ? icon('i-x') : '';
+        if (kind === 'q') el.style.setProperty('--d', (0.4 + ((i * 37) % 23) / 10).toFixed(1) + 's');
       }
     }
-    var heads = $('#g-heads'), html = '', room = heads.clientWidth || wrapEl.clientWidth * 0.6;
-    var hs = Math.floor((room - (n - 1) * 2) / n);
-    if (hs < 16) hs = Math.max(14, Math.floor((room - (Math.ceil(n / 2) - 1) * 2) / Math.ceil(n / 2)));   // zweizeilig
-    hs = Math.min(26, hs);
+    var heads = $('#g-heads'), html = '', room = wrapEl.clientWidth - 68;
+    var hs = Math.floor((room - (n - 1) * 3) / n);
+    if (hs < 18) hs = Math.max(14, Math.floor((room - (Math.ceil(n / 2) - 1) * 3) / Math.ceil(n / 2)));   // zweizeilig
+    hs = Math.min(32, hs);
     heads.style.setProperty('--hs', hs + 'px');
-    for (i = 0; i < n; i++) html += G.regDone[i] ? icon('i-panda') : '<svg style="fill:' + G.colors[i] + '"><use href="#i-head"/></svg>';
-    heads.innerHTML = html;
+    for (i = 0; i < n; i++) {
+      html += G.regDone[i]
+        ? '<svg class="done" viewBox="0 0 48 48" style="--d:' + ((i * 0.53) % 3).toFixed(2) + 's"><use href="#i-panda" width="48" height="48"/>' +
+          '<circle cx="40" cy="40" r="7.5" fill="' + G.colors[i] + '" stroke="#fff" stroke-width="3"/></svg>'
+        : '<svg style="fill:' + G.colors[i] + '"><use href="#i-head"/></svg>';
+    }
+    if (heads.getAttribute('data-html') !== html) { heads.innerHTML = html; heads.setAttribute('data-html', html); }
     heads.setAttribute('aria-label', G.queens.length + ' von ' + n + ' Farben fertig');
     var lives = '';
     for (i = 0; i < RULES.lives; i++) lives += icon(i < G.lives ? 'i-heart' : 'i-heart-off');
     $('#g-lives').innerHTML = lives;
     $('#g-lives').setAttribute('aria-label', G.lives + ' Leben übrig');
-    $('#g-points').textContent = fmt(G.pts);
+    var ptsEl = $('#g-points'), ptsTxt = fmt(G.pts);
+    if (ptsEl.textContent !== ptsTxt) {
+      var grew = G.pts > (G.shownPts || 0);
+      ptsEl.textContent = ptsTxt; G.shownPts = G.pts;
+      if (grew) { ptsEl.classList.remove('bump'); void ptsEl.offsetWidth; ptsEl.classList.add('bump'); }
+    }
   }
   // Welcher gesetzte Panda sperrt dieses Feld? Berühren zuerst, dann Zeile, Spalte, Farbe; bei Gleichstand der nächste.
-  var CONFLICT_TEXT = ['Pandas dürfen sich nicht berühren.', 'In dieser Zeile sitzt schon ein Panda.',
-    'In dieser Spalte sitzt schon ein Panda.', 'Diese Farbe hat schon ihren Panda.'];
   function conflictFor(i) {
     var n = G.n, r = (i / n) | 0, c = i % n, best = null;
     G.queens.forEach(function (q) {
@@ -490,27 +532,64 @@
     });
     return best;
   }
+  // Wie im Original: Panda kurz setzen, beide erschrecken, betroffene Felder leuchten,
+  // Strich mit rotem X, passende Regel wird rot. Danach orangenes X und ein Leben weniger.
+  var RULE_CARD = [2, 1, 1, 0];
   function showConflict(i, cf) {
-    var old = boardEl.querySelector('.conflict');
-    if (old) old.remove();
-    var a = G.cells[i], b = G.cells[cf.q];
+    if (G.busy) return;
+    G.busy = true; G.combo = 0;
+    var game = G;
+    var n = G.n, a = G.cells[i], b = G.cells[cf.q], r = (i / n) | 0, c = i % n, qr = (cf.q / n) | 0, qc = cf.q % n;
+    // betroffene Felder
+    var zone = [];
+    if (cf.why === 0) {
+      for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+        var rr = r + dr, cc = c + dc;
+        if (rr >= 0 && cc >= 0 && rr < n && cc < n) zone.push(rr * n + cc);
+      }
+    } else if (cf.why === 1) { for (var k = Math.min(c, qc); k <= Math.max(c, qc); k++) zone.push(r * n + k); }
+    else if (cf.why === 2) { for (k = Math.min(r, qr); k <= Math.max(r, qr); k++) zone.push(k * n + c); }
+    else { for (k = 0; k < n * n; k++) if (G.reg[k] === G.reg[cf.q]) zone.push(k); }
+    zone.forEach(function (z) { G.cells[z].classList.add('zone'); });
+    // Panda kurz setzen, beide erschrecken
+    var ghost = document.createElement('span');
+    ghost.className = 'ghost panda shock';
+    ghost.innerHTML = icon('i-shock');
+    a.appendChild(ghost);
+    sadPandas(cf.q);
+    var bUse = b.querySelector('use');
+    if (bUse) bUse.setAttribute('href', '#i-shock');
+    // Strich mit rotem X in der Mitte
     var x1 = a.offsetLeft + a.offsetWidth / 2, y1 = a.offsetTop + a.offsetHeight / 2;
     var x2 = b.offsetLeft + b.offsetWidth / 2, y2 = b.offsetTop + b.offsetHeight / 2;
     var len = Math.ceil(Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))) + 2;
-    var dot = Math.max(4, Math.min(8, a.offsetWidth * 0.14));
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, m = Math.max(6, Math.min(14, a.offsetWidth * 0.26));
     var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'conflict');
     svg.setAttribute('aria-hidden', 'true');
-    svg.innerHTML = '<line class="under" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>' +
+    svg.innerHTML = '<line class="glow" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>' +
       '<line class="over" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" style="--len:' + len + '"/>' +
-      '<circle cx="' + x1 + '" cy="' + y1 + '" r="' + dot + '"/><circle cx="' + x2 + '" cy="' + y2 + '" r="' + dot + '"/>';
+      '<g class="mark"><line x1="' + (mx - m) + '" y1="' + (my - m) + '" x2="' + (mx + m) + '" y2="' + (my + m) + '"/>' +
+      '<line x1="' + (mx + m) + '" y1="' + (my - m) + '" x2="' + (mx - m) + '" y2="' + (my + m) + '"/></g>';
     boardEl.appendChild(svg);
-    setTimeout(function () { svg.remove(); }, 1900);
-    a.classList.remove('nope'); void a.offsetWidth; a.classList.add('nope');
-    b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
-    setTimeout(function () { a.classList.remove('nope'); b.classList.remove('nope'); }, 450);
-    sounds.nope(); vibe([40, 50, 40]);
-    toast(CONFLICT_TEXT[cf.why]);
+    // Regel oben rot markieren
+    var card = $$('#g-rules > div')[RULE_CARD[cf.why]];
+    card.classList.remove('alert'); void card.offsetWidth; card.classList.add('alert');
+    sounds.bad(); vibe([70, 60, 110]);
+    // Leben sofort abziehen, damit man es sieht
+    G.lives--; G.mistakes++;
+    renderGame();
+    setTimeout(function () {
+      svg.remove(); ghost.remove();
+      if (bUse) bUse.setAttribute('href', '#i-panda');
+      zone.forEach(function (z) { G.cells[z].classList.remove('zone'); });
+      card.classList.remove('alert');
+      if (G !== game) return;
+      G.manual[i] = 0; G.wrong[i] = 2;
+      G.busy = false;
+      renderGame();
+      afterMistake();
+    }, 1500);
   }
   // Weggenommenes X verblasst kurz, statt sofort zu verschwinden.
   function fadeOutX(el, i) {
@@ -589,12 +668,33 @@
     sparkle(cellEl);
     if (G.queens.length === G.n) { G.won = true; setTimeout(win, 420); }
   }
+  // Alle Pandas schauen kurz traurig (der im Weg stehende bleibt erschrocken).
+  var sadTimer = 0;
+  function sadPandas(except) {
+    var setFace = function (face) {
+      G.queens.forEach(function (q) {
+        if (q === except) return;
+        var c = G.cells[q], u = c && c.querySelector('use');
+        if (u) u.setAttribute('href', '#' + face);
+        if (c) c.classList.toggle('sad', face === 'i-sad');
+      });
+      $$('#g-heads svg.done use').forEach(function (u) { u.setAttribute('href', '#' + face); u.parentNode.classList.toggle('sad', face === 'i-sad'); });
+    };
+    clearTimeout(sadTimer);
+    setFace('i-sad');
+    var game = G;
+    sadTimer = setTimeout(function () { if (G === game) setFace('i-panda'); }, 1700);
+  }
   function mistake(i) {
     G.manual[i] = 0; G.wrong[i] = 1; G.lives--; G.mistakes++; G.combo = 0;
     sounds.bad(); vibe([70, 60, 110]);
     renderGame();
+    sadPandas(-1);
     var el = G.cells[i];
     el.classList.remove('wrong'); void el.offsetWidth; el.classList.add('wrong');
+    afterMistake();
+  }
+  function afterMistake() {
     if (G.lives <= 0) {
       if (S.extra > 0) {
         S.extra--; G.lives = 1;
@@ -772,7 +872,7 @@
     pendingTap = { i: i, timer: setTimeout(flushTap, DOUBLE_MS) };
   }
   boardEl.addEventListener('pointerdown', function (e) {
-    if (G.loading || G.won || !G.n) return;
+    if (G.loading || G.won || !G.n || G.busy) return;
     if ($('#s-game').classList.contains('hinting')) { e.preventDefault(); hideHint(); return; }
     var i = cellAt(e.clientX, e.clientY);
     if (i < 0) return;
@@ -834,8 +934,26 @@
   $('#b-home').addEventListener('click', goHome);
   $('#b-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
   $('#b-win-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
-  $('#b-settings').addEventListener('click', function () { renderSettings(); show('s-settings'); });
-  $('#b-set-back').addEventListener('click', function () { show('s-home'); renderAll(); });
+  var settingsFrom = 's-home';
+  function openSettings(from) {
+    settingsFrom = from;
+    if (from === 's-game') { flushTap(); persistCur(); }
+    renderSettings(); show('s-settings');
+  }
+  $('#b-settings').addEventListener('click', function () { openSettings('s-home'); });
+  $('#b-profile').addEventListener('click', function () { openSettings('s-home'); setTimeout(function () { $('#in-name').focus(); }, 50); });
+  $('#b-game-settings').addEventListener('click', function () { openSettings('s-game'); });
+  $('#b-set-back').addEventListener('click', function () {
+    // Zurück ins laufende Spiel, wenn es noch dasselbe Konto und Level ist
+    if (settingsFrom === 's-game' && G.n && !G.won && G.level === S.level && G.account === S.id) { show('s-game'); renderAll(); renderGame(); return; }
+    show('s-home'); renderAll();
+  });
+  $('#b-board').addEventListener('click', function () { renderBoard(); openModal('m-board'); loadBoard(); });
+  $('#mascot').addEventListener('click', function () {
+    var m = this; m.classList.remove('happy'); void m.offsetWidth; m.classList.add('happy');
+    sounds.place(); vibe(20);
+    setTimeout(function () { m.classList.remove('happy'); }, 650);
+  });
   $('#b-next').addEventListener('click', startGame);
   $('#b-retry').addEventListener('click', retry);
   $('#b-fail-skip').addEventListener('click', function () { closeModals(); if (!askSkip()) $('#m-fail').hidden = false; });
@@ -916,16 +1034,19 @@
     prefs[key] = !prefs[key];
     store.set('pandoku.prefs', prefs);
     el.setAttribute('aria-checked', String(prefs[key]));
-    if (key === 'sound') sounds.place(); else vibe(30);
+    if (key === 'sound') sounds.place(); else if (key === 'music') music.sync(); else vibe(30);
   }
   $('#sw-sound').addEventListener('click', function () { toggle('sound', this); });
   $('#sw-vibe').addEventListener('click', function () { toggle('vibe', this); });
+  $('#sw-music').addEventListener('click', function () { toggle('music', this); });
 
   window.addEventListener('online', sync);
   window.addEventListener('resize', function () { if (!$('#s-game').hidden && G.n && !G.loading) renderGame(); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) persistCur(); else sync();
+    if (document.hidden) { persistCur(); music.stop(); } else { sync(); music.sync(); }
   });
+  // Browser erlauben Ton erst nach der ersten Berührung
+  document.addEventListener('pointerdown', function () { music.sync(); }, { once: true });
   setInterval(function () { if (!document.hidden && !$('#s-home').hidden) sync(); }, 60000);
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
