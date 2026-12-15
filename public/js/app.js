@@ -257,13 +257,15 @@
     window.scrollTo(0, 0);
   }
   function renderAll() {
-    $$('[data-bind="coins"]').forEach(function (el) { el.textContent = fmt(S.coins); });
+    var pre = !consented();
+    document.body.classList.toggle('preconsent', pre);
+    $$('[data-bind="coins"]').forEach(function (el) { el.textContent = pre ? '' : fmt(S.coins); });
     var nameIn = $('#in-name');
     if (document.activeElement !== nameIn) nameIn.value = S.name;
-    var sp = E.spec(S.level);
-    $('#start-title').textContent = 'Level ' + S.level;
+    var sp = E.spec(pre ? 1 : S.level);
+    $('#start-title').textContent = 'Level ' + sp.level;
     $('#start-sub').textContent = (sp.boss ? 'Boss-Level · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
-    $('#h-name').textContent = S.name;
+    $('#h-name').textContent = pre ? '' : S.name;
     $('#board-sub').textContent = board && board.total ? 'Platz ' + (board.rank || S.rank || '?') + ' von ' + board.total : 'Wer schafft das höchste Level?';
     ['joker', 'hint', 'skip'].forEach(function (item) {
       var el = $('#n-' + item), have = S[INV[item]] || 0, price = RULES.prices[item];
@@ -931,10 +933,10 @@
 
   // ---------- Fenster und Knöpfe ----------
   function openModal(id) { $('#' + id).hidden = false; }
-  function closeModals() { $$('.modal').forEach(function (m) { m.hidden = true; }); }
+  function closeModals() { $$('.modal').forEach(function (m) { if (m.id !== 'm-welcome') m.hidden = true; }); }
   $$('[data-close]').forEach(function (b) { b.addEventListener('click', closeModals); });
   $$('.modal').forEach(function (m) {
-    m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'm-win' && m.id !== 'm-fail') m.hidden = true; });
+    m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'm-win' && m.id !== 'm-fail' && m.id !== 'm-welcome') m.hidden = true; });
   });
   function goHome() { flushTap(); persistCur(); closeModals(); show('s-home'); renderAll(); sync(); }
   $('#b-start').addEventListener('click', startGame);
@@ -1016,19 +1018,16 @@
     delete memStore['pandoku.s.' + id];
     accounts = accounts.filter(function (a) { return a.id !== id; });
     store.set('pandoku.accounts', accounts);
-    var next = accounts.length ? accounts[0].id : newId();
-    activate(next);
-    board = null; G.level = 0;
+    var last = accounts.length === 0;
+    activate(last ? newId() : accounts[0].id);
+    board = null; G.level = 0; settingsFrom = 's-home';
     closeModals();
-    renderAll();
     toast('Konto gelöscht');
+    if (last) { consent = null; store.set('pandoku.consent', null); show('s-home'); openWelcome('first'); return; }
+    renderAll();
     sync();
   });
-  $('#b-new-acc').addEventListener('click', function () {
-    var id = newId();
-    accounts.push({ id: id, name: '', level: 1 });
-    switchTo(id);
-  });
+  $('#b-new-acc').addEventListener('click', function () { save(); openWelcome('new'); });
   $('#b-copy').addEventListener('click', function () {
     var done = function () { toast('User-ID kopiert'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(S.id).then(done, function () { toast('Bitte die ID von Hand markieren und kopieren'); });
@@ -1059,42 +1058,72 @@
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   // ---------- Willkommen: Name wählen und Datenschutz bestätigen ----------
-  function welcome() {
-    var m = $('#m-welcome'), nameIn = $('#w-name'), ok = $('#w-ok'), box = $('#w-consent'), idIn = $('#w-uid'), msg = $('#w-msg');
-    var hasName = S.known || S.level > 1 || S.solved > 0;
-    nameIn.value = hasName ? S.name : '';
-    function check() {
-      var useId = !$('#w-id-area').hidden && idIn.value.trim();
-      ok.disabled = !box.checked || (!useId && nameIn.value.replace(/\s+/g, ' ').trim().length < 2);
-    }
-    nameIn.addEventListener('input', check); box.addEventListener('change', check); idIn.addEventListener('input', check);
-    $('#w-have-id').addEventListener('click', function () { $('#w-id-area').hidden = false; this.hidden = true; idIn.focus(); check(); });
-    ok.addEventListener('click', async function () {
-      consent = { v: 1, at: new Date().toISOString() };
-      var useId = !$('#w-id-area').hidden && idIn.value.trim();
-      if (useId) {
-        store.set('pandoku.consent', consent);
-        $('#in-uid').value = idIn.value;
-        ok.disabled = true; msg.textContent = 'Suche das Konto …';
-        await login();
-        ok.disabled = false;
-        if (!normalizeId(idIn.value) || S.id !== normalizeId(idIn.value)) { msg.textContent = $('#login-msg').textContent; consent = null; store.set('pandoku.consent', null); return; }
-      } else {
-        var v = nameIn.value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-        store.set('pandoku.consent', consent);
-        if (v !== S.name) { S.name = v; S.queue.push({ t: 'name', name: v }); save(); }
-      }
-      m.hidden = true;
-      renderAll(); sync(); music.sync();
-    });
-    check();
-    m.hidden = false;
+  // Pflicht: Ohne dieses Fenster gibt es kein Konto und kein Spiel. Es lässt sich nicht wegtippen.
+  var welcomeMode = 'first';
+  function isFresh(st) { return !st.known && st.level === 1 && !st.solved && !st.queue.length && !st.cur; }
+  function welcomeCheck() {
+    var useId = !$('#w-id-area').hidden && $('#w-uid').value.trim();
+    $('#w-ok').disabled = !$('#w-consent').checked || (!useId && $('#w-name').value.replace(/\s+/g, ' ').trim().length < 2);
   }
+  function openWelcome(mode) {
+    welcomeMode = mode;
+    $('#w-name').value = mode === 'first' && !isFresh(S) ? S.name : '';
+    $('#w-uid').value = ''; $('#w-id-area').hidden = true; $('#w-have-id').hidden = false;
+    $('#w-consent').checked = false; $('#w-msg').textContent = '';
+    $('#w-title').textContent = mode === 'new' ? 'Neues Konto' : 'Willkommen bei Pandoku';
+    $('#w-cancel').hidden = mode !== 'new';
+    welcomeCheck();
+    closeModals();
+    $('#app').inert = true;
+    $('#m-welcome').hidden = false;
+    renderAll();
+  }
+  function closeWelcome() { $('#m-welcome').hidden = true; $('#app').inert = false; }
+  $('#w-name').addEventListener('input', welcomeCheck);
+  $('#w-uid').addEventListener('input', welcomeCheck);
+  $('#w-consent').addEventListener('change', welcomeCheck);
+  $('#w-have-id').addEventListener('click', function () { $('#w-id-area').hidden = false; this.hidden = true; $('#w-uid').focus(); welcomeCheck(); });
+  $('#w-cancel').addEventListener('click', function () { if (welcomeMode === 'new') closeWelcome(); });
+  $('#w-ok').addEventListener('click', async function () {
+    var ok = this, msg = $('#w-msg'), idIn = $('#w-uid');
+    if (!$('#w-consent').checked) return;
+    var useId = !$('#w-id-area').hidden && idIn.value.trim();
+    var before = consent, placeholder = welcomeMode === 'first' && isFresh(S) ? S.id : null;
+    consent = { v: 1, at: new Date().toISOString() };
+    if (useId) {
+      var want = normalizeId(idIn.value);
+      if (!want) { consent = before; msg.textContent = 'Das ist keine gültige User-ID. Sie sieht so aus: PANDA-XXXX-XXXX-XXXX.'; return; }
+      ok.disabled = true; msg.textContent = 'Suche das Konto …';
+      $('#in-uid').value = idIn.value;
+      await login();
+      ok.disabled = false;
+      if (S.id !== want) { consent = before; msg.textContent = $('#login-msg').textContent; return; }
+      if (placeholder && placeholder !== want) {   // das leere Platzhalter-Konto wird nicht gebraucht
+        accounts = accounts.filter(function (a) { return a.id !== placeholder; });
+        store.set('pandoku.accounts', accounts);
+        try { localStorage.removeItem('pandoku.s.' + placeholder); } catch (e) { /* egal */ }
+        delete memStore['pandoku.s.' + placeholder];
+      }
+      store.set('pandoku.consent', consent);
+    } else {
+      var v = $('#w-name').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+      if (v.length < 2) { consent = before; return; }
+      store.set('pandoku.consent', consent);
+      if (welcomeMode === 'new') {
+        var id = newId();
+        store.set('pandoku.s.' + id, freshState(id, v));
+        accounts.push({ id: id, name: v, level: 1 });
+        switchTo(id);
+      } else if (v !== S.name) { S.name = v; S.queue.push({ t: 'name', name: v }); save(); }
+    }
+    closeWelcome();
+    show('s-home'); renderAll(); sync(); music.sync();
+  });
 
   // ---------- Start ----------
   renderAll();
   show('s-home');
-  if (consented()) sync(); else welcome();
+  if (consented()) sync(); else openWelcome('first');
   getLevel(S.level);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { /* ohne Offline-Modus */ }); });

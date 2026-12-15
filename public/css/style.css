@@ -307,8 +307,8 @@ button, a.round, .legal-links a { transition: transform .16s cubic-bezier(.3, 1.
 .wordmark svg { width: .92em; height: .92em; margin: 0 .02em; transform: translateY(.04em) rotate(-8deg); animation: logo-tilt 6s ease-in-out infinite; }
 @keyframes logo-tilt { 0%, 100% { transform: translateY(.04em) rotate(-8deg); } 50% { transform: translateY(0) rotate(6deg); } }
 .stage { position: relative; flex: 1; min-height: 220px; display: flex; align-items: center; justify-content: center; padding: 6px 0 14px; }
-.mascot-btn { border: none; background: none; padding: 0; width: min(100%, 430px); display: block; }
-#mascot-canvas { display: block; width: 100%; height: auto; aspect-ratio: 128 / 84; image-rendering: pixelated; image-rendering: crisp-edges; }
+.mascot-btn { border: none; background: none; padding: 0; width: min(100%, 440px); display: block; }
+#mascot-canvas { display: block; width: 100%; height: auto; aspect-ratio: 440 / 290; }
 .home-actions { display: flex; flex-direction: column; gap: 16px; align-items: center; padding-top: 8px; }
 .cta { width: min(100%, 360px); border: none; border-radius: 999px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 20px 11px; }
 .cta b { font-family: var(--display); font-size: 30px; font-weight: 800; letter-spacing: -.4px; line-height: 1.1; }
@@ -352,3 +352,8 @@ button, a.round, .legal-links a { transition: transform .16s cubic-bezier(.3, 1.
 .consent input { width: 24px; height: 24px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }
 .consent a { color: var(--accent-dark); }
 .welcome .hint a { color: var(--mute); }
+
+/* Vor der Zustimmung: nur Icons, kein Name, keine Coins */
+.avatar span:empty, .pill.coins span:empty { display: none; }
+.preconsent .avatar { padding: 5px; }
+.preconsent .pill.coins { padding: 8px 10px; }
