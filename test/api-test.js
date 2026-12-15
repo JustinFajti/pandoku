@@ -160,6 +160,28 @@ function call(handler, body) {
     L.applyEvent(u, { t: 'buy', item: 'cos:balaclava' }); assert.equal(E3.outfitDeal(u, 'roadman').price, 2120);
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:roadman' }), true); assert.equal(u.coins, 5000 - 500 - 2120); assert.ok(u.cos.includes(',cargo,') && u.cos.includes(',gloves,'));
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:roadman' }), false, 'schon komplett'); assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:teufel' }), false, 'zu teuer'); }
+  // Geschenke: über den Freundescode finden, schenken, beim Empfänger einsammeln
+  { const gift = require('../api/gift.js'), G1 = 'PANDA-GIFT-AAAA-0001', G2 = 'PANDA-GIFT-BBBB-0002';
+    let a = await call(sync, { id: G1, create: true, consent: true, name: 'Schenker', events: [] });
+    let b = await call(sync, { id: G2, create: true, consent: true, name: 'Glückspilz', events: [] });
+    assert.ok(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.json.fc)); assert.deepEqual(b.json.gifts, []);
+    r = await call(gift, { action: 'lookup', code: b.json.fc.toLowerCase() }); assert.equal(r.json.player.name, 'Glückspilz'); assert.ok(!JSON.stringify(r.json).includes('PANDA-'));
+    r = await call(gift, { action: 'lookup', code: 'ZZZZ-ZZZZ' }); assert.equal(r.json.error, 'unknown');
+    r = await call(gift, { id: G1, to: b.json.fc, item: 'joker' }); assert.equal(r.json.error, 'coins', 'ohne Coins kein Geschenk');
+    r = await call(admin, { code: process.env.PANDOKU_ADMIN_CODE || 'x', action: 'list' });
+    process.env.PANDOKU_ADMIN_CODE = 'ADMIN-TEST-TEST';
+    r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: L.pubOf(G1), fields: { coins: 1000 } });
+    r = await call(gift, { id: G1, to: a.json.fc, item: 'joker' }); assert.equal(r.json.error, 'self');
+    r = await call(gift, { id: G1, to: b.json.fc, item: 'joker' }); assert.equal(r.json.ok, true); assert.equal(r.json.coins, 750);
+    r = await call(gift, { id: G1, to: b.json.fc, item: 'cos:cap' }); assert.equal(r.json.coins, 450);
+    r = await call(gift, { id: G1, to: b.json.fc, item: 'quatsch' }); assert.equal(r.json.error, 'bad_item');
+    r = await call(check, { id: G2 }); assert.equal(r.json.gifts, 2);
+    b = await call(sync, { id: G2, events: [] }); assert.equal(b.json.gifts.length, 2); assert.equal(b.json.gifts[0].from, 'Schenker'); const j0 = b.json.state.jokers;
+    b = await call(sync, { id: G2, events: [], claim: [b.json.gifts[0].gid] }); assert.equal(b.json.state.jokers, j0 + 1); assert.equal(b.json.gifts.length, 1);
+    b = await call(sync, { id: G2, events: [], claim: 'all' }); assert.ok(b.json.state.cos.includes(',cap,')); assert.equal(b.json.gifts.length, 0);
+    r = await call(gift, { id: G1, to: b.json.fc, item: 'cos:cap' }); assert.equal(r.json.error, 'owned');
+    b = await call(sync, { id: G2, events: [], claim: 'all' }); assert.equal(b.json.state.jokers, j0 + 1, 'nichts doppelt');
+    delete process.env.PANDOKU_ADMIN_CODE; }
   // Tipp-Paket: 400 Coins für 5 Tipps, ohne genug Coins abgelehnt
   { const u = L.newUser('Paket'); u.coins = 450; const h0 = u.hints;
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'hintpack' }), true); assert.equal(u.hints, h0 + 5); assert.equal(u.coins, 50);

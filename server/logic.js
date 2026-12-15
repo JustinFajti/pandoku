@@ -19,6 +19,31 @@ const int = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(x) || 0))
 // Wann es auf dem Gerät passiert ist (wichtig für den Bambus-Boost, auch wenn offline gespielt wurde): nie in der Zukunft, höchstens 2 Tage zurück
 const evTime = (ev) => { const now = Date.now(), t = Math.floor(Number(ev.at) || now); return Math.min(now, Math.max(now - 2 * 864e5, t)); };
 
+// Gibt einen Gegenstand aus dem Shop (gekauft oder geschenkt bekommen)
+function grant(u, item) {
+  if (item === 'joker') u.jokers += 1; else if (item === 'pack') u.jokers += 5;
+  else if (item === 'hint') u.hints += 1; else if (item === 'hintpack') u.hints += 5; else if (item === 'life') u.extra += 1;
+  else if (item === 'skip') u.skips = (u.skips || 0) + 1;
+  else if (item === 'bamboo') u.bamboo = (u.bamboo || 0) + 1;
+}
+// ----- Geschenke und Freundescodes -----
+// Freundescode: die ersten 8 Zeichen der öffentlichen Kennung. Verrät die geheime User-ID nicht.
+const friendCode = (pub) => { const c = String(pub).slice(0, 8).toUpperCase(); return c.slice(0, 4) + '-' + c.slice(4); };
+const codeKey = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+// Was sich verschenken lässt: Hilfen aus dem Shop und Panda-Style-Teile. Liefert den Preis oder 0.
+function giftPrice(item) {
+  if (typeof item !== 'string') return 0;
+  if (item.indexOf('cos:') === 0) { const c = E.COS[item.slice(4)]; return c ? c.price : 0; }
+  return E.RULES.prices[item] || 0;
+}
+// Geschenk einlösen. Ein Style-Teil, das man inzwischen schon hat, wird in Coins ausgezahlt.
+function applyGift(u, g) {
+  if (!g || !giftPrice(g.item)) return false;
+  if (g.item.indexOf('cos:') === 0) { const id = g.item.slice(4); if (E.owns(u, id)) u.coins += E.COS[id].price; else u.cos = (u.cos || ',') + id + ','; }
+  else grant(u, g.item);
+  u.giftsGot = (u.giftsGot || 0) + 1;
+  return true;
+}
 // Wendet ein Ereignis an. Der Server rechnet alles selbst nach; true = übernommen.
 function applyEvent(u, ev) {
   if (!ev || typeof ev !== 'object') return false;
@@ -51,10 +76,7 @@ function applyEvent(u, ev) {
       u.coins -= price;
       u.maxCoins = Math.max(u.maxCoins || 0, u.coins + price);
       u.spent = (u.spent || 0) + price;
-      if (ev.item === 'joker') u.jokers += 1; else if (ev.item === 'pack') u.jokers += 5;
-      else if (ev.item === 'hint') u.hints += 1; else if (ev.item === 'hintpack') u.hints += 5; else if (ev.item === 'life') u.extra += 1;
-      else if (ev.item === 'skip') u.skips = (u.skips || 0) + 1;
-      else if (ev.item === 'bamboo') u.bamboo = (u.bamboo || 0) + 1;
+      grant(u, ev.item);
       return true;
     }
     case 'use': {
@@ -134,7 +156,7 @@ async function sweep(store) {
   const pubs = old[0] || [];
   if (!pubs.length) return 0;
   const cmds = [];
-  pubs.forEach((p) => { cmds.push(['ZREM', 'lb', p], ['ZREM', 'all', p], ['HDEL', 'names', p], ['HDEL', 'stats', p], ['ZREM', 'seen', p], ['DEL', 'u:' + p]); });
+  pubs.forEach((p) => { cmds.push(['ZREM', 'lb', p], ['ZREM', 'all', p], ['HDEL', 'fcode', codeKey(p)], ['HDEL', 'names', p], ['HDEL', 'stats', p], ['ZREM', 'seen', p], ['DEL', 'u:' + p]); });
   await store.exec(cmds);
   for (const p of pubs) await releaseName(store, p);
   return pubs.length;
@@ -228,4 +250,4 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-module.exports = { listed, canonLevel, sameSol, validId, pubOf, cleanName, newUser, applyEvent, scoreOf, publicState, readBody, send, KEEP_SEC, snapshot, sign, fromSnapshot, sweep, claimName, claimFree, releaseName, statsOf };
+module.exports = { grant, friendCode, codeKey, giftPrice, applyGift, listed, canonLevel, sameSol, validId, pubOf, cleanName, newUser, applyEvent, scoreOf, publicState, readBody, send, KEEP_SEC, snapshot, sign, fromSnapshot, sweep, claimName, claimFree, releaseName, statsOf };

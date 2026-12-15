@@ -843,3 +843,18 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .out-del { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--card); box-shadow: var(--lift); display: flex; align-items: center; justify-content: center; color: var(--mute); padding: 0; }
 .out-del svg { width: 12px; height: 12px; }
 .cf-list .deal b { color: #4E9A3F; }
+/* ---------- Geschenke ---------- */
+#pl-gift { gap: 8px; } #pl-gift svg { width: 22px; height: 22px; } #pl-gift[hidden] { display: none; }
+.item .pic img { width: 44px; height: 44px; }
+.item .btn.armed { background: var(--points); color: #fff; }
+.modal.gift-modal { z-index: 44; align-items: center; }
+.gift-sheet { align-items: center; text-align: center; gap: 10px; padding-top: 26px; }
+.gift-ic { width: 64px; height: 64px; color: var(--points); animation: bob 1s ease-in-out infinite alternate; }
+.gift-sheet h2 { font-size: 24px; }
+.gift-sheet > small { color: var(--mute); font-weight: 700; min-height: 16px; }
+.gift-from { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.gift-from img { width: 38px; height: 38px; background: var(--t-M); border-radius: 12px; padding: 3px; }
+.gift-item { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--card); border-radius: 18px; padding: 14px 22px; min-width: 180px; box-shadow: var(--lift); }
+.gift-item img { height: 120px; aspect-ratio: 132 / 118; } .gift-item svg { width: 64px; height: 64px; } .gift-item [hidden] { display: none; }
+.gift-item b { font-size: 18px; }
+.gift-sheet .btn.big { width: 100%; }

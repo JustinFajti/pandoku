@@ -12,9 +12,9 @@ module.exports = async function handler(req, res) {
   if (!L.validId(body.id)) return L.send(res, 400, { error: 'bad_id' });
   const pub = L.pubOf(body.id);
   try {
-    const [gone, rev] = await store.exec([['HGET', 'deleted', pub], ['HGET', 'rev', pub]]);
+    const [gone, rev, gifts] = await store.exec([['HGET', 'deleted', pub], ['HGET', 'rev', pub], ['HLEN', 'g:' + pub]]);
     if (gone) return L.send(res, 410, { error: 'deleted' });
-    return L.send(res, 200, { ok: true, rev: Number(rev) || 0, build: BUILD });
+    return L.send(res, 200, { ok: true, rev: Number(rev) || 0, build: BUILD, gifts: Number(gifts) || 0 });
   } catch (err) {
     return L.send(res, 500, { error: 'server' });
   }

@@ -53,6 +53,14 @@ module.exports = async function handler(req, res) {
           results.push(ok);
         } else results.push(L.applyEvent(user, ev));
       }
+      // Geschenke: einlösen, was die App einsammeln will, und melden, was noch wartet
+      const gkey = 'g:' + pub, claimed = [];
+      const [gvals] = await store.exec([['HVALS', gkey]]);
+      let gifts = (gvals || []).map((v) => { try { return JSON.parse(v); } catch (e) { return null; } }).filter(Boolean).sort((a, b) => a.at - b.at);
+      if (body.claim) {
+        const want = Array.isArray(body.claim) ? body.claim.map(String) : null;   // 'all' = alle
+        gifts = gifts.filter((g) => { if (want && want.indexOf(String(g.gid)) < 0) return true; if (L.applyGift(user, g)) claimed.push(g.gid); return false; });
+      }
       E.claimAchievements(user);   // erreichte Erfolge zahlen ihre Coins aus
       user.updated = Date.now();
       const snap = L.snapshot(user);
@@ -65,10 +73,11 @@ module.exports = async function handler(req, res) {
         ['ZADD', 'seen', String(Date.now()), pub],
         ['DEL', lock],
         ['ZREVRANK', 'lb', pub],
-        ['ZCARD', 'lb']
-      ]);
+        ['ZCARD', 'lb'],
+        ['HSETNX', 'fcode', L.codeKey(pub), pub]
+      ].concat(claimed.map((gid) => ['HDEL', gkey, String(gid)])));
       L.sweep(store).catch(() => {});
-      return L.send(res, 200, { ok: true, created, restored, state: L.publicState(user), snap, sig: L.sign(pub, snap), results,
+      return L.send(res, 200, { ok: true, created, restored, state: L.publicState(user), snap, sig: L.sign(pub, snap), results, fc: L.friendCode(pub), gifts, claimed,
         rank: rank == null ? null : Number(rank) + 1, total: Number(total) || 0 });
     } finally {
       await store.exec([['DEL', lock]]).catch(() => {});

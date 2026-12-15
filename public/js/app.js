@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 60 wird zu 0.6.0, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 60;
+  // Spielversion: Build 62 wird zu 0.6.2, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 62;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -303,6 +303,8 @@
       if (r.status === 410) { accountGone(id); return; }
       if (r.status !== 200) return;
       net.store = true; S.known = true; S.rank = r.json.rank;
+      if (r.json.fc) S.fc = r.json.fc;
+      if (r.json.gifts) gotGifts(r.json.gifts);
       if (r.json.snap && r.json.sig) { S.snap = r.json.snap; S.sig = r.json.sig; }
       S.queue.splice(0, sent.length);
       if (S.queue.length === 0) { adopt(r.json.state); save(); break; }
@@ -325,6 +327,7 @@
     var rev = r.json.rev || 0;
     if (rev !== S.adminRev) { S.adminRev = rev; save(); sync(); }
     if (r.json.build > BUILD) noteUpdate(r.json.build);
+    if (r.json.gifts > 0 && $('#m-gift').hidden && !giftBusy) sync();   // ein Geschenk wartet: gleich abholen
   }
 
   // ---------- Selbst aktualisieren ----------
@@ -521,13 +524,118 @@
       : { solved: t.solved || 0, time: t.time || 0, streak: t.streak || 0, ach: t.ach || 0, iq: t.iq || 0 };
     $('#pl-name').textContent = name;
     plStyle = me ? S.look : (t && t.look) || 'm||||||||||';
-    $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + 'Platz ' + rank;
+    $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + (rank ? 'Platz ' + rank : 'Freundescode ' + (t.fc || ''));
+    giveTo = me || !t || !t.fc ? null : { fc: t.fc, name: name };
+    $('#pl-gift').hidden = !giveTo || !consented();
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
     $('#pl-stats').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
     openModal('m-player');
     if (window.PandokuMascot && PandokuMascot.guest) { PandokuMascot.__g = true; PandokuMascot.guest($('#pl-mascot'), plStyle); PandokuMascot.__g = false; }
   }
+  // ---------- Geschenke ----------
+  var giveTo = null, gvTab = 'perks', giftQueue = [], giftBusy = false;
+  function itemLabel(item) {
+    if (item.indexOf('cos:') === 0) { var c = E.COS[item.slice(4)]; return c ? c.name : 'Überraschung'; }
+    var sh = SHOP.filter(function (x) { return x.item === item; })[0]; return sh ? sh.name : 'Überraschung';
+  }
+  function renderGive() {
+    if (!giveTo) return;
+    $('#gv-title').textContent = 'Geschenk für ' + giveTo.name;
+    $$('#gv-tabs button').forEach(function (b) { var on = b.getAttribute('data-gv') === gvTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    var list = $('#gv-list'); list.innerHTML = '';
+    var rows = gvTab === 'perks' ? SHOP.map(function (it) { return { item: it.item, name: it.name, desc: it.desc, price: RULES.prices[it.item], icon: it.icon, tint: it.tint, badge: it.badge }; })
+      : E.COSMETICS.map(function (c) { return { item: 'cos:' + c.id, name: c.name, desc: SLOT_NAMES[c.slot], price: c.price, cos: c }; });
+    rows.forEach(function (r) {
+      var row = document.createElement('div'); row.className = 'item';
+      var pic = document.createElement('div'); pic.className = 'pic'; pic.style.background = r.tint || 'var(--fill)';
+      if (r.cos) { var im = document.createElement('img'); im.className = 'av-img'; im.alt = ''; var one = { g: 'm' }; one[r.cos.slot] = r.cos.id + ':' + r.cos.col; queuePreview(im, lookStr(one), isFaceSlot(r.cos.slot) ? 'face' : 'body'); pic.appendChild(im); }
+      else pic.innerHTML = icon(r.icon) + (r.badge ? '<em>' + r.badge + '</em>' : '');
+      var txt = document.createElement('div'); txt.className = 'txt'; txt.innerHTML = '<div class="name-row"><b></b></div><span></span>';
+      txt.querySelector('b').textContent = r.name; txt.querySelector('span').textContent = r.desc;
+      var btn = document.createElement('button'); btn.className = 'btn primary'; btn.innerHTML = icon('i-coin') + fmt(r.price); btn.disabled = S.coins < r.price;
+      var arm = 0;
+      btn.addEventListener('click', function () {
+        if (!btn.classList.contains('armed')) { btn.classList.add('armed'); btn.textContent = 'Schenken?'; clearTimeout(arm); arm = setTimeout(function () { btn.classList.remove('armed'); btn.innerHTML = icon('i-coin') + fmt(r.price); }, 3000); return; }
+        clearTimeout(arm); sendGift(r.item, r.name, btn);
+      });
+      row.appendChild(pic); row.appendChild(txt); row.appendChild(btn); list.appendChild(row);
+    });
+  }
+  async function sendGift(item, name, btn) {
+    if (giftBusy || !giveTo) return;
+    giftBusy = true; btn.disabled = true; btn.textContent = '…';
+    // erst alles abgleichen, damit der Server den aktuellen Coin-Stand kennt
+    for (var w = 0; w < 30 && (syncBusy || S.queue.length); w++) { if (!syncBusy) sync(); await sleep(250); }
+    var r = await post('/api/gift', { id: S.id, to: giveTo.fc, item: item });
+    giftBusy = false;
+    var msgs = { coins: 'Dafür reichen deine Coins nicht.', owned: giveTo.name + ' hat das schon.', self: 'Dir selbst kannst du nichts schenken.', unknown: 'Diesen Spieler gibt es nicht mehr.', full: giveTo.name + ' hat schon sehr viele Geschenke offen.' };
+    if (!r || r.status !== 200) { toast(r && r.status === 409 ? 'Kurz warten und nochmal versuchen.' : 'Keine Verbindung. Das Geschenk wurde nicht verschickt.'); renderGive(); return; }
+    if (!r.json.ok) { toast(msgs[r.json.error] || 'Das hat nicht geklappt.'); renderGive(); return; }
+    S.coins = r.json.coins; S.spent = (S.spent || 0) + (RULES.prices[item] || (E.COS[item.slice(4)] || {}).price || 0); save();
+    sounds.buy(); vibe([20, 30, 20]); confetti();
+    toast(name + ' an ' + giveTo.name + ' verschenkt!');
+    renderAll(); renderGive();
+  }
+  // Geschenke bekommen: eins nach dem anderen zeigen, mit „Alles einsammeln“
+  function gotGifts(list) {
+    giftQueue = (list || []).filter(function (g) { return g && g.gid; });
+    if (!giftQueue.length) { if (!$('#m-gift').hidden) $('#m-gift').hidden = true; return; }
+    if (!consented() || !$('#m-welcome').hidden) return;
+    showGift();
+  }
+  function showGift() {
+    var g = giftQueue[0]; if (!g) { $('#m-gift').hidden = true; return; }
+    $('#gf-count').textContent = giftQueue.length > 1 ? giftQueue.length + ' Geschenke warten' : '';
+    $('#gf-from').textContent = g.from || 'Panda'; $('#gf-avatar').src = avatarUrl(g.look);
+    $('#gf-name').textContent = itemLabel(g.item);
+    var img = $('#gf-img'), svg = $('#gf-svg');
+    if (g.item.indexOf('cos:') === 0 && E.COS[g.item.slice(4)]) {
+      var c = E.COS[g.item.slice(4)], one = lookParts(); one[c.slot] = c.id + ':' + c.col;
+      img.hidden = false; svg.setAttribute('hidden', ''); img.src = pandaUrl(lookStr(one), 'body');
+    } else { var sh = SHOP.filter(function (x) { return x.item === g.item; })[0]; img.hidden = true; svg.removeAttribute('hidden'); $('#gf-use').setAttribute('href', '#' + (sh ? sh.icon : 'i-gift')); }
+    $('#gf-all').hidden = giftQueue.length < 2; $('#gf-all').textContent = 'Alle ' + giftQueue.length + ' einsammeln';
+    if ($('#m-gift').hidden) { openModal('m-gift'); sounds.win(); vibe([30, 40, 30]); }
+  }
+  async function takeGifts(all) {
+    if (giftBusy || !giftQueue.length) return;
+    giftBusy = true;
+    var ids = all ? giftQueue.map(function (g) { return g.gid; }) : [giftQueue[0].gid], names = (all ? giftQueue : [giftQueue[0]]).map(function (g) { return itemLabel(g.item); });
+    for (var w = 0; w < 30 && (syncBusy || S.queue.length); w++) { if (!syncBusy) sync(); await sleep(250); }
+    var r = await post('/api/sync', { id: S.id, events: [], claim: ids });
+    giftBusy = false;
+    if (!r || r.status !== 200) { toast('Keine Verbindung. Versuch es gleich nochmal.'); return; }
+    adopt(r.json.state); if (r.json.snap && r.json.sig) { S.snap = r.json.snap; S.sig = r.json.sig; } save();
+    sounds.buy(); confetti();
+    toast(names.length === 1 ? names[0] + ' eingesammelt!' : names.length + ' Geschenke eingesammelt!');
+    giftQueue = r.json.gifts || [];
+    if (giftQueue.length) showGift(); else $('#m-gift').hidden = true;
+    renderAll();
+  }
+  $('#gf-take').addEventListener('click', function () { takeGifts(false); });
+  $('#gf-all').addEventListener('click', function () { takeGifts(true); });
+  $('#pl-gift').addEventListener('click', function () { if (!giveTo) return; gvTab = 'perks'; openModal('m-give'); renderGive(); $('#m-give .sheet').scrollTop = 0; });
+  $$('#gv-tabs button').forEach(function (b) { b.addEventListener('click', function () { gvTab = b.getAttribute('data-gv'); renderGive(); }); });
+  // Freundescode: eigenen kopieren, fremden ansehen
+  $('#b-fc-copy').addEventListener('click', function () {
+    if (!S.fc) { toast('Dein Code kommt, sobald du online bist.'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(S.fc).then(function () { toast('Freundescode kopiert'); }, function () { toast('Bitte den Code von Hand kopieren'); });
+    else toast('Dein Freundescode: ' + S.fc);
+  });
+  async function findFriend() {
+    var msg = $('#fc-msg'), code = $('#in-fc').value.trim();
+    if (code.replace(/[^a-z0-9]/gi, '').length < 8) { msg.textContent = 'Ein Freundescode hat 8 Zeichen, zum Beispiel AB12-CD34.'; return; }
+    msg.textContent = 'Suche …';
+    var r = await post('/api/gift', { action: 'lookup', code: code });
+    if (!r || r.status !== 200) { msg.textContent = 'Keine Verbindung.'; return; }
+    if (!r.json.ok) { msg.textContent = 'Zu diesem Code gibt es keinen Spieler.'; return; }
+    var pl = r.json.player; msg.textContent = '';
+    if (pl.fc === S.fc) { msg.textContent = 'Das ist dein eigener Code.'; return; }
+    openPlayer(0, pl.name, pl.level, false, pl);
+  }
+  $('#b-fc-go').addEventListener('click', findFriend);
+  $('#in-fc').addEventListener('keydown', function (e) { if (e.key === 'Enter') findFriend(); });
+
   // Statistik: was man bisher alles gemacht hat
   function renderStats() {
     var big = Math.max(S.maxN || 0, 0);
@@ -765,6 +873,7 @@
     $('#app-version').textContent = 'Version ' + versionText(BUILD);
     $('#acc-title').textContent = S.name;
     $('#acc-id').textContent = S.id;
+    $('#fc-mine').textContent = S.fc || '····-····';
     var box = $('#acc-list');
     box.innerHTML = '';
     accounts.forEach(function (a) {
@@ -1995,7 +2104,7 @@
     });
   }).observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
   // Nach unten wischen schließt ein Sheet; Griff oben zeigt, dass das geht
-  var NO_SWIPE = { 'm-welcome': 1, 'm-fail': 1 };
+  var NO_SWIPE = { 'm-welcome': 1, 'm-fail': 1, 'm-gift': 1 };
   $$('.modal').forEach(function (m) {
     if (NO_SWIPE[m.id]) return;
     var sh = m.querySelector('.sheet');

@@ -85,6 +85,8 @@ function memExec(cmd) {
     case 'HGET': { const h = mem.h.get(key); return h && h.has(String(cmd[2])) ? h.get(String(cmd[2])) : null; }
     case 'HDEL': { const h = mem.h.get(key); return h && h.delete(String(cmd[2])) ? 1 : 0; }
     case 'HMGET': { const h = mem.h.get(key) || new Map(); return cmd.slice(2).map((f) => (h.has(String(f)) ? h.get(String(f)) : null)); }
+    case 'HVALS': return [...(mem.h.get(key) || new Map()).values()];
+    case 'HLEN': return (mem.h.get(key) || new Map()).size;
     default: throw new Error('unbekannter Befehl ' + op);
   }
 }

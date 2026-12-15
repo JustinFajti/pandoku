@@ -746,32 +746,38 @@
       p.footL = [7 * Math.cos(ph), -Math.max(0, Math.sin(ph)) * 6]; p.footR = [-7 * Math.cos(ph + 1.2), -Math.max(0, Math.sin(ph + 1.2)) * 6];
       p.handL = [-34 + Math.sin(ph) * 7, -34]; p.handR = [34 + Math.sin(ph) * 7, -34];
       p.look = Math.cos(b * Math.PI / 2) * 0.7; p.eyes = 'open'; p.mouth = 'flat'; p.sq = 0;
+      var cq = (b * 2) % 1; fx({ k: 'dust', x: p.x - Math.cos(b * Math.PI / 2) * 16, y: GROUND + 3, r: 2 + cq * 8, a: (1 - cq) * 0.6 });
     },
     lean: function (p, b) {                              // Straße: lässig wippen, eine Hand vor der Brust
       var bob = Math.abs(Math.sin(b * Math.PI));
       p.drop = 4 + bob * 5; p.lean = Math.sin(b * Math.PI / 2) * 0.15; p.headTilt = Math.sin(b * Math.PI) * 0.08;
       p.handR = [18, -66 + Math.sin(b * Math.PI * 2) * 5]; p.handL = [-32, -30]; p.armFrontR = true;
       p.eyes = 'open'; p.mouth = 'flat'; p.look = 0.3; p.sq = 0;
+      if (bob > 0.92) fx({ k: 'dust', x: p.x + 18, y: GROUND + 3, r: 5, a: 0.5 });
     },
     waltz: function (p, b) {                             // schick: Walzer mit Drehung
       var sway = Math.sin(b * Math.PI / 2), f = seg(b, 1.5, 2.5), fl = Math.cos(2 * Math.PI * f);
       p.x += sway * 20; p.lean = sway * 0.07; p.lift = Math.abs(Math.sin(b * Math.PI * 0.75)) * 3;
       p.handL = [-45, -80]; p.handR = [28, -50]; p.eyes = 'closed'; p.mouth = 'smile'; p.sq = 0;
+      for (var wz = 0; wz < 3; wz++) fx({ k: 'spark', x: p.x + Math.cos(b * 1.6 + wz * 2.09) * 58, y: GROUND - 70 + Math.sin(b * 1.6 + wz * 2.09) * 16, r: 3.2, col: wz % 2 ? '#FFFDF6' : '#F9CD92' });
       if (f > 0 && f < 1) p.flip = Math.abs(fl) < 0.16 ? (fl < 0 ? -0.16 : 0.16) : fl;
     },
     tip: function (p, b) {                               // schick: Hut ziehen und verbeugen
       var u = Math.sin(Math.PI * b / 4);
       p.handR = L2([35, -42], [24, -114], Math.min(1, u * 2)); p.drop = u * 8; p.headDy = u * 9; p.hip = Math.sin(b * Math.PI) * 3;
       p.eyes = u > 0.6 ? 'closed' : 'open'; p.mouth = 'smile'; p.sq = 0;
+      if (u > 0.75) fx({ k: 'spark', x: p.x + 40, y: GROUND - 160, r: (u - 0.75) * 26 });
     },
     hover: function (p, b) {                             // Flügel/Jetpack: schweben und in der Luft ein Rad schlagen
       p.fly = 1; p.lift = Math.min(1, b * 2, (4 - b) * 2) * (32 + Math.sin(b * Math.PI) * 6) + Math.sin(Math.PI * seg(b, 0.8, 3.2)) * 62; p.rot = Math.PI * 2 * ease(seg(b, 1, 3));
       p.handL = [-50, -82]; p.handR = [50, -82]; p.eyes = 'happy'; p.mouth = 'grin'; p.sq = 0;
+      for (var hv = 0; hv < 3; hv++) { var hq2 = (b * 0.9 + hv / 3) % 1; fx({ k: 'spark', x: p.x + (hv - 1) * 18, y: GROUND - p.lift * SC + 4 + hq2 * 30, r: 3.4 * (1 - hq2), col: hv % 2 ? '#FFFDF6' : '#F9CD92' }); }
     },
     hop: function (p, b) {                               // süß: hüpfen und über dem Kopf klatschen
       var cl = Math.abs(Math.cos(b * Math.PI));
       p.lift = Math.abs(Math.sin(b * Math.PI)) * 15; p.hip = Math.sin(b * Math.PI) * 4;
       p.handL = [-10 - cl * 16, -118]; p.handR = [10 + cl * 16, -118]; p.eyes = 'happy'; p.mouth = 'grin';
+      if (cl > 0.9) fx({ k: 'spark', x: p.x, y: GROUND - 176, r: 6 }); var hp2 = b % 1; fx({ k: 'heart', x: p.x + (Math.floor(b) % 2 ? 44 : -44), y: GROUND - 60 - hp2 * 40, s: 0.45, a: 1 - hp2 });
     }
   };
   function dancePool() {
@@ -796,6 +802,7 @@
       p.look = dir * 0.8 * Math.min(1, u * 6, (1 - u) * 6 + 0.3);
       p.swL = [dir * 5 * Math.sin(ph) * amp, 0]; p.swR = [-dir * 5 * Math.sin(ph) * amp, 0];
       p.walkT = t; p.walkDir = dir; p.walkAmp = amp;
+      var wq = (ph / Math.PI) % 1; if (wq < 0.4 && amp > 0.5) fx({ k: 'dust', x: p.x - dir * 12, y: GROUND + 3, r: 2 + wq * 9, a: (0.4 - wq) * 1.3 });
     };
   }
   function dance(x, order) {
@@ -836,6 +843,7 @@
     return function (p, u, t) {
       p.x = x; p.sit = 1; p.tuck = 1 - ease(seg(u, 0, 0.3)); p.sq = Math.sin(Math.PI * seg(u, 0.05, 0.5)) * 0.9;
       p.headTilt = Math.sin(t * 13) * 0.1 * (1 - u); p.eyes = u < 0.55 ? 'dizzy' : 'open'; p.mouth = u < 0.55 ? 'o' : 'smile';
+      if (u < 0.6) for (var ds = 0; ds < 3; ds++) fx({ k: 'spark', x: x + Math.cos(t * 8 + ds * 2.09) * 34, y: GROUND - 128 + Math.sin(t * 8 + ds * 2.09) * 9, r: 4.5, col: '#F9CD92', a: 1 - u / 0.6 });
       if (u < 0.7) for (var i = 0; i < 4; i++) fx({ k: 'dust', x: x + (i - 1.5) * 28, y: GROUND + 2 - u * 8, r: 4 + u * 9, a: (1 - u / 0.7) * 0.6 });
     };
   }
@@ -844,6 +852,7 @@
     return function (p, u) {
       var up = Math.sin(Math.PI * u);
       p.x = x; p.handL = [L(-35, -44, up), L(-42, -124, up)]; p.handR = [L(35, 44, up), L(-42, -124, up)];
+      if (up > 0.6) { fx({ k: 'spark', x: x - 54, y: GROUND - 156, r: (up - 0.6) * 14 }); fx({ k: 'spark', x: x + 54, y: GROUND - 156, r: (up - 0.6) * 14 }); }
       p.lift = up * 3; p.eyes = up > 0.3 ? 'happy' : 'open'; p.mouth = up > 0.3 ? 'grin' : 'smile'; p.headTilt = -up * 0.05;
     };
   }
@@ -851,6 +860,7 @@
     return function (p, u, t) {
       var up = Math.min(1, u * 6, (1 - u) * 6), base = sit ? [31, -25] : [35, -42];
       p.x = x; p.sit = sit; p.eyes = 'happy'; p.mouth = 'grin'; p.headTilt = 0.05 * up; p.waveUp = up; p.waveSit = sit;
+      for (var wv = 0; wv < 2; wv++) fx({ k: 'spark', x: x + 70 + wv * 12, y: GROUND - (sit ? 128 : 146) - wv * 12, r: Math.max(0, Math.sin(t * 9 + wv * 2)) * 5 * up, col: wv ? '#FFFDF6' : '#F9CD92' });
       p.handR = [L(base[0], 46 + Math.sin(t * 12) * 7, up), L(base[1], sit ? -98 : -112, up)];
     };
   }
@@ -884,12 +894,12 @@
     var side = alt ? -1 : 1, peek = alt ? 148 : 290;
     add(2.4, function (p, u, t) { p.x = X_MID; p.look = (hump(t, 1.2, 2.2) - hump(t, 0.3, 1.1)) * 0.9; });
     add(1.8, walk(X_MID, peek));
-    add(1.4, function (p, u) { var e = hump(u, 0, 1); p.x = peek; p.look = side * 0.7; p.lookY = -e; p.headTilt = -side * 0.05 * e; p.mouth = 'o'; });
+    add(1.4, function (p, u) { var e = hump(u, 0, 1); p.x = peek; p.look = side * 0.7; p.lookY = -e; p.headTilt = -side * 0.05 * e; p.mouth = 'o'; fx({ k: 'leaf', x: peek + side * 34 + Math.sin(u * 7) * 8, y: GROUND - 178 + u * 70, r: Math.sin(u * 8) * 0.9, a: Math.sin(Math.PI * u) }); });
     add(1.8, walk(peek, X_MID));
     add(1.9, wave(X_MID, 0));
-    add(0.45, function (p, u) { p.x = X_MID; p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * u) * 9; });
+    add(0.45, function (p, u) { p.x = X_MID; p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * u) * 9; fx({ k: 'spark', x: X_MID + 34, y: GROUND - 168, r: Math.sin(Math.PI * u) * 7 }); if (u > 0.8) fx({ k: 'dust', x: X_MID, y: GROUND + 3, r: 6, a: 0.5 }); });
     add(18 * BEAT, dance(X_MID, alt ? [2, 0, 3, 1] : [0, 1, 2, 3]));
-    add(1.1, function (p, u, t) { p.x = X_MID; p.eyes = 'happy'; p.mouth = 'grin'; p.handL = [-40, -118]; p.handR = [40, -118]; p.lift = Math.abs(Math.sin(t * 9)) * 5; });
+    add(1.1, function (p, u, t) { p.x = X_MID; p.eyes = 'happy'; p.mouth = 'grin'; p.handL = [-40, -118]; p.handR = [40, -118]; for (var cf = 0; cf < 7; cf++) fx({ k: 'spark', x: X_MID + (cf - 3) * 20 + Math.sin(t * 5 + cf) * 5, y: GROUND - 176 + u * (50 + cf * 6), r: 3.4, col: NOTE_COLS[cf % 4], a: 1 - u * u }); p.lift = Math.abs(Math.sin(t * 9)) * 5; });
     add(1.4, function (p, u) {
       p.x = X_MID; p.look = 0.9; p.mouth = u < 0.6 ? 'o' : 'grin';
       fx({ k: 'bubble', x: X_MID + 66, y: GROUND - 178, s: Math.min(1, u * 5, (1 - u) * 7) });
@@ -901,15 +911,16 @@
     info.snap = sum + 1.4 * 0.6;
     add(1.4, S_GRAB);
     add(7.0, S_EAT);
-    add(1.6, function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; p.handL = [-4 + Math.cos(t * 7) * 8, -34 + Math.sin(t * 7) * 5]; p.headTilt = Math.sin(t * 3) * 0.05; });
+    add(1.6, function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; fx({ k: 'heart', x: X_SIT + 38, y: GROUND - 118 - u * 26, s: 0.5 + u * 0.2, a: Math.sin(Math.PI * u) }); p.handL = [-4 + Math.cos(t * 7) * 8, -34 + Math.sin(t * 7) * 5]; p.headTilt = Math.sin(t * 3) * 0.05; });
     if (!alt) {
-      add(1.3, function (p, u) { var o = Math.sin(Math.PI * u); p.x = X_SIT; p.sit = 1; p.mouth = 'yawn'; p.mouthOpen = o; p.eyes = 'closed'; p.headTilt = -0.08 * o; p.headDy = -2 * o; });
+      add(1.3, function (p, u) { var o = Math.sin(Math.PI * u); p.x = X_SIT; p.sit = 1; p.mouth = 'yawn'; fx({ k: 'bub', x: X_SIT - 30, y: GROUND - 104 + u * 10, r: 2.4 * o, fill: true }); p.mouthOpen = o; p.eyes = 'closed'; p.headTilt = -0.08 * o; p.headDy = -2 * o; });
       add(5.0, function (p, u, t) {
         var br = Math.sin(t * 1.7);
+        if (u < 0.94) fx({ k: 'bub', x: X_SIT + 12, y: GROUND - 84, r: 4 + (1 + br) * 3.4 * Math.min(1, u * 4) });
         p.x = X_SIT; p.sit = 1; p.eyes = 'closed'; p.mouth = 'flat'; p.headDy = 4 + br * 1.6; p.headTilt = 0.12 + br * 0.02; p.breath = br * 2.5;
         for (var i = 0; i < 3; i++) { var ph = (t * 0.42 + i / 3) % 1; fx({ k: 'z', x: X_SIT + 44 + ph * 28, y: GROUND - 150 - ph * 56, size: 10 + ph * 13, a: Math.sin(Math.PI * ph) * Math.min(1, u * 8, (1 - u) * 8) }); }
       });
-      add(0.6, function (p, u) { p.x = X_SIT; p.sit = 1; p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * u) * 5; });
+      add(0.6, function (p, u) { p.x = X_SIT; p.sit = 1; p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * u) * 5; for (var pb = 0; pb < 4; pb++) fx({ k: 'spark', x: X_SIT + 12 + Math.cos(pb * 1.57 + 0.6) * (6 + u * 16), y: GROUND - 84 + Math.sin(pb * 1.57 + 0.6) * (6 + u * 16), r: 3 * (1 - u), col: '#9DBBF2' }); });
       add(0.8, stand(X_SIT));
       add(2.2, walk(X_SIT, X_MID));
       add(1.4, stretch(X_MID));
@@ -1065,6 +1076,8 @@
       } else if (f.k === 'dust') { fillEll(f.x, f.y, f.r, f.r * 0.7, '#D9CDB8');
       } else if (f.k === 'line') { c.strokeStyle = '#CFC3AE'; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x + f.len, f.y); c.stroke();
       } else if (f.k === 'leaf') { leaf(f.x, f.y, f.r, 12, 3.2, G2, G3);
+      } else if (f.k === 'spark') { if (f.r > 0.5) star4(f.x, f.y, f.r, f.col || '#F9CD92');
+      } else if (f.k === 'bub') { if (f.r > 0.5) { if (f.fill) fillEll(f.x, f.y, f.r, f.r * 1.3, '#9DBBF2'); else { c.lineWidth = 1.8; c.strokeStyle = '#9DBBF2'; ell(f.x, f.y, f.r, f.r); c.stroke(); fillEll(f.x - f.r * 0.35, f.y - f.r * 0.35, f.r * 0.25, f.r * 0.2, '#FFFDF6'); } }
       } else if (f.k === 'smoke') { fillEll(f.x, f.y, f.r, f.r * 0.86, '#D2CED3'); fillEll(f.x - f.r * 0.25, f.y - f.r * 0.25, f.r * 0.55, f.r * 0.5, '#ECE7DF');
       } else if (f.k === 'ember') { fillEll(f.x, f.y, f.r, f.r, '#F0A04B'); fillEll(f.x, f.y, f.r * 0.5, f.r * 0.5, '#F9CD92');
       } else if (f.k === 'stick') { if (f.bare) { var bx = Math.cos(f.ang), by = Math.sin(f.ang); c.lineCap = 'round'; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x + bx * f.len, f.y + by * f.len); c.strokeStyle = G3; c.lineWidth = f.lw + 2; c.stroke(); c.strokeStyle = G1; c.lineWidth = f.lw; c.stroke(); } else shootShape(f.x, f.y, f.ang, f.len || 22, f.lw || 5);
@@ -1213,12 +1226,15 @@
       p.tuck = 0; p.sit = 0; p.drop = 0; p.sq = 0;
       p.lift = Math.sin(Math.PI * u) * 86; p.rot = p.rollDir * Math.PI * 2 * ease(seg(u, 0.28, 0.74));
       p.eyes = 'happy'; p.mouth = 'grin'; p.handL = [-47, -102]; p.handR = [47, -102]; p.footL = [-3, 0]; p.footR = [3, 0];
+      for (var tr = 1; tr <= 4; tr++) fx({ k: 'spark', x: p.x - p.rollDir * tr * 13, y: GROUND - p.lift * SC - 50 + tr * 9 + Math.sin(u * 20 + tr) * 4, r: 5 - tr, col: tr % 2 ? '#FFFDF6' : '#F9CD92', a: Math.sin(Math.PI * u) });
     } else if (p.waveUp != null && !p.waveSit && isFancy()) {   // schick: tiefe Verbeugung statt Winken
       var bw = p.waveUp;
       p.drop = bw * 9; p.headDy = bw * 12; p.headTilt = 0; p.eyes = bw > 0.5 ? 'closed' : 'open'; p.mouth = 'smile';
       p.handR = L2([35, -42], [6, -44], bw); p.handL = L2([-35, -42], [-40, -30], bw); p.armFrontR = bw > 0.5;
+      if (bw > 0.7) fx({ k: 'spark', x: p.x + 30, y: GROUND - 150, r: (bw - 0.7) * 20 });
     } else if (p.walkT != null && !isRoad() && isCute()) {      // süß: hüpfender Gang
       p.lift = Math.abs(Math.sin(p.walkT * 7)) * 10 * p.walkAmp; p.eyes = 'happy';
+      var hq = (p.walkT * 7 / Math.PI) % 1; fx({ k: 'heart', x: p.x - p.walkDir * 20, y: GROUND - 20 - hq * 22, s: 0.4, a: (1 - hq) * p.walkAmp });
     } else if (p.walkT != null && isRoad()) {
       var ph = p.walkT * 6.1, a = p.walkAmp, d = p.walkDir, sw = Math.sin(ph);
       p.footL = [d * 5 * Math.cos(ph) * a, -Math.max(0, sw) * 5 * a]; p.footR = [-d * 5 * Math.cos(ph) * a, -Math.max(0, -sw) * 5 * a];
