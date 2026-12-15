@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 27 wird zu 0.2.7, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 27;
+  // Spielversion: Build 28 wird zu 0.2.8, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 28;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -406,6 +406,24 @@
     $('#pl-stats').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
     $('#m-player').hidden = false;
   }
+  // Statistik: was man bisher alles gemacht hat
+  function renderStats() {
+    var big = Math.max(S.maxN || 0, 0);
+    var cells = [
+      ['Coins verdient', fmt(S.earned || 0)], ['Coins ausgegeben', fmt(S.spent || 0)],
+      ['Level geschafft', fmt(S.solved || 0)], ['Verloren', fmt(S.fails || 0) + '×'],
+      ['Fehler insgesamt', fmt(S.mistakesTotal || 0)], ['Ohne Fehler', fmt(S.cleanTotal || 0) + ' Level'],
+      ['Übersprungen', fmt(S.skipped || 0) + ' Level'], ['Ohne Hilfe', fmt(S.noAid || 0) + ' Level'],
+      ['Joker benutzt', fmt(S.jokersUsed || 0)], ['Tipps benutzt', fmt(S.hintsUsed || 0)],
+      ['Spielzeit', fmtTime(S.playtime)], ['Tage gespielt', fmt(S.days || 0)],
+      ['Serie jetzt', fmt(S.streak || 0)], ['Beste Serie', fmt(S.bestStreak || 0)],
+      ['Boss-Level', fmt(S.bosses || 0)], ['Größtes Feld', big ? big + ' × ' + big : '–'],
+      ['Bester IQ', S.bestIQ ? String(S.bestIQ) : '–'], ['Erfolge', E.achievementCount(S) + ' / ' + E.ACHIEVEMENTS.length]
+    ];
+    $('#st-grid').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
+  }
+  function openStats() { renderStats(); openModal('m-stats'); $('#m-stats .sheet').scrollTop = 0; }
+
   // Erfolge: Liste, Gesamtzahl unten, Antippen zeigt den Erfolg groß
   function achProg(a) { return a.time ? fmtTime(a.have) + ' von ' + fmtTime(a.goal) : fmt(a.have) + ' von ' + fmt(a.goal); }
   function renderAch() {
@@ -452,21 +470,26 @@
     });
   }
   // Andere Level werden in einem eigenen Hintergrund-Bauer erzeugt, damit das Spiel nicht wartet
+  // liefert { reg, g }: Farbfelder und die Felder der vorgegebenen Pandas
   function pvBuild(level) {
-    if (levelMem[level]) return Promise.resolve(levelMem[level].reg);
-    if (pvData && pvData[level]) return Promise.resolve(pvData[level].split('').map(function (ch) { return parseInt(ch, 36); }));
+    var cellsOf = function (d) { return (d.givens || []).map(function (r) { return r * d.n + d.sol[r]; }); };
+    if (levelMem[level]) return Promise.resolve({ reg: levelMem[level].reg, g: cellsOf(levelMem[level]) });
+    if (pvData && pvData[level]) {
+      var parts = pvData[level].split('|');
+      return Promise.resolve({ reg: parts[0].split('').map(function (ch) { return parseInt(ch, 36); }), g: parts[1] ? parts[1].split('.').map(Number) : [] });
+    }
     return new Promise(function (resolve) {
       if (pvWorker === null) {
         try {
           pvWorker = new Worker('/js/worker.js');
-          pvWorker.onmessage = function (ev) { var fn = pvWait[ev.data.level]; delete pvWait[ev.data.level]; if (fn) fn(ev.data.reg); };
+          pvWorker.onmessage = function (ev) { var fn = pvWait[ev.data.level]; delete pvWait[ev.data.level]; if (fn) fn({ reg: ev.data.reg, g: cellsOf(ev.data) }); };
         } catch (e) { pvWorker = false; }
       }
-      if (pvWorker === false) { resolve(E.generate(level).reg); return; }
+      if (pvWorker === false) { var d = E.generate(level); resolve({ reg: d.reg, g: cellsOf(d) }); return; }
       pvWait[level] = resolve; pvWorker.postMessage({ level: level });
     });
   }
-  function pvDraw(cv, level, reg) {
+  function pvDraw(cv, level, reg, givens) {
     var n = E.spec(level).n, cols = colorsFor(level, n), px = 84 * Math.min(3, window.devicePixelRatio || 1), ctx = cv.getContext('2d');
     cv.width = cv.height = px;
     var gap = n > 20 ? 0.5 : 1, cs = (px - gap * (n + 1)) / n;
@@ -475,6 +498,12 @@
       ctx.fillStyle = cols[reg[i]];
       ctx.fillRect(gap + (i % n) * (cs + gap), gap + ((i / n) | 0) * (cs + gap), cs, cs);
     }
+    (givens || []).forEach(function (k) {                // vorgegebene Pandas: kleiner Panda-Kopf
+      var x = gap + (k % n) * (cs + gap), y = gap + ((k / n) | 0) * (cs + gap), r = cs / 2;
+      ctx.fillStyle = '#1A1628'; ctx.beginPath(); ctx.arc(x + r * 0.45, y + r * 0.55, r * 0.32, 0, 7); ctx.arc(x + r * 1.55, y + r * 0.55, r * 0.32, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + r, y + r * 1.1, r * 0.72, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1A1628'; ctx.beginPath(); ctx.arc(x + r * 0.7, y + r * 1.05, r * 0.2, 0, 7); ctx.arc(x + r * 1.3, y + r * 1.05, r * 0.2, 0, 7); ctx.fill();
+    });
   }
   function pvCard(level, label) {
     var sp = E.spec(level), me = level === S.level, card = document.createElement('div');
@@ -489,7 +518,7 @@
     });
     card.querySelector('button').addEventListener('click', function () { startGame(level); });
     var cv = card.querySelector('canvas');
-    pvBuild(level).then(function (reg) { if (cv.isConnected || true) pvDraw(cv, level, reg); });
+    pvBuild(level).then(function (d) { pvDraw(cv, level, d.reg, d.g); });
     return card;
   }
   function openPreview() {
@@ -689,7 +718,7 @@
   function buy(item) {
     var price = RULES.prices[item];
     if (!price || S.coins < price) { toast('Dafür reichen deine Coins nicht.'); return; }
-    S.coins -= price;
+    S.coins -= price; S.spent = (S.spent || 0) + price;
     if (item === 'joker') S.jokers += 1; else if (item === 'pack') S.jokers += 5; else if (item === 'hint') S.hints += 1;
     else if (item === 'skip') S.skips = (S.skips || 0) + 1; else S.extra += 1;
     sounds.buy();
@@ -752,16 +781,47 @@
         (cur.q || []).forEach(function (q) { if (data.sol[(q / n) | 0] === q % n && !G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
         G.lives = Math.max(1, Math.min(RULES.lives, cur.lives | 0)); G.mistakes = cur.mistakes | 0; G.aids = !!cur.aids; G.pts = cur.pts | 0;
       }
-      G.givens.forEach(function (q) { if (!G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
+      var resumed = !test && cur && cur.v === E.VERSION && cur.level === level;
+      if (resumed) G.givens.forEach(function (q) { if (!G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
       buildBoard();
-      G.givens.forEach(function (q) { G.cells[q].classList.add('given'); });
-      if (G.givens.length && !(cur && cur.level === level)) toast(G.givens.length === 1 ? 'Ein Panda ist schon vorgegeben. Er verrät dir etwas!' : G.givens.length + ' Pandas sind schon vorgegeben.');
+      if (resumed) G.givens.forEach(function (q) { G.cells[q].classList.add('given'); });
       G.loading = false;
+      if (!resumed) intro(level);
       $('#g-loading').hidden = true;
       boardEl.style.height = '';
       recompute(); renderGame(); fitScreens();
       if (!test) getLevel(level + 1);   // nächstes Level schon im Hintergrund bauen
     });
+  }
+  // Levelstart: erst die Siegesserie zeigen (wenn es eine gibt), dann ploppen die vorgegebenen Pandas auf
+  function intro(level) {
+    var game = G, streak = G.test ? 0 : (S.streak || 0), wait = 220;
+    G.loading = true;
+    if (streak >= 2) {
+      var box = $('#g-streak');
+      $('#gs-num').textContent = streak;
+      $('#gs-bonus').textContent = 'Nächster Sieg: +' + E.streakBonus(streak + 1) + ' Coins Bonus';
+      box.hidden = false; box.classList.remove('out'); void box.offsetWidth; box.classList.add('in');
+      beep(523, 0.1, 'sine', 0.06); beep(784, 0.16, 'sine', 0.06, 0.1);
+      setTimeout(function () { box.classList.add('out'); }, 1500);
+      setTimeout(function () { box.hidden = true; box.classList.remove('in', 'out'); }, 1900);
+      wait = 1950;
+    }
+    setTimeout(function () {
+      if (G !== game) return;
+      G.loading = false;
+      if (!G.givens.length) return;
+      G.givens.forEach(function (q, k) {
+        setTimeout(function () {
+          if (G !== game) return;
+          if (!G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); }
+          recompute(); renderGame();
+          G.cells[q].classList.add('given'); sparkle(G.cells[q]); sounds.place(); vibe(25);
+          persistCur();
+        }, k * 380);
+      });
+      setTimeout(function () { if (G === game) toast(G.givens.length === 1 ? 'Ein Panda ist schon vorgegeben. Er verrät dir etwas!' : G.givens.length + ' Pandas sind schon vorgegeben.'); }, 300);
+    }, wait);
   }
   function buildBoard() {
     var n = G.n, reg = G.reg, html = '';
@@ -1028,6 +1088,7 @@
         toast('Extra-Leben eingesetzt');
         renderGame(); renderAll();
       } else {
+        if (!G.test) { S.fails = (S.fails || 0) + 1; S.mistakesTotal = (S.mistakesTotal || 0) + RULES.lives; E.breakStreak(S); enqueue({ t: 'fail', level: G.level }); }
         persistCur();
         setTimeout(function () { openModal('m-fail'); }, 450);
         return;
@@ -1101,7 +1162,7 @@
     var key = INV[item], price = RULES.prices[item];
     if ((S[key] || 0) > 0) { S[key]--; enqueue({ t: 'use', item: item }); return true; }
     if (S.coins < price) { toast('Dafür fehlen dir ' + fmt(price - S.coins) + ' Coins.'); return false; }
-    S.coins -= price; sounds.buy();
+    S.coins -= price; S.spent = (S.spent || 0) + price; sounds.buy();
     enqueue({ t: 'buy', item: item }); enqueue({ t: 'use', item: item });
     return true;
   }
@@ -1110,6 +1171,7 @@
     var open = [];
     for (var r = 0; r < G.n; r++) if (!G.queenAt[r * G.n + G.sol[r]]) open.push(r * G.n + G.sol[r]);
     if (!open.length || !takeItem('joker')) return;
+    if (!G.test) S.jokersUsed = (S.jokersUsed || 0) + 1;
     G.aids = true;
     clearHint();
     placeQueen(open[Math.floor(Math.random() * open.length)], false);
@@ -1183,8 +1245,9 @@
   function doSkip() {
     var price = RULES.prices.skip;
     if (S.skips > 0) S.skips--;
-    else if (S.coins >= price) { S.coins -= price; sounds.buy(); }
+    else if (S.coins >= price) { S.coins -= price; S.spent = (S.spent || 0) + price; sounds.buy(); }
     else { closeModals(); toast('Dafür fehlen dir ' + fmt(price - S.coins) + ' Coins.'); return; }
+    S.skipped = (S.skipped || 0) + 1;
     E.breakStreak(S);
     S.queue.push({ t: 'skip', level: G.level });
     S.level = G.level + 1; S.cur = null;
@@ -1417,6 +1480,8 @@
   $('#b-ach').addEventListener('click', function () { renderAch(); openModal('m-ach'); $('#m-ach .sheet').scrollTop = 0; });
   $('#b-game-ach').addEventListener('click', function () { flushTap(); renderAch(); openModal('m-ach'); $('#m-ach .sheet').scrollTop = 0; });
   $('#b-preview').addEventListener('click', openPreview);
+  $('#b-stats').addEventListener('click', openStats);
+  $('#h-time').addEventListener('click', openStats);
   $('#b-pv-show').addEventListener('click', pvShow);
   $('#pv-level').addEventListener('keydown', function (e) { if (e.key === 'Enter') pvShow(); });
   if (window.PandokuMascot) window.PandokuMascot.mount($('#mascot-canvas'));

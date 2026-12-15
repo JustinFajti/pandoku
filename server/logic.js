@@ -33,7 +33,7 @@ function applyEvent(u, ev) {
       // Erst ein gesammelter Skip, sonst Coins (bis zur Schuldengrenze)
       if (ev.level !== u.level) return false;
       if ((u.skips || 0) > 0) u.skips--;
-      else if (u.coins >= E.RULES.prices.skip) u.coins -= E.RULES.prices.skip;
+      else if (u.coins >= E.RULES.prices.skip) { u.coins -= E.RULES.prices.skip; u.spent = (u.spent || 0) + E.RULES.prices.skip; }
       else return false;
       E.breakStreak(u);
       u.skipped++; u.level++; u.reached = Date.now();
@@ -44,6 +44,7 @@ function applyEvent(u, ev) {
       if (!price || u.coins < price) return false;
       u.coins -= price;
       u.maxCoins = Math.max(u.maxCoins || 0, u.coins + price);
+      u.spent = (u.spent || 0) + price;
       if (ev.item === 'joker') u.jokers += 1; else if (ev.item === 'pack') u.jokers += 5;
       else if (ev.item === 'hint') u.hints += 1; else if (ev.item === 'life') u.extra += 1;
       else if (ev.item === 'skip') u.skips = (u.skips || 0) + 1;
@@ -54,6 +55,12 @@ function applyEvent(u, ev) {
       if (!key || u[key] <= 0) return false;
       u[key]--;
       if (ev.item === 'hint') u.hintsUsed = (u.hintsUsed || 0) + 1;
+      if (ev.item === 'joker') u.jokersUsed = (u.jokersUsed || 0) + 1;
+      return true;
+    }
+    case 'fail': {   // alle Leben verloren (nur Statistik, höchstens einmal pro Level und Meldung)
+      if (ev.level !== u.level) return false;
+      u.fails = (u.fails || 0) + 1; u.mistakesTotal = (u.mistakesTotal || 0) + E.RULES.lives; E.breakStreak(u);
       return true;
     }
     case 'name': return false;   // Namen prüft sync.js gegen die Liste der vergebenen Namen
@@ -73,24 +80,27 @@ function applyEvent(u, ev) {
 const KEEP_DAYS = 30, KEEP_SEC = KEEP_DAYS * 24 * 3600;
 const SNAP_V1 = ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'skipped', 'points', 'bestIQ', 'created', 'reached'];
 const SNAP_V2 = SNAP_V1.concat(['streak', 'bestStreak', 'cleanRun', 'bestClean', 'cleanTotal', 'bosses', 'extremeNoAid', 'maxN', 'playtime', 'maxCoins']);
-const SNAP_FIELDS = SNAP_V1.concat(E.STAT_KEYS, ['ach']);
+const SNAP_V3 = SNAP_V1.concat(['streak', 'bestStreak', 'cleanRun', 'bestClean', 'cleanTotal', 'bosses', 'extremeNoAid', 'maxN', 'playtime', 'maxCoins',
+  'noAid', 'hardDone', 'hintsUsed', 'days', 'lastDay', 'ach']);
+const SNAP_FIELDS = SNAP_V1.concat(E.STAT_KEYS.filter((k) => SNAP_V1.indexOf(k) < 0), ['ach']);
 const TEXT_FIELDS = { name: 1, ach: 1 };
 function secret() {
   const env = process.env;
   return env.PANDOKU_SECRET || crypto.createHash('sha256').update('pandoku-sig:' + (env.REDIS_URL || env.KV_URL || env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN || 'dev')).digest('hex');
 }
-function snapshot(u) { const o = { v: 3 }; SNAP_FIELDS.forEach((k) => { o[k] = u[k] == null ? (TEXT_FIELDS[k] ? '' : 0) : u[k]; }); return o; }
+function snapshot(u) { const o = { v: 4 }; SNAP_FIELDS.forEach((k) => { o[k] = u[k] == null ? (TEXT_FIELDS[k] ? '' : 0) : u[k]; }); return o; }
 function sign(pub, snap) { return crypto.createHmac('sha256', secret()).update(pub + '|' + JSON.stringify(snap)).digest('hex').slice(0, 40); }
 function fromSnapshot(pub, restore) {
   if (!restore || typeof restore !== 'object' || !restore.snap || typeof restore.sig !== 'string') return null;
-  const v = restore.snap.v === 3 ? 3 : restore.snap.v === 2 ? 2 : 1, fields = v === 3 ? SNAP_FIELDS : v === 2 ? SNAP_V2 : SNAP_V1;   // alte Kopien bleiben gültig
+  const v = [1, 2, 3, 4].indexOf(restore.snap.v) >= 0 ? restore.snap.v : 1;   // alte Kopien bleiben gültig
+  const fields = v === 4 ? SNAP_FIELDS : v === 3 ? SNAP_V3 : v === 2 ? SNAP_V2 : SNAP_V1;
   const snap = {}; snap.v = v;
   fields.forEach((k) => { snap[k] = restore.snap[k]; });
   const want = sign(pub, snap);
   if (want.length !== restore.sig.length || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(restore.sig))) return null;
   const u = newUser(snap.name);
   fields.forEach((k) => { if (!TEXT_FIELDS[k]) u[k] = Number(snap[k]) || 0; });
-  if (v === 3) u.ach = /^[a-z0-9,]*$/.test(String(snap.ach || '')) ? String(snap.ach || '') : '';
+  if (v >= 3) u.ach = /^[a-z0-9,]*$/.test(String(snap.ach || '')) ? String(snap.ach || '') : '';
   u.name = cleanName(snap.name);
   return u;
 }

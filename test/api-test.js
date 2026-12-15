@@ -42,6 +42,7 @@ function call(handler, body) {
   r = await call(sync, { id: A, events: [] });
   assert.ok(r.json.state.coins >= 0, 'kein Minus'); assert.ok(skips < 12);
   assert.equal(r.json.state.streak, 0, 'Skip beendet die Serie'); assert.equal(r.json.state.bestStreak, 2);
+  assert.equal(r.json.state.earned, mirror.coins, 'verdiente Coins gezählt'); assert.equal(r.json.state.skipped, 1);
   // Namen sind eindeutig, auch bei anderer Groß-/Kleinschreibung
   const nameApi = require('../api/name.js');
   r = await call(nameApi, { id: B, name: 'JUSTIN' }); assert.equal(r.json.ok, false); assert.equal(r.json.error, 'name_taken');
@@ -52,6 +53,9 @@ function call(handler, body) {
   await call(sync, { id: B, create: true, name: 'Mara' });
   r = await call(sync, { id: B, events: [{ t: 'name', name: 'justin' }] });
   assert.deepEqual(r.json.results, [false]); assert.equal(r.json.state.name, 'Mara', 'vergebener Name wird abgelehnt');
+  // Verloren: zählt in der Statistik und beendet die Serie
+  r = await call(sync, { id: B, events: [{ t: 'fail', level: 1 }, { t: 'fail', level: 7 }] });
+  assert.deepEqual(r.json.results, [true, false]); assert.equal(r.json.state.fails, 1); assert.equal(r.json.state.mistakesTotal, 3);
   // Spielzeit: nie mehr als wirklich vergangen ist
   r = await call(sync, { id: B, events: [{ t: 'time', s: 60 }, { t: 'time', s: 50000 }] });
   assert.ok(r.json.state.playtime >= 60 && r.json.state.playtime < 400, 'Spielzeit begrenzt: ' + r.json.state.playtime);
