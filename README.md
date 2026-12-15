@@ -108,7 +108,7 @@ Level 5 ist also bei jedem Spieler dasselbe Level. Zur Sicherheit steht in `serv
 (Fingerabdruck und Lösung). Höhere Level baut der Server einmal und merkt sie sich in Redis. Jedes geschaffte Level wird damit verglichen:
 Passt es nicht, zählt es nicht. So ist die Bestenliste fair.
 
-**Vorgegebene Pandas:** Bei schweren, extremen und Boss-Leveln sitzen manchmal ein oder zwei Pandas schon fest (`givens` in `spec()`).
+**Vorgegebene Pandas:** In manchen Leveln sitzt ein Panda schon fest (`givens` in `spec()`, immer höchstens einer). Am Anfang oft (Level 3–30: jedes zweite, alle Bosse), bis Level 100 in etwa jedem dritten, danach immer seltener. Ab Level 1000 nur noch bei sehr großen, sehr schweren Leveln (Boss oder Extrem ab 22×22). `node tools-playtest.js` zeigt die Verteilung, Schwierigkeit und Coins.
 Das Level wird um sie herum gebaut: Ohne die Vorgabe gäbe es mehr als eine Lösung, mit ihr ist es eindeutig und ohne Raten lösbar.
 
 ## Schutz gegen Schummeln

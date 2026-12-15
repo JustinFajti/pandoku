@@ -46,7 +46,7 @@ function applyEvent(u, ev) {
       u.maxCoins = Math.max(u.maxCoins || 0, u.coins + price);
       u.spent = (u.spent || 0) + price;
       if (ev.item === 'joker') u.jokers += 1; else if (ev.item === 'pack') u.jokers += 5;
-      else if (ev.item === 'hint') u.hints += 1; else if (ev.item === 'life') u.extra += 1;
+      else if (ev.item === 'hint') u.hints += 1; else if (ev.item === 'hintpack') u.hints += 5; else if (ev.item === 'life') u.extra += 1;
       else if (ev.item === 'skip') u.skips = (u.skips || 0) + 1;
       return true;
     }

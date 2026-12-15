@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 39 wird zu 0.3.9, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 39;
+  // Spielversion: Build 41 wird zu 0.4.1, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 41;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -853,10 +853,11 @@
     { item: 'hint', name: 'Tipp', desc: 'Zeigt den nächsten logischen Schritt mit Erklärung.', icon: 'i-bulb', tint: '#FDF1D3' },
     { item: 'skip', name: 'Skip', desc: 'Überspringt ein Level. Für das übersprungene Level gibt es keine Coins.', icon: 'i-skip', tint: '#FDE7CF' },
     { item: 'life', name: 'Extra-Leben', desc: 'Rettet dich einmal, wenn alle Leben weg sind.', icon: 'i-bamboo-plus', tint: '#E3F3DA' },
-    { item: 'pack', name: 'Joker-Paket', desc: 'Fünf Joker mit Rabatt.', icon: 'i-wink', tint: '#DDF0EE', badge: '×5' }
+    { item: 'pack', name: 'Joker-Paket', desc: 'Fünf Joker mit Rabatt.', icon: 'i-wink', tint: '#DDF0EE', badge: '×5' },
+    { item: 'hintpack', name: 'Tipp-Paket', desc: 'Fünf Tipps mit Rabatt.', icon: 'i-bulb', tint: '#FCE6B0', badge: '×5' }
   ];
   function renderShop() {
-    var have = { joker: S.jokers, hint: S.hints, skip: S.skips || 0, life: S.extra, pack: S.jokers };
+    var have = { joker: S.jokers, hint: S.hints, skip: S.skips || 0, life: S.extra, pack: S.jokers, hintpack: S.hints };
     $('#shop-list').innerHTML = SHOP.map(function (it) {
       var price = RULES.prices[it.item];
       return '<div class="item"><div class="pic" style="background:' + it.tint + '">' + icon(it.icon) + (it.badge ? '<em>' + it.badge + '</em>' : '') + '</div>' +
@@ -868,7 +869,7 @@
     var price = RULES.prices[item];
     if (!price || S.coins < price) { toast('Dafür reichen deine Coins nicht.'); return; }
     S.coins -= price; S.spent = (S.spent || 0) + price;
-    if (item === 'joker') S.jokers += 1; else if (item === 'pack') S.jokers += 5; else if (item === 'hint') S.hints += 1;
+    if (item === 'joker') S.jokers += 1; else if (item === 'pack') S.jokers += 5; else if (item === 'hint') S.hints += 1; else if (item === 'hintpack') S.hints += 5;
     else if (item === 'skip') S.skips = (S.skips || 0) + 1; else S.extra += 1;
     sounds.buy();
     enqueue({ t: 'buy', item: item });
@@ -933,7 +934,7 @@
       var resumed = !test && cur && cur.v === E.VERSION && cur.level === level;
       if (resumed) G.givens.forEach(function (q) { if (!G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
       buildBoard();
-      if (resumed) G.givens.forEach(function (q) { G.cells[q].classList.add('given'); });
+      if (resumed) G.givens.forEach(function (q) { markGiven(q); });
       G.loading = false;
       if (!resumed) intro(level);
       $('#g-loading').hidden = true;
@@ -941,6 +942,12 @@
       recompute(); renderGame(); fitScreens();
       if (!test) getLevel(level + 1);   // nächstes Level schon im Hintergrund bauen
     });
+  }
+  // Vorgegebener Panda: 2,5 Sekunden mit weißem Rahmen, dann sanft ausblenden
+  function markGiven(q) {
+    var el = G.cells[q]; if (!el) return;
+    el.classList.add('given', 'ring');
+    setTimeout(function () { el.classList.remove('ring'); }, 2500);
   }
   // Levelstart: erst die Siegesserie zeigen (wenn es eine gibt), dann ploppen die vorgegebenen Pandas auf
   function intro(level) {
@@ -965,7 +972,7 @@
           if (G !== game) return;
           if (!G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); }
           recompute(); renderGame();
-          G.cells[q].classList.add('given'); sparkle(G.cells[q]); sounds.place(); vibe(25);
+          markGiven(q); sparkle(G.cells[q]); sounds.place(); vibe(25);
           persistCur();
         }, k * 380);
       });

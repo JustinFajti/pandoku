@@ -490,7 +490,9 @@ svg { image-rendering: pixelated; }
 #m-board .sheet-head h2 { font-size: 24px; }
 .lb-row b { font-variant-numeric: tabular-nums; }
 /* vorgegebener Panda: fester Rahmen, lässt sich nicht verändern */
-.cell.given::before { content: ""; position: absolute; inset: 2px; border-radius: inherit; border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 0 0 1px rgba(43, 35, 64, .25); pointer-events: none; }
+.cell.given::before { content: ""; position: absolute; inset: 2px; border-radius: inherit; border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 0 0 1px rgba(43, 35, 64, .25); pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+/* Der weiße Rahmen zeigt nur am Anfang kurz, welcher Panda vorgegeben ist, danach sieht er aus wie jeder andere */
+.cell.given.ring::before { opacity: 1; }
 
 /* Zoom: Ränder blass, solange dort noch Felder sind */
 .board-wrap.zoomed {

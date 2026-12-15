@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = 6;
+  var VERSION = 7;
 
   // ---------- Zufall (ganzzahlig, auf jedem Gerät gleich) ----------
   function mulberry32(seed) {
@@ -90,13 +90,16 @@
     var iq = Math.round(st.iq0 + (st.iq1 - st.iq0) * mix) + (hash2(level, 99) % 7);
     if (boss) iq += 10;
     if (level > 8000) iq += Math.floor((level - 8000) / 20);
-    // Vorgegebene Pandas: vor allem bei schweren, extremen und Boss-Leveln. Das Level wird um sie herum gebaut.
-    var roll = hash2(level, 4242) % 100, givens = 0;
-    if (n >= 6 && level >= 6) {
-      if (boss) givens = n >= 14 ? 2 : 1;
-      else if (tier === 'E') givens = roll < 60 ? (n >= 14 && roll < 30 ? 2 : 1) : 0;
-      else if (tier === 'S') givens = roll < 35 ? 1 : 0;
-      else if (tier === 'M') givens = roll < 8 ? 1 : 0;
+    // Vorgegebene Pandas: am Anfang oft (zum Reinkommen), dann immer seltener. Ganz hinten nur noch bei sehr großen,
+    // sehr schweren Leveln (Boss oder Extrem ab 22×22). Immer genau einer. Das Level wird um ihn herum gebaut, und er ist nötig.
+    var roll = hash2(level, 4242) % 100, givens = 0, chance = 0;
+    if (level >= 3) {
+      if (level <= 30) chance = boss ? 100 : 50;
+      else if (level <= 100) chance = boss ? 100 : 30;
+      else if (level <= 300) chance = boss ? 50 : tier === 'E' ? 25 : tier === 'S' ? 12 : 0;
+      else if (level <= 1000) chance = boss ? 15 : tier === 'E' ? 4 : 0;
+      else if (n >= 22) chance = boss ? 35 : tier === 'E' ? 12 : 0;
+      if (roll < chance) givens = 1;   // immer nur ein Panda pro Level, dafür in mehr Leveln
     }
     if (givens) iq += 6 * givens;
     return {
@@ -113,7 +116,7 @@
   // Extra-Leben (200) ≈ 10 Level, Skip (600) ≈ 30 Level. Ein Skip selbst bringt keine Coins.
   var RULES = {
     startCoins: 0, startJokers: 3, startHints: 3, startSkips: 1, lives: 3,
-    prices: { joker: 250, hint: 100, skip: 600, life: 200, pack: 1000 },
+    prices: { joker: 250, hint: 100, skip: 600, life: 200, pack: 1000, hintpack: 400 },
     bonusClean: 4, bonusNoAid: 2, lifePenalty: 2, minReward: 2,
     streakStep: 1, streakMax: 5, nameMax: 10
   };

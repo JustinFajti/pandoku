@@ -112,5 +112,9 @@ function call(handler, body) {
   r = await call(board, {}); assert.ok(!r.json.top.some((t) => t.name === 'Zurück' || t.name === 'Wieder'), 'nicht wieder in der Bestenliste');
   r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, true, 'Name nach Löschen frei');
   delete process.env.PANDOKU_ADMIN_CODE;
+  // Tipp-Paket: 400 Coins für 5 Tipps, ohne genug Coins abgelehnt
+  { const u = L.newUser('Paket'); u.coins = 450; const h0 = u.hints;
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'hintpack' }), true); assert.equal(u.hints, h0 + 5); assert.equal(u.coins, 50);
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'hintpack' }), false, 'zu wenig Coins'); }
   console.log('API-Tests bestanden (inklusive Admin).');
 })().catch((e) => { console.error('FEHLER', e); process.exit(1); });
