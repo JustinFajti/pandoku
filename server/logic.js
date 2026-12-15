@@ -45,6 +45,7 @@ function applyEvent(u, ev) {
     }
     case 'buy': {
       if (typeof ev.item === 'string' && ev.item.indexOf('cos:') === 0) return E.buyCosmetic(u, ev.item.slice(4));
+      if (typeof ev.item === 'string' && ev.item.indexOf('set:') === 0) return E.buyOutfit(u, ev.item.slice(4));
       const price = E.RULES.prices[ev.item];
       if (!price || u.coins < price) return false;
       u.coins -= price;

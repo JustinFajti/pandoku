@@ -154,6 +154,12 @@ function call(handler, body) {
     const s7 = L.snapshot(u); assert.equal(L.fromSnapshot('z', { snap: s7, sig: L.sign('z', s7) }).lb, false);
     const s6 = Object.assign({}, s7, { v: 6 }); delete s6.lb; assert.equal(L.listed(L.fromSnapshot('z', { snap: s6, sig: L.sign('z', s6) })), true); }
   r = await call(sync, { id: 'PANDA-OHNE-OHNE-OHNE', create: true, name: 'Ohne', events: [] }); assert.equal(r.code, 403, 'ohne Zustimmung kein Konto');
+  // Outfit: fehlende Teile zusammen 20 % günstiger; schon Gekauftes wird nicht nochmal berechnet
+  { const E3 = require('../public/js/engine.js'); const u = L.newUser('Set'); u.coins = 5000;
+    assert.equal(E3.outfitDeal(u, 'roadman').full, 3150); assert.equal(E3.outfitDeal(u, 'roadman').price, 2520);
+    L.applyEvent(u, { t: 'buy', item: 'cos:balaclava' }); assert.equal(E3.outfitDeal(u, 'roadman').price, 2120);
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:roadman' }), true); assert.equal(u.coins, 5000 - 500 - 2120); assert.ok(u.cos.includes(',cargo,') && u.cos.includes(',gloves,'));
+    assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:roadman' }), false, 'schon komplett'); assert.equal(L.applyEvent(u, { t: 'buy', item: 'set:teufel' }), false, 'zu teuer'); }
   // Tipp-Paket: 400 Coins für 5 Tipps, ohne genug Coins abgelehnt
   { const u = L.newUser('Paket'); u.coins = 450; const h0 = u.hints;
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'hintpack' }), true); assert.equal(u.hints, h0 + 5); assert.equal(u.coins, 50);

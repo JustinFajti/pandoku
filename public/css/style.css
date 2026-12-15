@@ -827,3 +827,19 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .bamboo-chip.armed { background: #DDF0D2; color: #2F6B34; }
 :root[data-theme="dark"] .bamboo-chip.armed { background: #233B25; color: #BFE6B0; }
 .bamboo-chip[hidden] { display: none; }
+/* Outfits-Reiter */
+.slot-tabs .tab-out { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-dark); background: var(--soft); }
+.slot-tabs .tab-out.on { background: var(--accent); color: #fff; }
+.outfit-grid { display: flex; flex-direction: column; gap: 8px; }
+.outfit-grid[hidden], .item-grid[hidden], .color-row[hidden] { display: none; }
+.outfit-grid h4 { margin: 4px 2px 0; font-size: 15px; }
+.outfit-grid h4 small { font-weight: 600; color: var(--mute); font-size: 12px; margin-left: 4px; }
+.item-grid.out2 { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.ltile img.big { width: 92px; height: 82px; }
+.ltile s, .buy-info s { opacity: .6; font-weight: 500; margin-left: 3px; }
+.ltile { position: relative; cursor: pointer; }
+.ltile.add { justify-content: center; box-shadow: inset 0 0 0 1.5px var(--line); background: none; gap: 4px; }
+.ltile.add .plus { font-size: 28px; font-weight: 800; color: var(--accent-dark); line-height: 1; }
+.out-del { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--card); box-shadow: var(--lift); display: flex; align-items: center; justify-content: center; color: var(--mute); padding: 0; }
+.out-del svg { width: 12px; height: 12px; }
+.cf-list .deal b { color: #4E9A3F; }

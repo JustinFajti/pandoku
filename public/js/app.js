@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 56 wird zu 0.5.6, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 56;
+  // Spielversion: Build 57 wird zu 0.5.7, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 57;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -987,17 +987,24 @@
     ['#h-avatar', '#acc-avatar', '#hs-avatar'].forEach(function (sel) { var el = $(sel); if (el && el.getAttribute('src') !== u) el.src = u; });
   }
   // Anprobieren: pro Platz ein noch nicht gekauftes Teil ('id:farbe'). Mehrere gleichzeitig, gekauft wird alles zusammen.
-  var tryOn = {}, lookTab = 'hat';
-  var OUTFITS = [
-    { name: 'Roadman', parts: { hat: 'balaclava:black', body: 'tech:black', legs: 'cargo:black', feet: 'runner:black', neck: 'bag:black', hand: 'gloves:black' } },
-    { name: 'Gentleman', parts: { hat: 'tophat:black', eyes: 'mono:orange', neck: 'bow:pink', body: 'suit:black', legs: 'suitpants:black', feet: 'dress:black' } },
-    { name: 'Engel', parts: { back: 'angel:white', fx: 'halo:orange', body: 'hoodie:white' } },
-    { name: 'Teufel', parts: { hat: 'horns:pink', back: 'dragon:pink', fx: 'fire:orange' } },
-    { name: 'Winter', parts: { hat: 'beanie:blue', neck: 'scarf:pink', body: 'puffer:blue', legs: 'jeans:blue', feet: 'boots:orange', hand: 'gloves:pink', fx: 'snow:blue' } }
-  ];
-  function previewLook() { var o = lookParts(); Object.keys(tryOn).forEach(function (k) { o[k] = tryOn[k]; }); return o; }
+  var tryOn = {}, lookTab = 'outfits', tryBundle = null;   // tryBundle: ein ganzes Outfit in der Anprobe (20 % günstiger)
+  function previewLook() {
+    var o = lookParts();
+    if (tryBundle) { var bp = E.OUTFIT[tryBundle].parts; Object.keys(bp).forEach(function (k) { o[k] = bp[k]; }); }
+    Object.keys(tryOn).forEach(function (k) { o[k] = tryOn[k]; });
+    return o;
+  }
+  function pickBundle(id) {
+    var of = E.OUTFIT[id], deal = E.outfitDeal(S, id);
+    tryOn = {};
+    if (!deal.missing.length) { tryBundle = null; var o = lookParts(); Object.keys(of.parts).forEach(function (k) { o[k] = of.parts[k]; }); setLook(o); return; }   // schon alles da: anziehen
+    if (tryBundle === id) { tryBundle = null; return; }
+    tryBundle = id;
+    Object.keys(of.parts).forEach(function (k) { if (!E.owns(S, idOf(of.parts[k]))) tryOn[k] = of.parts[k]; });
+  }
   function cartItems() { return E.SLOTS.filter(function (k) { return tryOn[k]; }).map(function (k) { return E.COS[idOf(tryOn[k])]; }); }
-  function cartTotal() { return cartItems().reduce(function (n, it) { return n + it.price; }, 0); }
+  function cartFull() { return cartItems().reduce(function (n, it) { return n + it.price; }, 0); }
+  function cartTotal() { return tryBundle ? E.outfitDeal(S, tryBundle).price : cartFull(); }
   function renderLook() {
     var L = lookParts(), P = previewLook(), pv = pandaUrl(lookStr(P), 'body'), items = cartItems(), total = cartTotal();
     $$('[data-look]').forEach(function (box) {
@@ -1005,19 +1012,12 @@
       if (!box.firstChild) {
         box.innerHTML = '<div class="look-stage"><img class="look-big av-img" alt="Dein Panda"></div>' +
           '<div class="seg seg2" role="radiogroup" aria-label="Panda"><button role="radio" data-g="m">Panda</button><button role="radio" data-g="w">Pandadame</button></div>' +
-          '<div class="outfits"><span>Outfit-Ideen</span>' + OUTFITS.map(function (of, n) { return '<button data-outfit="' + n + '">' + of.name + '</button>'; }).join('') + '</div>' +
-          '<div class="slot-tabs" role="tablist">' + E.SLOTS.map(function (k) { return '<button role="tab" data-slot="' + k + '">' + SLOT_NAMES[k] + '</button>'; }).join('') + '</div>' +
+          '<div class="slot-tabs" role="tablist"><button role="tab" data-slot="outfits" class="tab-out">Outfits</button>' + E.SLOTS.map(function (k) { return '<button role="tab" data-slot="' + k + '">' + SLOT_NAMES[k] + '</button>'; }).join('') + '</div>' +
           '<div class="color-row"></div><div class="item-grid"></div>' +
           '<div class="buy-bar" hidden><div class="buy-info"><b></b><span></span></div><button class="btn soft" data-act="clear">Leeren</button><button class="btn primary" data-act="buy"></button></div>';
         $$('[data-g]', box).forEach(function (b) { b.addEventListener('click', function () { var o = lookParts(); o.g = b.getAttribute('data-g'); setLook(o); renderLook(); }); });
         $$('[data-slot]', box).forEach(function (b) { b.addEventListener('click', function () { lookTab = b.getAttribute('data-slot'); renderLook(); }); });
-        box.querySelector('[data-act="clear"]').addEventListener('click', function () { tryOn = {}; renderLook(); });
-        $$('[data-outfit]', box).forEach(function (b) { b.addEventListener('click', function () {
-          // ganzes Outfit: Gekauftes wird angezogen, der Rest kommt in die Anprobe
-          var of = OUTFITS[+b.getAttribute('data-outfit')], o = lookParts();
-          Object.keys(of.parts).forEach(function (k) { var v = of.parts[k]; if (E.owns(S, idOf(v))) { o[k] = v; delete tryOn[k]; } else tryOn[k] = v; });
-          setLook(o); renderLook();
-        }); });
+        box.querySelector('[data-act="clear"]').addEventListener('click', function () { tryOn = {}; tryBundle = null; renderLook(); });
         box.querySelector('[data-act="buy"]').addEventListener('click', askBuy);
       }
       var img = box.querySelector('.look-big'); if (img.getAttribute('src') !== pv) img.src = pv;
@@ -1025,7 +1025,12 @@
       $$('[data-slot]', box).forEach(function (b) {
         var k = b.getAttribute('data-slot'); b.classList.toggle('on', k === lookTab); b.classList.toggle('has', !!P[k]); b.classList.toggle('try', !!tryOn[k]);
       });
-      var slot = lookTab, cur = P[slot], curId = idOf(cur);
+      var isOut = lookTab === 'outfits';
+      box.querySelector('.color-row').hidden = isOut; box.querySelector('.item-grid').hidden = isOut;
+      var og = box.querySelector('.outfit-grid'); if (!og) { og = document.createElement('div'); og.className = 'outfit-grid'; box.insertBefore(og, box.querySelector('.buy-bar')); }
+      og.hidden = !isOut;
+      if (isOut) renderOutfits(og, L);
+      var slot = isOut ? 'hat' : lookTab, cur = P[slot], curId = idOf(cur);
       // Farben für das Teil, das an diesem Platz gerade sitzt
       var cr = box.querySelector('.color-row'); cr.innerHTML = '';
       if (curId) {
@@ -1056,6 +1061,7 @@
         else st.innerHTML = icon('i-coin') + fmt(c.price);
         t.appendChild(st);
         t.addEventListener('click', function () {
+          tryBundle = null;
           if (!c.id) { delete tryOn[slot]; var o0 = lookParts(); o0[slot] = ''; setLook(o0); }
           else if (have) { delete tryOn[slot]; var o = lookParts(); if (idOf(o[slot]) !== c.id) { o[slot] = c.id + ':' + c.col; setLook(o); } }
           else if (trying) delete tryOn[slot];
@@ -1066,11 +1072,50 @@
       });
       var bar = box.querySelector('.buy-bar'); bar.hidden = !items.length;
       if (items.length) {
-        bar.querySelector('b').textContent = items.length === 1 ? items[0].name : items.length + ' Teile';
-        bar.querySelector('span').innerHTML = icon('i-coin') + fmt(total) + (S.coins < total ? ' · dir fehlen ' + fmt(total - S.coins) : '');
+        bar.querySelector('b').textContent = tryBundle ? E.OUTFIT[tryBundle].name : items.length === 1 ? items[0].name : items.length + ' Teile';
+        bar.querySelector('span').innerHTML = icon('i-coin') + fmt(total) + (tryBundle ? ' <s>' + fmt(cartFull()) + '</s>' : '') + (S.coins < total ? ' · dir fehlen ' + fmt(total - S.coins) : '');
         var bb = bar.querySelector('[data-act="buy"]'); bb.textContent = 'Kaufen'; bb.disabled = S.coins < total;
       }
     });
+  }
+  // Outfits: fertige Sets (günstiger als einzeln) und eigene, gespeicherte Outfits
+  function renderOutfits(og, L) {
+    og.innerHTML = '<h4>Fertige Outfits <small>20 % günstiger als einzeln</small></h4>';
+    var grid = document.createElement('div'); grid.className = 'item-grid out2'; og.appendChild(grid);
+    E.OUTFITS.forEach(function (of) {
+      var deal = E.outfitDeal(S, of.id), o = { g: L.g }; Object.keys(of.parts).forEach(function (k) { o[k] = of.parts[k]; });
+      var t = document.createElement('button'); t.className = 'ltile' + (tryBundle === of.id ? ' on try' : '');
+      var th = document.createElement('img'); th.className = 'av-img big'; th.alt = ''; t.appendChild(th); queuePreview(th, lookStr(o), 'body');
+      var nm = document.createElement('b'); nm.textContent = of.name; t.appendChild(nm);
+      var st = document.createElement('small');
+      if (!deal.missing.length) st.textContent = 'Gekauft · anziehen';
+      else st.innerHTML = icon('i-coin') + fmt(deal.price) + ' <s>' + fmt(deal.full) + '</s>';
+      t.appendChild(st);
+      t.addEventListener('click', function () { pickBundle(of.id); renderLook(); });
+      grid.appendChild(t);
+    });
+    var h = document.createElement('h4'); h.innerHTML = 'Meine Outfits <small>speichern und mit einem Tipp anziehen</small>'; og.appendChild(h);
+    var mine = document.createElement('div'); mine.className = 'item-grid out2'; og.appendChild(mine);
+    (S.saved || []).forEach(function (sv, n) {
+      var t = document.createElement('div'); t.className = 'ltile' + (E.cleanStyle(sv, S) === S.look ? ' on' : ''); t.setAttribute('role', 'button'); t.tabIndex = 0;
+      var th = document.createElement('img'); th.className = 'av-img big'; th.alt = ''; t.appendChild(th); queuePreview(th, sv, 'body');
+      var nm = document.createElement('b'); nm.textContent = 'Outfit ' + (n + 1); t.appendChild(nm);
+      var del = document.createElement('button'); del.className = 'out-del'; del.setAttribute('aria-label', 'Outfit ' + (n + 1) + ' löschen'); del.innerHTML = icon('i-close');
+      del.addEventListener('click', function (e) { e.stopPropagation(); S.saved.splice(n, 1); save(); renderLook(); });
+      t.appendChild(del);
+      t.addEventListener('click', function () { tryOn = {}; tryBundle = null; setLook(lookParts(sv)); renderLook(); });
+      mine.appendChild(t);
+    });
+    if ((S.saved || []).length < 8) {
+      var add = document.createElement('button'); add.className = 'ltile add';
+      add.innerHTML = '<span class="plus">+</span><b>Aktuelles Outfit speichern</b>';
+      add.addEventListener('click', function () {
+        S.saved = S.saved || [];
+        if (S.saved.indexOf(S.look) >= 0) { toast('Dieses Outfit ist schon gespeichert.'); return; }
+        S.saved.push(S.look); save(); toast('Outfit gespeichert'); renderLook();
+      });
+      mine.appendChild(add);
+    }
   }
   // Kleines Fenster: das Teil am ganzen Panda ansehen, dann direkt zurück oder anprobieren
   var peekDo = null;
@@ -1082,13 +1127,14 @@
     var b = $('#pk-do'); b.hidden = !!active; b.textContent = have ? 'Anziehen' : 'Anprobieren';
     peekDo = act; openModal('m-peek');
   }
-  function openStyle() { tryOn = {}; lookTab = 'hat'; openModal('m-style'); renderLook(); $('#m-style .sheet').scrollTop = 0; }
+  function openStyle() { tryOn = {}; tryBundle = null; lookTab = 'outfits'; openModal('m-style'); renderLook(); $('#m-style .sheet').scrollTop = 0; }
   // Kaufen: erst nachfragen, mit Liste und Summe
   function askBuy() {
     var items = cartItems(), total = cartTotal();
     if (!items.length) return;
     if (S.coins < total) { toast('Dafür reichen deine Coins nicht.'); return; }
     $('#cf-list').innerHTML = items.map(function (it) { return '<div><span>' + it.name + ' <small>' + SLOT_NAMES[it.slot] + '</small></span><b>' + icon('i-coin') + fmt(it.price) + '</b></div>'; }).join('') +
+      (tryBundle ? '<div class="deal"><span>Outfit-Rabatt (' + E.OUTFIT[tryBundle].name + ')</span><b>−' + fmt(cartFull() - total) + '</b></div>' : '') +
       '<div class="total"><span>Zusammen</span><b>' + icon('i-coin') + fmt(total) + '</b></div>';
     $('#cf-text').textContent = 'Bist du sicher? Danach hast du noch ' + fmt(S.coins - total) + ' Coins. Gekauftes bleibt für immer deins.';
     openModal('m-confirm');
@@ -1096,12 +1142,17 @@
   function buyCart() {
     var items = cartItems(), total = cartTotal(), o = lookParts();
     if (!items.length || S.coins < total) { $('#m-confirm').hidden = true; return; }
-    items.forEach(function (it) {
+    if (tryBundle) {
+      var bp = E.OUTFIT[tryBundle].parts;
+      if (!E.buyOutfit(S, tryBundle)) { $('#m-confirm').hidden = true; return; }
+      S.queue.push({ t: 'buy', item: 'set:' + tryBundle });
+      Object.keys(bp).forEach(function (k) { o[k] = tryOn[k] || bp[k]; });
+    } else items.forEach(function (it) {
       if (!E.buyCosmetic(S, it.id)) return;
       S.queue.push({ t: 'buy', item: 'cos:' + it.id });
       o[it.slot] = tryOn[it.slot];
     });
-    tryOn = {};
+    tryOn = {}; tryBundle = null;
     save(); sounds.buy(); vibe([20, 30, 20]);
     $('#m-confirm').hidden = true;
     setLook(o); syncSoon(); renderAll();

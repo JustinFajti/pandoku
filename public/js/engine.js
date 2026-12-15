@@ -177,6 +177,33 @@
     });
     return out.join('|');
   }
+  // Ganze Outfits: alle fehlenden Teile auf einmal, 20 % günstiger als einzeln
+  var OUTFITS = [
+    { id: 'roadman', name: 'Roadman', parts: { hat: 'balaclava:black', neck: 'bag:black', body: 'tech:black', legs: 'cargo:black', feet: 'runner:black', hand: 'gloves:black' } },
+    { id: 'gentleman', name: 'Gentleman', parts: { hat: 'tophat:black', eyes: 'mono:orange', neck: 'bow:pink', body: 'suit:black', legs: 'suitpants:black', feet: 'dress:black', wrist: 'watch:black' } },
+    { id: 'fee', name: 'Fee', parts: { hat: 'flower:pink', body: 'tee:pink', back: 'butterfly:pink', fx: 'sparkle:pink' } },
+    { id: 'engel', name: 'Engel', parts: { body: 'hoodie:white', back: 'angel:white', fx: 'halo:orange' } },
+    { id: 'teufel', name: 'Teufel', parts: { hat: 'horns:pink', neck: 'bandana:black', back: 'dragon:pink', fx: 'fire:orange' } },
+    { id: 'gamer', name: 'Gamer', parts: { hat: 'headset:green', eyes: 'pixel:black', body: 'hoodie:green', legs: 'jogger:black', feet: 'sneaker:white', wrist: 'smart:green' } },
+    { id: 'zauberer', name: 'Zauberer', parts: { hat: 'wizard:purple', eyes: 'round:black', back: 'cape:purple', fx: 'sparkle:orange' } },
+    { id: 'winter', name: 'Winter', parts: { hat: 'beanie:blue', neck: 'scarf:pink', body: 'puffer:blue', legs: 'jeans:blue', feet: 'boots:orange', hand: 'gloves:pink', fx: 'snow:blue' } },
+    { id: 'pilot', name: 'Pilot', parts: { hat: 'cap:blue', eyes: 'sun:black', body: 'vest:green', legs: 'cargo:green', feet: 'boots:black', back: 'jetpack:white' } },
+    { id: 'kuschel', name: 'Kuschelkatze', parts: { hat: 'catears:pink', neck: 'bow:pink', body: 'hoodie:pink', feet: 'sneaker:pink', fx: 'hearts:pink' } }
+  ];
+  var OUTFIT = {}; OUTFITS.forEach(function (x) { OUTFIT[x.id] = x; });
+  function outfitDeal(u, id) {
+    var of = OUTFIT[id], missing = [], full = 0;
+    if (!of) return null;
+    Object.keys(of.parts).forEach(function (k) { var cid = of.parts[k].split(':')[0]; if (!owns(u, cid)) { missing.push(cid); full += COS[cid].price; } });
+    return { missing: missing, full: full, price: Math.round(full * 0.8 / 10) * 10 };
+  }
+  function buyOutfit(u, id) {
+    var d = outfitDeal(u, id);
+    if (!d || !d.missing.length || (u.coins | 0) < d.price) return false;
+    u.coins -= d.price; u.spent = (u.spent || 0) + d.price;
+    d.missing.forEach(function (cid) { u.cos = (u.cos || ',') + cid + ','; });
+    return true;
+  }
   function buyCosmetic(u, id) {
     var it = COS[id];
     if (!it || owns(u, id) || (u.coins | 0) < it.price) return false;
@@ -989,6 +1016,6 @@
     streakBonus: streakBonus, progress: progress, claimAchievements: claimAchievements, touchDay: touchDay, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
     ACHIEVEMENTS: ACHIEVEMENTS, achievements: achievements, achievementCount: achievementCount, cleanName: cleanName, nameKey: nameKey,
     spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
-    useBamboo: useBamboo, boostOn: boostOn, COSMETICS: COSMETICS, COS: COS, SLOTS: SLOTS, COLORS: COLORS, owns: owns, cleanStyle: cleanStyle, buyCosmetic: buyCosmetic, generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
+    useBamboo: useBamboo, boostOn: boostOn, COSMETICS: COSMETICS, COS: COS, SLOTS: SLOTS, COLORS: COLORS, owns: owns, cleanStyle: cleanStyle, buyCosmetic: buyCosmetic, OUTFITS: OUTFITS, OUTFIT: OUTFIT, outfitDeal: outfitDeal, buyOutfit: buyOutfit, generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
   };
 });
