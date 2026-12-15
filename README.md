@@ -1,0 +1,77 @@
+# Pandoku
+
+Logik-Puzzle für den Browser, für Handys gebaut, ohne Werbung.
+In jede Farbe, jede Zeile und jede Spalte kommt genau ein Panda, und Pandas dürfen sich nicht berühren.
+
+## Was drin ist
+
+- Unendlich viele Level. Jedes Level wird aus seiner Nummer berechnet und ist für alle Spieler gleich.
+- Jedes Level hat eine eigene Schwierigkeit (Leicht, Mittel, Schwer, Extrem) und einen IQ-Wert. Jedes 10. Level ist ein Boss-Level.
+- 5 bis 20 Farben, je nach Level.
+- Coins, Shop, Joker, Tipps mit Erklärung, Extra-Leben, Skip.
+- Konten per User-ID ohne Login, auf beliebig vielen Geräten nutzbar.
+- Online-Bestenliste nach höchstem Level.
+- Spielstand im Browser gespeichert, auch offline spielbar, als App installierbar.
+
+## 1. Auf GitHub bringen
+
+ZIP herunterladen, dann in PowerShell (Windows) diesen einen Befehl ausführen:
+
+```powershell
+Expand-Archive "$HOME\Downloads\pandoku.zip" "$HOME\pandoku" -Force; cd "$HOME\pandoku"; git init -b main; git remote add origin https://github.com/JustinFajti/pandoku.git; git pull origin main; git add -A; git commit -m "Pandoku: Spiel, Server und Bestenliste"; git push -u origin main
+```
+
+Auf macOS oder Linux:
+
+```bash
+unzip -o ~/Downloads/pandoku.zip -d ~/pandoku && cd ~/pandoku && git init -b main && git remote add origin https://github.com/JustinFajti/pandoku.git && git pull origin main && git add -A && git commit -m "Pandoku: Spiel, Server und Bestenliste" && git push -u origin main
+```
+
+## 2. Auf Vercel bringen
+
+1. In Vercel „Add New → Project“ wählen und das Repo `pandoku` importieren.
+2. Framework Preset: **Other**. Build Command und Output Directory leer lassen. Deploy.
+
+Das Spiel läuft jetzt schon. Fortschritt wird nur im Browser gespeichert, die Bestenliste zeigt einen Hinweis.
+
+## 3. Bestenliste und Konten einschalten (gratis)
+
+Für die gemeinsame Bestenliste und den Wechsel zwischen Geräten braucht das Spiel einen kleinen Online-Speicher.
+
+1. Im Vercel-Projekt auf **Storage** gehen und **Upstash for Redis** hinzufügen (Free-Plan).
+2. Den Speicher mit dem Projekt verbinden. Vercel legt die Variablen `KV_REST_API_URL` und `KV_REST_API_TOKEN` selbst an.
+3. Unter **Deployments** das letzte Deployment neu ausrollen (Redeploy), damit die Variablen greifen.
+
+Danach erscheint die Bestenliste, und eine User-ID funktioniert auf jedem Gerät.
+
+## Lokal testen
+
+```bash
+node dev-server.js      # http://localhost:3000
+npm test                # prüft Level-Erzeugung und Server
+```
+
+Es werden keine Pakete installiert. Lokal läuft die Bestenliste nur im Arbeitsspeicher.
+
+## Aufbau
+
+| Pfad | Inhalt |
+|---|---|
+| `public/index.html`, `public/css/style.css` | Oberfläche und Icons |
+| `public/js/engine.js` | Spiel-Kern: Level-Erzeugung, Schwierigkeit, Tipps, Coins-Regeln |
+| `public/js/app.js` | Spielablauf, Speichern im Browser, Abgleich mit dem Server |
+| `public/js/worker.js`, `public/sw.js` | Level im Hintergrund bauen, Offline-Modus |
+| `api/sync.js` | Konto laden und Spiel-Ereignisse prüfen und speichern |
+| `api/leaderboard.js` | Bestenliste |
+| `server/` | Regeln auf dem Server und Anbindung an Upstash Redis |
+
+## Werte anpassen
+
+Preise, Start-Bonus, Leben und Schuldengrenze stehen in `public/js/engine.js` unter `RULES`.
+Die Stufen (Level-Bereiche, Farben, IQ) stehen dort unter `STAGES`.
+Wichtig: Wer die Level-Erzeugung ändert, ändert alle Level. Dann `VERSION` in derselben Datei erhöhen.
+
+## Schutz gegen Schummeln
+
+Der Server rechnet Coins und Level selbst nach. Ein Level zählt nur, wenn die eingeschickte Lösung stimmt.
+Die User-ID ist der Schlüssel zum Konto: Wer sie kennt, kann das Konto benutzen. In der Bestenliste steht nur der Name.

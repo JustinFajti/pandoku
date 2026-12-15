@@ -1,0 +1,727 @@
+/*
+ * Pandoku – Spiel-Kern.
+ * Läuft unverändert im Browser, im Web Worker und auf dem Server (Node).
+ * Alles hier ist rein rechnerisch und für eine Level-Nummer immer gleich.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.PandokuEngine = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var VERSION = 3;
+
+  // ---------- Zufall (ganzzahlig, auf jedem Gerät gleich) ----------
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash2(a, b) {
+    var h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15, 0xC2B2AE35);
+    h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D);
+    h ^= h >>> 12; h = Math.imul(h, 0x297A2D39);
+    h ^= h >>> 15;
+    return h >>> 0;
+  }
+  function popcount(x) {
+    x = x - ((x >>> 1) & 0x55555555);
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    return Math.imul((x + (x >>> 4)) & 0x0F0F0F0F, 0x01010101) >>> 24;
+  }
+  function bitIndex(b) { return 31 - Math.clz32(b); }
+
+  // ---------- Schwierigkeit pro Level ----------
+  var TIER_NAMES = { L: 'Leicht', M: 'Mittel', S: 'Schwer', E: 'Extrem' };
+  var TIER_FRAC = { L: 0, M: 0.35, S: 0.7, E: 1 };
+  var TIER_PAY = { L: 20, M: 35, S: 60, E: 100 };
+  var STAGES = [
+    { from: 1, to: 20, n0: 5, n1: 6, iq0: 60, iq1: 110 },
+    { from: 21, to: 60, n0: 6, n1: 8, iq0: 90, iq1: 150 },
+    { from: 61, to: 150, n0: 7, n1: 10, iq0: 120, iq1: 200 },
+    { from: 151, to: 300, n0: 8, n1: 11, iq0: 150, iq1: 260 },
+    { from: 301, to: 600, n0: 10, n1: 15, iq0: 220, iq1: 380 },
+    { from: 601, to: 2000, n0: 14, n1: 20, iq0: 320, iq1: 500 }
+  ];
+  var decadeCache = {};
+  function decadePattern(dec) {
+    if (decadeCache[dec]) return decadeCache[dec];
+    var rng = mulberry32(hash2(dec, 7777));
+    var pat = null;
+    for (var t = 0; t < 60 && !pat; t++) {
+      var a = ['L', 'L', 'L', 'M', 'M', 'M', 'S', 'S', 'E'];
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(rng() * (i + 1));
+        var x = a[i]; a[i] = a[j]; a[j] = x;
+      }
+      var ok = a[0] !== 'E' && a[0] !== 'S' && a[8] !== 'E';
+      for (var k = 2; ok && k < 9; k++) if (a[k] === a[k - 1] && a[k] === a[k - 2]) ok = false;
+      if (ok) pat = a.join('');
+    }
+    decadeCache[dec] = pat || 'LMSLMELSM';
+    return decadeCache[dec];
+  }
+  function tierOf(level) {
+    if (level <= 10) return 'LLLLMLMMSE'.charAt(level - 1);
+    if (level % 10 === 0) return 'E';
+    return decadePattern(Math.floor((level - 1) / 10)).charAt((level - 1) % 10);
+  }
+  function spec(level) {
+    level = Math.max(1, Math.floor(level));
+    var st = STAGES[STAGES.length - 1];
+    for (var i = 0; i < STAGES.length; i++) if (level <= STAGES[i].to) { st = STAGES[i]; break; }
+    var p = Math.min(1, (level - st.from) / (st.to - st.from));
+    var tier = tierOf(level);
+    var boss = level % 10 === 0;
+    var mix = 0.65 * TIER_FRAC[tier] + 0.35 * p;
+    var n = Math.round(st.n0 + (st.n1 - st.n0) * mix);
+    if (boss) n = Math.min(20, n + 1);
+    var iq = Math.round(st.iq0 + (st.iq1 - st.iq0) * mix) + (hash2(level, 99) % 7);
+    if (boss) iq += 10;
+    if (level > 2000) iq += Math.floor((level - 2000) / 20);
+    return {
+      level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq,
+      strength: tier === 'L' || tier === 'M' ? 1 : tier === 'S' ? 2 : 3,
+      pay: TIER_PAY[tier] * (boss ? 2 : 1),
+      skipCost: tier === 'E' ? 300 : 150
+    };
+  }
+
+  // ---------- Regeln für Coins ----------
+  var RULES = {
+    startCoins: 0, startJokers: 3, startHints: 3, lives: 3, debtLimit: -600,
+    prices: { joker: 200, hint: 80, life: 120, pack: 850 },
+    bonusClean: 40, bonusNoAid: 20, lifePenalty: 15, minReward: 5
+  };
+  function reward(sp, mistakes, aids) {
+    mistakes = Math.max(0, Math.min(99, mistakes | 0));
+    var clean = mistakes === 0 ? RULES.bonusClean : 0;
+    var noAid = aids ? 0 : RULES.bonusNoAid;
+    var pen = mistakes * RULES.lifePenalty;
+    var total = Math.max(RULES.minReward, sp.pay + clean + noAid - pen);
+    return { base: sp.pay, clean: clean, noAid: noAid, penalty: pen, total: total };
+  }
+
+  // ---------- Lösung eines Levels (Pandas: eine Spalte pro Zeile) ----------
+  function solutionFor(level, salt) {
+    var n = spec(level).n;
+    var rng = mulberry32(hash2(level, 1000 + (salt | 0)));
+    var cols = new Array(n), used = 0;
+    function rec(r) {
+      if (r === n) return true;
+      var order = [];
+      for (var i = 0; i < n; i++) order.push(i);
+      for (var k = n - 1; k > 0; k--) {
+        var j = Math.floor(rng() * (k + 1));
+        var x = order[k]; order[k] = order[j]; order[j] = x;
+      }
+      for (var q = 0; q < n; q++) {
+        var c = order[q];
+        if ((used >> c) & 1) continue;
+        if (r > 0 && Math.abs(c - cols[r - 1]) <= 1) continue;
+        cols[r] = c; used |= 1 << c;
+        if (rec(r + 1)) return true;
+        used &= ~(1 << c);
+      }
+      return false;
+    }
+    rec(0);
+    return cols;
+  }
+  var SALTS = 4;
+  function isSolution(level, sol) {
+    if (!Array.isArray(sol)) return false;
+    var n = spec(level).n;
+    if (sol.length !== n) return false;
+    for (var s = 0; s < SALTS; s++) {
+      var ref = solutionFor(level, s), same = true;
+      for (var i = 0; i < n; i++) if (ref[i] !== sol[i]) { same = false; break; }
+      if (same) return true;
+    }
+    return false;
+  }
+
+  // ---------- Logik-Rechner: Kandidaten als Bitmasken pro Zeile ----------
+  function Solver(n) {
+    this.n = n;
+    this.full = n === 32 ? -1 : ((1 << n) - 1);
+    this.rr = new Int32Array(n * n);   // rr[R*n + zeile] = Spalten der Farbe R in dieser Zeile
+    this.reg = new Int8Array(n * n);   // Farbe je Feld, -1 = noch keine
+    this.cand = new Int32Array(n);
+    this.rowDone = 0; this.colDone = 0; this.regDone = 0;
+    this.regRows = new Int32Array(n);
+    this.regCols = new Int32Array(n);
+    this.tmp = new Int32Array(n + 2); this.tmp2 = new Int32Array(n + 2);
+    this.lo = new Int32Array(n); this.hi = new Int32Array(n); this.bucket = new Int32Array(n + 1);
+    this.saves = [];
+    this.budget = 0;
+  }
+  Solver.prototype.setRegions = function (reg) {
+    var n = this.n;
+    this.rr.fill(0);
+    for (var i = 0; i < n * n; i++) {
+      this.reg[i] = reg[i];
+      if (reg[i] >= 0) this.rr[reg[i] * n + ((i / n) | 0)] |= 1 << (i % n);
+    }
+  };
+  Solver.prototype.load = function (cand, rowDone, colDone, regDone) {
+    this.cand.set(cand); this.rowDone = rowDone; this.colDone = colDone; this.regDone = regDone;
+  };
+  Solver.prototype.place = function (r, c) {
+    var n = this.n, R = this.reg[r * n + c], bit = 1 << c, cand = this.cand, rr = this.rr;
+    var near = ~(bit | (bit << 1) | (bit >>> 1));
+    this.rowDone |= 1 << r; this.colDone |= bit; this.regDone |= 1 << R;
+    for (var i = 0; i < n; i++) {
+      var m = cand[i] & ~bit & ~rr[R * n + i];
+      if (i === r - 1 || i === r + 1) m &= near;
+      cand[i] = m;
+    }
+    cand[r] = 0;
+  };
+  // 0 = alles gut, sonst 1000+Zeile, 2000+Spalte, 3000+Farbe (hat keinen Platz mehr)
+  Solver.prototype.check = function () {
+    var n = this.n, cand = this.cand, rr = this.rr, cover = 0, i;
+    for (i = 0; i < n; i++) {
+      if ((this.rowDone >> i) & 1) continue;
+      if (cand[i] === 0) return 1000 + i;
+      cover |= cand[i];
+    }
+    var miss = this.full & ~this.colDone & ~cover;
+    if (miss) return 2000 + bitIndex(miss & -miss);
+    for (var R = 0; R < n; R++) {
+      if ((this.regDone >> R) & 1) continue;
+      var any = 0;
+      for (i = 0; i < n; i++) any |= cand[i] & rr[R * n + i];
+      if (!any) return 3000 + R;
+    }
+    return 0;
+  };
+  // Eingrenzen: Farbe in einer Zeile/Spalte, Zeile/Spalte in einer Farbe, k Farben in k Zeilen/Spalten
+  Solver.prototype.confine = function (ranges) {
+    var n = this.n, cand = this.cand, rr = this.rr, changed = false, i, j, R, m, k;
+    var regRows = this.regRows, regCols = this.regCols;
+    for (R = 0; R < n; R++) {
+      regRows[R] = 0; regCols[R] = 0;
+      if ((this.regDone >> R) & 1) continue;
+      var rw = 0, cw = 0;
+      for (i = 0; i < n; i++) { m = cand[i] & rr[R * n + i]; if (m) { rw |= 1 << i; cw |= m; } }
+      regRows[R] = rw; regCols[R] = cw;
+      if (rw && (rw & (rw - 1)) === 0) {
+        i = bitIndex(rw); m = cand[i] & rr[R * n + i];
+        if (m !== cand[i]) { cand[i] = m; changed = true; }
+      }
+      if (cw && (cw & (cw - 1)) === 0) {
+        for (i = 0; i < n; i++) {
+          k = cand[i] & (~cw | rr[R * n + i]);
+          if (k !== cand[i]) { cand[i] = k; changed = true; }
+        }
+      }
+    }
+    for (i = 0; i < n; i++) {
+      m = cand[i];
+      if (!m) continue;
+      R = this.reg[i * n + bitIndex(m & -m)];
+      if ((m & ~rr[R * n + i]) === 0) {
+        for (j = 0; j < n; j++) {
+          if (j === i) continue;
+          k = cand[j] & ~rr[R * n + j];
+          if (k !== cand[j]) { cand[j] = k; changed = true; }
+        }
+      }
+    }
+    for (var c = 0; c < n; c++) {
+      if ((this.colDone >> c) & 1) continue;
+      var bit = 1 << c, first = -1, one = true;
+      for (i = 0; i < n && one; i++) {
+        if (!(cand[i] & bit)) continue;
+        R = this.reg[i * n + c];
+        if (first < 0) first = R; else if (R !== first) one = false;
+      }
+      if (one && first >= 0) {
+        for (j = 0; j < n; j++) {
+          k = cand[j] & ~(rr[first * n + j] & ~bit);
+          if (k !== cand[j]) { cand[j] = k; changed = true; }
+        }
+      }
+    }
+    if (!ranges) return changed ? 1 : 0;
+    // k Farben in k Zeilen (dann dasselbe für Spalten). Schnelle Zählung über die
+    // erste/letzte Linie jeder Farbe, die genaue Maske nur wenn die Regel greift.
+    var lessMax = this.tmp, moreMin = this.tmp2, lo = this.lo, hi = this.hi;
+    for (var pass = 0; pass < 2; pass++) {
+      var sets = pass === 0 ? regRows : regCols;
+      var doneMask = pass === 0 ? this.rowDone : this.colDone;
+      var undone = popcount(this.full & ~doneMask), live = 0, a, b;
+      for (i = 0; i <= n; i++) { lessMax[i] = 0; moreMin[i] = 0; }
+      for (R = 0; R < n; R++) {
+        var set = sets[R];
+        if (!set) { lo[R] = -1; continue; }
+        live++;
+        lo[R] = bitIndex(set & -set); hi[R] = bitIndex(set);
+        lessMax[hi[R] + 1]++;      // zählt Farben, deren letzte Linie < x ist (nach Aufsummieren)
+        moreMin[lo[R]]++;          // zählt Farben, deren erste Linie > x ist (nach Aufsummieren)
+      }
+      for (i = 1; i <= n; i++) lessMax[i] += lessMax[i - 1];
+      for (i = n - 1; i >= 0; i--) moreMin[i] += moreMin[i + 1];
+      var bucket = this.bucket;
+      for (a = 0; a < n; a++) {
+        for (i = 0; i < n; i++) bucket[i] = 0;
+        for (R = 0; R < n; R++) if (lo[R] >= a) bucket[hi[R]]++;
+        var inside = bucket[a];
+        for (b = a + 1; b < n; b++) {
+          inside += bucket[b];
+          var all = ((1 << (b + 1)) - 1) & ~((1 << a) - 1);
+          k = popcount(all & ~doneMask);
+          if (k < 2 || k >= undone) continue;
+          var touch = live - lessMax[a] - moreMin[b + 1];
+          if (touch < k || inside > k) return -1;
+          if (inside === touch || (inside !== k && touch !== k)) continue;
+          var insideMask = 0, touchMask = 0;
+          for (R = 0; R < n; R++) {
+            if (lo[R] < 0) continue;
+            if (lo[R] >= a && hi[R] <= b) insideMask |= 1 << R;
+            if (hi[R] >= a && lo[R] <= b) touchMask |= 1 << R;
+          }
+          for (i = 0; i < n; i++) {
+            if (!cand[i]) continue;
+            var inM = 0, tM = 0;
+            for (R = 0; R < n; R++) {
+              if ((insideMask >> R) & 1) inM |= rr[R * n + i];
+              if ((touchMask >> R) & 1) tM |= rr[R * n + i];
+            }
+            m = cand[i];
+            if (pass === 0) {
+              var rowIn = i >= a && i <= b;
+              if (inside === k && rowIn) m &= inM;
+              if (touch === k && !rowIn) m &= ~tM;
+            } else {
+              if (inside === k) m = (m & ~all) | (m & all & inM);
+              if (touch === k) m &= ~(tM & ~all);
+            }
+            if (m !== cand[i]) { cand[i] = m; changed = true; }
+          }
+        }
+      }
+    }
+    return changed ? 1 : 0;
+  };
+  // Stufe 1: direkte Folgen. 2: + erzwungene Felder. 3: + Eingrenzen. 4: + Bereiche.
+  Solver.prototype.propagate = function (strength) {
+    var f = this.check();
+    if (f) return f;
+    if (strength < 2) return 0;
+    var n = this.n, cand = this.cand, rr = this.rr, i, c, R;
+    for (;;) {
+      var changed = false;
+      for (i = 0; i < n; i++) {
+        if ((this.rowDone >> i) & 1) continue;
+        var m = cand[i];
+        if (m && (m & (m - 1)) === 0) {
+          this.place(i, bitIndex(m));
+          f = this.check(); if (f) return f;
+          changed = true;
+        }
+      }
+      for (c = 0; c < n; c++) {
+        if ((this.colDone >> c) & 1) continue;
+        var cnt = 0, row = -1, bit = 1 << c;
+        for (i = 0; i < n; i++) if (cand[i] & bit) { cnt++; row = i; }
+        if (cnt === 1) {
+          this.place(row, c);
+          f = this.check(); if (f) return f;
+          changed = true;
+        }
+      }
+      for (R = 0; R < n; R++) {
+        if ((this.regDone >> R) & 1) continue;
+        var total = 0, lr = -1, lm = 0;
+        for (i = 0; i < n && total < 2; i++) {
+          var mm = cand[i] & rr[R * n + i];
+          if (mm) { total += popcount(mm); lr = i; lm = mm; }
+        }
+        if (total === 1) {
+          this.place(lr, bitIndex(lm));
+          f = this.check(); if (f) return f;
+          changed = true;
+        }
+      }
+      if (strength >= 3) {
+        var cf = this.confine(strength >= 4);
+        if (cf < 0) return 4000;
+        if (cf) { f = this.check(); if (f) return f; changed = true; }
+      }
+      if (!changed) break;
+    }
+    return 0;
+  };
+  // Annahme "Panda auf (r,c)": liefert 0 oder den Widerspruch
+  Solver.prototype.hyp = function (base, r, c, strength) {
+    this.cand.set(base.cand);
+    this.rowDone = base.rowDone; this.colDone = base.colDone; this.regDone = base.regDone;
+    this.place(r, c);
+    return this.propagate(strength);
+  };
+  // Tiefensuche: 1 = Lösung gefunden, 0 = keine, -1 = abgebrochen
+  Solver.prototype.search = function (depth) {
+    var n = this.n, cand = this.cand, i;
+    if (this.rowDone === this.full) return 1;
+    if (--this.budget < 0) return -1;
+    var best = -1, bestCnt = 99;
+    for (i = 0; i < n; i++) {
+      if ((this.rowDone >> i) & 1) continue;
+      var pc = popcount(cand[i]);
+      if (pc < bestCnt) { bestCnt = pc; best = i; }
+    }
+    var save = this.saves[depth] || (this.saves[depth] = new Int32Array(n + 3));
+    save.set(cand); save[n] = this.rowDone; save[n + 1] = this.colDone; save[n + 2] = this.regDone;
+    var m = save[best];
+    while (m) {
+      var bit = m & -m; m ^= bit;
+      this.place(best, bitIndex(bit));
+      if (!this.propagate(2)) {
+        var res = this.search(depth + 1);
+        if (res) return res;
+      }
+      cand.set(save.subarray(0, n));
+      this.rowDone = save[n]; this.colDone = save[n + 1]; this.regDone = save[n + 2];
+    }
+    return 0;
+  };
+  Solver.prototype.count = function (depth, limit) {
+    var n = this.n, cand = this.cand, i;
+    if (this.rowDone === this.full) return 1;
+    var best = -1, bestCnt = 99;
+    for (i = 0; i < n; i++) {
+      if ((this.rowDone >> i) & 1) continue;
+      var pc = popcount(cand[i]);
+      if (pc < bestCnt) { bestCnt = pc; best = i; }
+    }
+    var save = this.saves[depth] || (this.saves[depth] = new Int32Array(n + 3));
+    save.set(cand); save[n] = this.rowDone; save[n + 1] = this.colDone; save[n + 2] = this.regDone;
+    var m = save[best], total = 0;
+    while (m && total < limit) {
+      var bit = m & -m; m ^= bit;
+      this.place(best, bitIndex(bit));
+      if (!this.propagate(4)) total += this.count(depth + 1, limit - total);
+      cand.set(save.subarray(0, n));
+      this.rowDone = save[n]; this.colDone = save[n + 1]; this.regDone = save[n + 2];
+    }
+    return total;
+  };
+  function countSolutions(n, reg, limit) {
+    var s = new Solver(n);
+    s.setRegions(reg);
+    for (var i = 0; i < n; i++) s.cand[i] = s.full;
+    return s.count(0, limit || 2);
+  }
+
+  // ---------- Farbbereiche wachsen lassen (Lösung bleibt eindeutig) ----------
+  // Ein Feld kommt nur zu einer Farbe, wenn "Panda dieser Farbe auf diesem Feld"
+  // nachweislich unmöglich ist. So entsteht nie eine zweite Lösung, und jedes
+  // Level bleibt mit denselben Schlüssen lösbar, mit denen es gebaut wurde.
+  function grow(n, sol, sp, rng, attempt) {
+    var N2 = n * n, s = new Solver(n), reg = s.reg, rr = s.rr, i, R;
+    reg.fill(-1);
+    var asg = new Int32Array(n), size = new Int32Array(n), app = new Int32Array(n);
+    var refused = new Int32Array(N2), seed = new Int32Array(n);
+    var even = sp.tier === 'S' || sp.tier === 'E';
+    for (R = 0; R < n; R++) {
+      var cell = R * n + sol[R];
+      seed[R] = cell;
+      reg[cell] = R; rr[R * n + R] |= 1 << sol[R]; asg[R] |= 1 << sol[R]; size[R] = 1;
+      var x = rng();
+      app[R] = even ? 300 + Math.floor(x * 700) : 40 + Math.floor(x * x * 960);
+    }
+    var tinyShare = sp.tier === 'L' ? 0.24 : sp.tier === 'M' ? 0.12 : sp.tier === 'S' ? 0.04 : 0;
+    for (R = 0; R < n; R++) if (rng() < tinyShare) app[R] = 2;
+    var hi = (sp.tier === 'L' || sp.tier === 'M' ? 2 : sp.tier === 'S' ? 3 : 4) + (attempt >= 5 ? 1 : 0);
+    if (hi > 4) hi = 4;
+    var useSearch = attempt >= 9;
+    var base = { cand: asg, rowDone: 0, colDone: 0, regDone: 0 };
+    var left = N2 - n, nbm = new Int32Array(N2), wts = new Int32Array(N2), regW = new Int32Array(n);
+    var NBW = [1, 1, 6, 40, 300];
+    var kicks = 0, maxKicks = 20 + n * 2, hardAdds = 0, maxStrength = 0;
+    var seen = new Uint8Array(N2), queue = new Int32Array(N2);
+    function unassign(ci) {
+      var R0 = reg[ci], r0 = (ci / n) | 0;
+      reg[ci] = -1; rr[R0 * n + r0] &= ~(1 << (ci % n)); asg[r0] &= ~(1 << (ci % n)); size[R0]--; left++;
+    }
+    function kick() {
+      var un = [];
+      for (var q = 0; q < N2; q++) if (reg[q] < 0) un.push(q);
+      var c0 = un[Math.floor(rng() * un.length)], r0 = (c0 / n) | 0, k0 = c0 % n;
+      var rad = 1 + (kicks % 3 === 2 ? 1 : 0);
+      for (var dr = -rad; dr <= rad; dr++) for (var dc = -rad; dc <= rad; dc++) {
+        var r1 = r0 + dr, c1 = k0 + dc;
+        if (r1 < 0 || c1 < 0 || r1 >= n || c1 >= n) continue;
+        var q1 = r1 * n + c1;
+        if (reg[q1] >= 0 && seed[reg[q1]] !== q1) unassign(q1);
+      }
+      // Farben müssen zusammenhängen: abgetrennte Felder wieder freigeben
+      seen.fill(0);
+      var head = 0, tail = 0;
+      for (var R1 = 0; R1 < n; R1++) { queue[tail++] = seed[R1]; seen[seed[R1]] = 1; }
+      while (head < tail) {
+        var cur = queue[head++], cr = (cur / n) | 0, cc = cur % n, Rc = reg[cur];
+        if (cr > 0 && !seen[cur - n] && reg[cur - n] === Rc) { seen[cur - n] = 1; queue[tail++] = cur - n; }
+        if (cr < n - 1 && !seen[cur + n] && reg[cur + n] === Rc) { seen[cur + n] = 1; queue[tail++] = cur + n; }
+        if (cc > 0 && !seen[cur - 1] && reg[cur - 1] === Rc) { seen[cur - 1] = 1; queue[tail++] = cur - 1; }
+        if (cc < n - 1 && !seen[cur + 1] && reg[cur + 1] === Rc) { seen[cur + 1] = 1; queue[tail++] = cur + 1; }
+      }
+      for (q = 0; q < N2; q++) if (reg[q] >= 0 && !seen[q]) unassign(q);
+      refused.fill(0);
+    }
+    while (left > 0) {
+      var total = 0;
+      for (R = 0; R < n; R++) regW[R] = Math.floor((app[R] * 256) / (even ? (size[R] + 2) * (size[R] + 2) : size[R] + 3)) + 1;
+      for (i = 0; i < N2; i++) {
+        nbm[i] = 0; wts[i] = 0;
+        if (reg[i] >= 0) continue;
+        var r = (i / n) | 0, c = i % n, m = 0, na = 0;
+        if (r > 0) { if (reg[i - n] >= 0) { m |= 1 << reg[i - n]; na++; } } else na++;
+        if (r < n - 1) { if (reg[i + n] >= 0) { m |= 1 << reg[i + n]; na++; } } else na++;
+        if (c > 0) { if (reg[i - 1] >= 0) { m |= 1 << reg[i - 1]; na++; } } else na++;
+        if (c < n - 1) { if (reg[i + 1] >= 0) { m |= 1 << reg[i + 1]; na++; } } else na++;
+        m &= ~refused[i];
+        if (!m) continue;
+        nbm[i] = m;
+        var best = 0, mm = m;
+        while (mm) { var b = mm & -mm; mm ^= b; var w = regW[bitIndex(b)]; if (w > best) best = w; }
+        wts[i] = NBW[na] * (1 + (best >> 5));
+        total += wts[i];
+      }
+      if (total === 0) {
+        if (++kicks > maxKicks) return null;
+        kick();
+        continue;
+      }
+      var pick = Math.floor(rng() * total), chosen = -1;
+      for (i = 0; i < N2; i++) { if (wts[i]) { if (pick < wts[i]) { chosen = i; break; } pick -= wts[i]; } }
+      // Farbe wählen (nach Gewicht)
+      var opts = nbm[chosen], sum = 0;
+      mm = opts;
+      while (mm) { b = mm & -mm; mm ^= b; sum += regW[bitIndex(b)]; }
+      pick = Math.floor(rng() * sum);
+      mm = opts; R = -1;
+      while (mm) { b = mm & -mm; mm ^= b; R = bitIndex(b); if (pick < regW[R]) break; pick -= regW[R]; }
+      var cr2 = (chosen / n) | 0, cc2 = chosen % n, cbit = 1 << cc2, rb = 1 << R;
+      reg[chosen] = R; rr[R * n + cr2] |= cbit; asg[cr2] |= cbit;
+      var okAt = s.hyp(base, cr2, cc2, hi) ? hi : 0;
+      if (!okAt && useSearch) {
+        s.hyp(base, cr2, cc2, 4);
+        s.budget = 3000;
+        if (s.search(0) === 0) { okAt = 5; hardAdds++; }
+      }
+      if (okAt) { size[R]++; left--; if (okAt > maxStrength) maxStrength = okAt; }
+      else { reg[chosen] = -1; rr[R * n + cr2] &= ~cbit; asg[cr2] &= ~cbit; refused[chosen] |= rb; }
+    }
+    return { reg: reg, strength: maxStrength, hardAdds: hardAdds, kicks: kicks };
+  }
+
+  function generate(level) {
+    var sp = spec(level), n = sp.n;
+    for (var att = 0; att < SALTS * 12; att++) {
+      var salt = Math.floor(att / 12);
+      var sol = solutionFor(level, salt);
+      var res = grow(n, sol, sp, mulberry32(hash2(level * 31 + att, 0xABCDEF)), att % 12);
+      if (res) {
+        return {
+          v: VERSION, level: level, n: n, reg: Array.prototype.slice.call(res.reg), sol: sol,
+          attempt: att, strength: res.strength, hardAdds: res.hardAdds, kicks: res.kicks
+        };
+      }
+    }
+    // Notfall (praktisch nie): eine große Farbe, alle anderen bestehen nur aus ihrem Panda-Feld
+    var sol0 = solutionFor(level, 0), reg = [];
+    for (var i = 0; i < n * n; i++) reg.push(0);
+    for (var r = 1; r < n; r++) reg[r * n + sol0[r]] = r;
+    return { v: VERSION, level: level, n: n, reg: reg, sol: sol0, attempt: -1, strength: 0, hardAdds: 0, kicks: 0 };
+  }
+
+  // ---------- Tipps: nächster logischer Schritt aus dem aktuellen Stand ----------
+  // blocked: 1 = dort steht ein X vom Spieler. queens: Liste der Felder mit Panda.
+  var WEIGHTS = { fixx: 0, single: 1, line: 3, range: 6, kill: 5, chain: 12, deep: 25, reveal: 60 };
+  function cellsOfMask(n, row, mask, out) {
+    while (mask) { var b = mask & -mask; mask ^= b; out.push(row * n + bitIndex(b)); }
+    return out;
+  }
+  function hint(n, reg, sol, blocked, queens) {
+    var s = new Solver(n), i, R, c, m, cells;
+    s.setRegions(reg);
+    var has = new Uint8Array(n);
+    for (i = 0; i < queens.length; i++) has[(queens[i] / n) | 0] = 1;
+    for (i = 0; i < n; i++) {
+      if (!has[i] && blocked[i * n + sol[i]]) {
+        return { kind: 'fixx', weight: 0, place: -1, elim: [], unfix: [i * n + sol[i]], focus: [i * n + sol[i]],
+          text: 'Dieses X steht falsch. Hier kann noch ein Panda sitzen, ich nehme das X weg.' };
+      }
+    }
+    for (i = 0; i < n; i++) {
+      m = 0;
+      for (c = 0; c < n; c++) if (!blocked[i * n + c]) m |= 1 << c;
+      s.cand[i] = m;
+    }
+    for (i = 0; i < queens.length; i++) s.place((queens[i] / n) | 0, queens[i] % n);
+    var base = { cand: new Int32Array(s.cand), rowDone: s.rowDone, colDone: s.colDone, regDone: s.regDone };
+    var cand = base.cand, rr = s.rr, full = s.full;
+    function regionCells(R2) { var o = []; for (var q = 0; q < n * n; q++) if (reg[q] === R2 && ((cand[(q / n) | 0] >> (q % n)) & 1)) o.push(q); return o; }
+    function rowCells(r) { return cellsOfMask(n, r, cand[r], []); }
+    function colCells(c2) { var o = []; for (var q = 0; q < n; q++) if ((cand[q] >> c2) & 1) o.push(q * n + c2); return o; }
+    function done(kind, place, elim, focus, text) {
+      return { kind: kind, weight: WEIGHTS[kind], place: place, elim: elim, unfix: [], focus: focus, text: text };
+    }
+    // 1. nur noch ein Feld frei
+    for (R = 0; R < n; R++) {
+      if ((base.regDone >> R) & 1) continue;
+      cells = regionCells(R);
+      if (cells.length === 1) return done('single', cells[0], [], cells, 'Diese Farbe hat nur noch ein freies Feld. Dort sitzt ihr Panda.');
+    }
+    for (i = 0; i < n; i++) {
+      if ((base.rowDone >> i) & 1) continue;
+      if (popcount(cand[i]) === 1) return done('single', i * n + bitIndex(cand[i]), [], rowCells(i), 'In dieser Zeile ist nur noch ein Feld frei. Dort sitzt ein Panda.');
+    }
+    for (c = 0; c < n; c++) {
+      if ((base.colDone >> c) & 1) continue;
+      cells = colCells(c);
+      if (cells.length === 1) return done('single', cells[0], [], cells, 'In dieser Spalte ist nur noch ein Feld frei. Dort sitzt ein Panda.');
+    }
+    // 2. Farbe in einer Linie / Linie in einer Farbe
+    var regRows = [], regCols = [];
+    for (R = 0; R < n; R++) {
+      var rw = 0, cw = 0;
+      if (!((base.regDone >> R) & 1)) for (i = 0; i < n; i++) { m = cand[i] & rr[R * n + i]; if (m) { rw |= 1 << i; cw |= m; } }
+      regRows.push(rw); regCols.push(cw);
+    }
+    var elim;
+    for (R = 0; R < n; R++) {
+      rw = regRows[R]; cw = regCols[R];
+      if (rw && (rw & (rw - 1)) === 0) {
+        i = bitIndex(rw);
+        elim = cellsOfMask(n, i, cand[i] & ~rr[R * n + i], []);
+        if (elim.length) return done('line', -1, elim, regionCells(R), 'Die markierte Farbe passt nur noch in eine Zeile. Alle anderen Felder dieser Zeile bekommen ein X.');
+      }
+      if (cw && (cw & (cw - 1)) === 0) {
+        elim = [];
+        for (i = 0; i < n; i++) if ((cand[i] & cw) && !(rr[R * n + i] & cw)) elim.push(i * n + bitIndex(cw));
+        if (elim.length) return done('line', -1, elim, regionCells(R), 'Die markierte Farbe passt nur noch in eine Spalte. Alle anderen Felder dieser Spalte bekommen ein X.');
+      }
+    }
+    for (i = 0; i < n; i++) {
+      m = cand[i];
+      if (!m) continue;
+      R = reg[i * n + bitIndex(m & -m)];
+      if ((m & ~rr[R * n + i]) === 0) {
+        elim = [];
+        for (var j = 0; j < n; j++) if (j !== i) cellsOfMask(n, j, cand[j] & rr[R * n + j], elim);
+        if (elim.length) return done('line', -1, elim, rowCells(i), 'In der markierten Zeile ist nur noch eine Farbe frei. Ihr Panda sitzt also in dieser Zeile, der Rest der Farbe bekommt ein X.');
+      }
+    }
+    for (c = 0; c < n; c++) {
+      if ((base.colDone >> c) & 1) continue;
+      var bit = 1 << c, first = -1, one = true;
+      for (i = 0; i < n; i++) if (cand[i] & bit) { if (first < 0) first = reg[i * n + c]; else if (reg[i * n + c] !== first) one = false; }
+      if (one && first >= 0) {
+        elim = [];
+        for (i = 0; i < n; i++) cellsOfMask(n, i, cand[i] & rr[first * n + i] & ~bit, elim);
+        if (elim.length) return done('line', -1, elim, colCells(c), 'In der markierten Spalte ist nur noch eine Farbe frei. Ihr Panda sitzt also in dieser Spalte, der Rest der Farbe bekommt ein X.');
+      }
+    }
+    // 3. k Farben in k Zeilen/Spalten (kleinste Gruppen zuerst)
+    function ranges(isRow) {
+      var doneMask = isRow ? base.rowDone : base.colDone, sets = isRow ? regRows : regCols;
+      var undone = popcount(full & ~doneMask), word = isRow ? 'Zeilen' : 'Spalten';
+      for (var len = 2; len < n; len++) {
+        for (var a = 0; a + len - 1 < n; a++) {
+          var b2 = a + len - 1;
+          var all = ((1 << (b2 + 1)) - 1) & ~((1 << a) - 1);
+          var mask = all & ~doneMask, k = popcount(mask);
+          if (k < 2 || k >= undone) continue;
+          var inside = [], touch = [];
+          for (var R3 = 0; R3 < n; R3++) {
+            var set = sets[R3];
+            if (!set) continue;
+            if ((set & ~all) === 0) inside.push(R3);
+            if (set & mask) touch.push(R3);
+          }
+          var el = [], fo = [], q, cr, cc, inR;
+          if (inside.length === k) {
+            for (q = 0; q < n * n; q++) {
+              cr = (q / n) | 0; cc = q % n;
+              if (!((cand[cr] >> cc) & 1)) continue;
+              inR = inside.indexOf(reg[q]) >= 0;
+              if (inR) fo.push(q);
+              else if ((all >> (isRow ? cr : cc)) & 1) el.push(q);
+            }
+            if (el.length) return done('range', -1, el, fo, 'Die ' + k + ' markierten Farben liegen komplett in ' + k + ' ' + word + '. Sie brauchen diese ' + word + ' ganz für sich, andere Farben bekommen dort ein X.');
+          }
+          if (touch.length === k) {
+            el = []; fo = [];
+            for (q = 0; q < n * n; q++) {
+              cr = (q / n) | 0; cc = q % n;
+              if (!((cand[cr] >> cc) & 1)) continue;
+              var inRange = (all >> (isRow ? cr : cc)) & 1;
+              if (inRange) fo.push(q);
+              else if (touch.indexOf(reg[q]) >= 0) el.push(q);
+            }
+            if (el.length) return done('range', -1, el, fo, 'In den ' + k + ' markierten ' + word + ' sind nur noch ' + k + ' Farben frei. Ihre Pandas sitzen also dort, außerhalb bekommen diese Farben ein X.');
+          }
+        }
+      }
+      return null;
+    }
+    var rg = ranges(true) || ranges(false);
+    if (rg) return rg;
+    // 4.–6. Annahme: "Stünde hier ein Panda, ginge es nicht mehr auf"
+    for (var strength = 1; strength <= 4; strength++) {
+      if (strength === 3) continue;
+      for (i = 0; i < n; i++) {
+        m = cand[i];
+        while (m) {
+          var b3 = m & -m; m ^= b3; c = bitIndex(b3);
+          if (sol[i] === c) continue;
+          var f = s.hyp(base, i, c, strength);
+          if (!f) continue;
+          var cell = i * n + c, focus = [], what = 'einer Farbe';
+          if (strength === 1) {
+            if (f >= 3000) { focus = regionCells(f - 3000); what = 'der markierten Farbe'; }
+            else if (f >= 2000) { focus = colCells(f - 2000); what = 'der markierten Spalte'; }
+            else { focus = rowCells(f - 1000); what = 'der markierten Zeile'; }
+            return done('kill', -1, [cell], focus, 'Ein Panda auf dem blinkenden Feld würde ' + what + ' jedes freie Feld nehmen. Also kommt dort ein X hin.');
+          }
+          if (strength === 2) return done('chain', -1, [cell], [], 'Mit einem Panda auf dem blinkenden Feld ginge es ein paar Züge später nicht mehr auf. Also kommt dort ein X hin.');
+          return done('deep', -1, [cell], [], 'Auf dem blinkenden Feld kann kein Panda sitzen, sonst fehlt später einer Farbe der Platz. Dort kommt ein X hin.');
+        }
+      }
+    }
+    // 7. Notlösung
+    for (i = 0; i < n; i++) {
+      m = cand[i] & ~(1 << sol[i]);
+      if (m) return done('reveal', -1, [i * n + bitIndex(m & -m)], [], 'Auf dem blinkenden Feld sitzt kein Panda. Dort kommt ein X hin.');
+    }
+    return null;
+  }
+  // Schwierigkeit messen: Level nur mit Tipps durchspielen (für Tests)
+  function rate(lv) {
+    var n = lv.n, blocked = new Uint8Array(n * n), queens = [], score = 0, kinds = {}, steps = 0;
+    while (queens.length < n && steps < 5000) {
+      var h = hint(n, lv.reg, lv.sol, blocked, queens);
+      if (!h) break;
+      steps++; score += h.weight; kinds[h.kind] = (kinds[h.kind] || 0) + 1;
+      if (h.place >= 0) queens.push(h.place);
+      for (var i = 0; i < h.elim.length; i++) blocked[h.elim[i]] = 1;
+    }
+    return { solved: queens.length === n, score: score, kinds: kinds, steps: steps };
+  }
+
+  return {
+    VERSION: VERSION, RULES: RULES, TIER_NAMES: TIER_NAMES,
+    spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
+    generate: generate, hint: hint, rate: rate, countSolutions: countSolutions
+  };
+});

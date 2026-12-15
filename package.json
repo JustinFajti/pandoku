@@ -1,0 +1,13 @@
+{
+  "name": "pandoku",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pandoku – Logik-Puzzle ohne Werbung",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "test": "node test/engine-test.js && node test/api-test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
