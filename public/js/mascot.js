@@ -18,7 +18,7 @@
   var NOTE_COLS = ['#8C6FE6', '#E0577A', '#F0A04B', '#4FB3A9'];
 
   var view = null, vctx = null, c = null, low = null, lctx = null, out = null, O32 = null;
-  var running = false, raf = 0, t0 = 0, lastIdx = -1, paused = 0, holding = false, tapAt = -10, react = null;
+  var running = false, raf = 0, t0 = 0, lastIdx = -1, paused = 0, holding = false, tapAt = -10, react = null, userName = '', bubble = null;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var FX = [], FXOFF = false;
   function fx(o) { if (!FXOFF) FX.push(o); }
@@ -524,7 +524,7 @@
   // Einmal tippen: er schaut dich an. Zweimal schnell: er lächelt, winkt, und über dem Kopf steigen Herzen auf.
   function tapped(now) {
     var live = react && now < react.until;
-    if (live && now - tapAt < 0.45) { if (react.kind !== 'love') { react.kind = 'love'; react.loveAt = now; } react.until = now + 2.9; }
+    if (live && now - tapAt < 0.45) { if (react.kind !== 'love') { react.kind = 'love'; react.loveAt = now; } react.until = now + 3.2; }
     else if (live && react.kind === 'love') react.until = Math.max(react.until, now + 1.2);
     else react = { kind: 'look', at: now, loveAt: now, until: now + 1.7 };
     tapAt = now;
@@ -553,6 +553,10 @@
         if (p.shoot) p.handL = L2(p.handL, [-wx, wy], w); else p.handR = L2(p.handR, [wx, wy], w);
       }
     }
+    if (love && userName) {
+      var hy = GROUND - p.lift + SC * (B3(-100, -86, -42, s, p.tuck) + p.drop + p.headDy);
+      bubble = { x: p.x, y: hy, a: Math.min(clamp01(ls / 0.25), clamp01((react.until - now) / 0.35)) };
+    }
     if (love) {
       var top = GROUND - p.lift + SC * (B3(-100, -86, -42, s, p.tuck) + p.drop + p.headDy - 44), hx = [0, -22, 19, -9, 25, -26];
       for (i = 0; i < 6; i++) {
@@ -563,6 +567,37 @@
   }
 
   // ---------- Bild ----------
+  // „Hallo, Name!“ als scharfe Sprechblase mit Pixel-Ecken über dem Bild
+  function drawBubble() {
+    var b = bubble; bubble = null;
+    if (!b || b.a <= 0.02) return;
+    var k = view.width / W, px = view.width / LW, text = 'Hallo, ' + userName + '!';
+    vctx.save();
+    vctx.globalAlpha = b.a;
+    var fs = Math.round(14 * k);
+    vctx.font = '800 ' + fs + 'px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    var tw = vctx.measureText(text).width, padX = 10 * k, bw = Math.ceil((tw + padX * 2) / px) * px, bh = Math.ceil(30 * k / px) * px;
+    var side = b.x < W * 0.55 ? 1 : -1, ax = b.x * k + side * 30 * k, ay = (b.y - 34) * k;
+    var x0 = side > 0 ? ax : ax - bw, y0 = ay - bh;
+    x0 = Math.max(4 * k, Math.min(view.width - bw - 4 * k, x0)); y0 = Math.max(2 * k, y0);
+    x0 = Math.round(x0 / px) * px; y0 = Math.round(y0 / px) * px;
+    function box(x, y, w, h, col) {                       // Rechteck mit abgestuften Pixel-Ecken
+      vctx.fillStyle = col;
+      vctx.fillRect(x + 2 * px, y, w - 4 * px, h); vctx.fillRect(x + px, y + px, w - 2 * px, h - 2 * px); vctx.fillRect(x, y + 2 * px, w, h - 4 * px);
+    }
+    box(x0, y0 + px, bw, bh, 'rgba(43, 35, 64, .25)');
+    box(x0 - px, y0 - px, bw + 2 * px, bh + 2 * px, '#2B2340');
+    box(x0, y0, bw, bh, '#FFFDF6');
+    var tx = Math.max(x0 + 3 * px, Math.min(x0 + bw - 6 * px, side > 0 ? x0 + 4 * px : x0 + bw - 7 * px));
+    for (var i = 0; i < 4; i++) {                         // Spitze zum Panda
+      var w2 = (4 - i) * px, xx = side > 0 ? tx - i * px : tx + i * px;
+      vctx.fillStyle = '#2B2340'; vctx.fillRect(xx - px, y0 + bh + i * px - px, w2 + 2 * px, px * 2);
+      vctx.fillStyle = '#FFFDF6'; vctx.fillRect(xx, y0 + bh + i * px - px, w2, px);
+    }
+    vctx.fillStyle = '#2B2340'; vctx.textBaseline = 'middle'; vctx.textAlign = 'center';
+    vctx.fillText(text, x0 + bw / 2, y0 + bh / 2 + k);
+    vctx.restore();
+  }
   function frame(T, now) {
     var tc = T % CYCLE, first = tc < PROG[0].total, info = first ? PROG[0] : PROG[1], tl = first ? tc : tc - PROG[0].total;
     FX = [];
@@ -583,6 +618,7 @@
     vctx.imageSmoothingEnabled = false;
     vctx.clearRect(0, 0, view.width, view.height);
     vctx.drawImage(low, 0, 0, view.width, view.height);
+    drawBubble();
   }
   function resize() {
     if (!view) return;
@@ -622,11 +658,12 @@
       setInterval(tick, 500);
       tick();
     },
+    setName: function (n) { userName = String(n || '').slice(0, 12); },
     tap: function () { tapped(performance.now() / 1000); if (running && !raf) raf = requestAnimationFrame(render); },
     // für Tests: ein bestimmtes Bild zeichnen (auf Wunsch mitten in einer Reaktion) und die Schrittzeiten abfragen
     _draw: function (t, kind, since) {
       running = false; if (raf) cancelAnimationFrame(raf); raf = 0; resize();
-      react = kind ? { kind: kind, at: 1000 - since, loveAt: 1000 - since, until: 1000 - since + (kind === 'love' ? 2.9 : 1.7) } : null;
+      react = kind ? { kind: kind, at: 1000 - since, loveAt: 1000 - since, until: 1000 - since + (kind === 'love' ? 3.2 : 1.7) } : null;
       frame(t, kind ? 1000 : 1e9);
     },
     _steps: function (alt) { return PROG[alt ? 1 : 0].steps.map(function (s) { return [s.at, s.d]; }); },

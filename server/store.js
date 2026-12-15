@@ -66,6 +66,7 @@ function memExec(cmd) {
     case 'DEL': mem.exp.delete(key); return mem.kv.delete(key) ? 1 : 0;
     case 'ZADD': { if (!mem.z.has(key)) mem.z.set(key, new Map()); mem.z.get(key).set(String(cmd[3]), Number(cmd[2])); return 1; }
     case 'ZREM': { const z = mem.z.get(key); return z && z.delete(String(cmd[2])) ? 1 : 0; }
+    case 'ZSCORE': { const z = mem.z.get(key); return z && z.has(String(cmd[2])) ? String(z.get(String(cmd[2]))) : null; }
     case 'ZCARD': return mem.z.has(key) ? mem.z.get(key).size : 0;
     case 'ZREVRANGE': {
       const all = zsorted(key), stop = Number(cmd[3]) < 0 ? all.length : Number(cmd[3]) + 1, out = [];
@@ -80,6 +81,8 @@ function memExec(cmd) {
       return out;
     }
     case 'HSET': { if (!mem.h.has(key)) mem.h.set(key, new Map()); mem.h.get(key).set(String(cmd[2]), String(cmd[3])); return 1; }
+    case 'HSETNX': { if (!mem.h.has(key)) mem.h.set(key, new Map()); const h = mem.h.get(key); if (h.has(String(cmd[2]))) return 0; h.set(String(cmd[2]), String(cmd[3])); return 1; }
+    case 'HGET': { const h = mem.h.get(key); return h && h.has(String(cmd[2])) ? h.get(String(cmd[2])) : null; }
     case 'HDEL': { const h = mem.h.get(key); return h && h.delete(String(cmd[2])) ? 1 : 0; }
     case 'HMGET': { const h = mem.h.get(key) || new Map(); return cmd.slice(2).map((f) => (h.has(String(f)) ? h.get(String(f)) : null)); }
     default: throw new Error('unbekannter Befehl ' + op);

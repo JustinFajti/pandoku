@@ -4,7 +4,7 @@ const E = require('../public/js/engine.js');
 let bad = 0, worst = 0;
 const levels = [];
 for (let l = 1; l <= 200; l++) levels.push(l);
-[250, 300, 420, 600, 760, 1000, 1500].forEach((l) => levels.push(l));
+[250, 300, 420, 600, 760, 1000, 1500, 2203, 3001, 5151].forEach((l) => levels.push(l));
 for (const lv of levels) {
   const t0 = Date.now(), g = E.generate(lv), ms = Date.now() - t0;
   if (ms > worst) worst = ms;

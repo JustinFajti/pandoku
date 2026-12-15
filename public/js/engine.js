@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = 3;
+  var VERSION = 4;
 
   // ---------- Zufall (ganzzahlig, auf jedem Gerät gleich) ----------
   function mulberry32(seed) {
@@ -40,14 +40,19 @@
   // ---------- Schwierigkeit pro Level ----------
   var TIER_NAMES = { L: 'Leicht', M: 'Mittel', S: 'Schwer', E: 'Extrem' };
   var TIER_FRAC = { L: 0, M: 0.35, S: 0.7, E: 1 };
-  var TIER_PAY = { L: 20, M: 35, S: 60, E: 100 };
+  var TIER_PAY = { L: 10, M: 15, S: 25, E: 40 };
+  var MAX_N = 30;
   var STAGES = [
-    { from: 1, to: 20, n0: 5, n1: 6, iq0: 60, iq1: 110 },
-    { from: 21, to: 60, n0: 6, n1: 8, iq0: 90, iq1: 150 },
-    { from: 61, to: 150, n0: 7, n1: 10, iq0: 120, iq1: 200 },
-    { from: 151, to: 300, n0: 8, n1: 11, iq0: 150, iq1: 260 },
-    { from: 301, to: 600, n0: 10, n1: 15, iq0: 220, iq1: 380 },
-    { from: 601, to: 2000, n0: 14, n1: 20, iq0: 320, iq1: 500 }
+    { from: 1, to: 10, n0: 5, n1: 6, iq0: 60, iq1: 100 },
+    { from: 11, to: 30, n0: 5, n1: 7, iq0: 80, iq1: 130 },
+    { from: 31, to: 70, n0: 6, n1: 9, iq0: 100, iq1: 170 },
+    { from: 71, to: 150, n0: 7, n1: 11, iq0: 130, iq1: 220 },
+    { from: 151, to: 300, n0: 9, n1: 13, iq0: 170, iq1: 280 },
+    { from: 301, to: 600, n0: 11, n1: 16, iq0: 230, iq1: 380 },
+    { from: 601, to: 1000, n0: 13, n1: 20, iq0: 300, iq1: 480 },
+    { from: 1001, to: 2000, n0: 16, n1: 24, iq0: 380, iq1: 600 },
+    { from: 2001, to: 4000, n0: 20, n1: 28, iq0: 480, iq1: 720 },
+    { from: 4001, to: 8000, n0: 24, n1: 30, iq0: 600, iq1: 850 }
   ];
   var decadeCache = {};
   function decadePattern(dec) {
@@ -81,10 +86,10 @@
     var boss = level % 10 === 0;
     var mix = 0.65 * TIER_FRAC[tier] + 0.35 * p;
     var n = Math.round(st.n0 + (st.n1 - st.n0) * mix);
-    if (boss) n = Math.min(20, n + 1);
+    if (boss) n = Math.min(MAX_N, n + 1);
     var iq = Math.round(st.iq0 + (st.iq1 - st.iq0) * mix) + (hash2(level, 99) % 7);
     if (boss) iq += 10;
-    if (level > 2000) iq += Math.floor((level - 2000) / 20);
+    if (level > 8000) iq += Math.floor((level - 8000) / 20);
     return {
       level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq,
       strength: tier === 'L' || tier === 'M' ? 1 : tier === 'S' ? 2 : 3,
@@ -94,19 +99,80 @@
   }
 
   // ---------- Regeln für Coins ----------
+  // Ausgewogen: Ein gutes Level bringt etwa 30 bis 45 Coins. Ein Joker (200) kostet damit rund 5 Level.
   var RULES = {
     startCoins: 0, startJokers: 3, startHints: 3, startSkips: 1, lives: 3,
     prices: { joker: 200, hint: 80, skip: 150, life: 120, pack: 850 },
-    bonusClean: 40, bonusNoAid: 20, lifePenalty: 15, minReward: 5
+    bonusClean: 10, bonusNoAid: 5, lifePenalty: 4, minReward: 3,
+    streakStep: 2, streakMax: 10, nameMax: 10
   };
-  function reward(sp, mistakes, aids) {
+  // Serie: Level in Folge geschafft, ohne Skip und ohne alle Leben zu verlieren. Ab dem 2. Level gibt es Extra-Coins.
+  function streakBonus(streak) { return streak >= 2 ? Math.min(RULES.streakMax, (streak - 1) * RULES.streakStep) : 0; }
+  function reward(sp, mistakes, aids, streak) {
     mistakes = Math.max(0, Math.min(99, mistakes | 0));
     var clean = mistakes === 0 ? RULES.bonusClean : 0;
     var noAid = aids ? 0 : RULES.bonusNoAid;
     var pen = mistakes * RULES.lifePenalty;
-    var total = Math.max(RULES.minReward, sp.pay + clean + noAid - pen);
-    return { base: sp.pay, clean: clean, noAid: noAid, penalty: pen, total: total };
+    var st = streakBonus(streak | 0);
+    var total = Math.max(RULES.minReward, sp.pay + clean + noAid - pen) + st;
+    return { base: sp.pay, clean: clean, noAid: noAid, penalty: pen, streak: st, total: total };
   }
+  // ---------- Statistik, Serie und Erfolge (gleich auf Gerät und Server) ----------
+  var STAT_KEYS = ['streak', 'bestStreak', 'cleanRun', 'bestClean', 'cleanTotal', 'bosses', 'extremeNoAid', 'maxN', 'playtime', 'maxCoins'];
+  function stats(u) { var o = {}; for (var i = 0; i < STAT_KEYS.length; i++) o[STAT_KEYS[i]] = Math.max(0, Math.floor(Number(u[STAT_KEYS[i]]) || 0)); return o; }
+  // Level geschafft: Statistik fortschreiben und Coins berechnen. Ändert u direkt.
+  function progress(u, level, mistakes, aids) {
+    var sp = spec(level), ok = (mistakes | 0) < RULES.lives, clean = (mistakes | 0) === 0, st = stats(u), k;
+    st.streak = ok ? st.streak + 1 : 0;
+    st.bestStreak = Math.max(st.bestStreak, st.streak);
+    st.cleanRun = clean ? st.cleanRun + 1 : 0;
+    st.bestClean = Math.max(st.bestClean, st.cleanRun);
+    if (clean) st.cleanTotal++;
+    if (sp.boss) st.bosses++;
+    if (sp.tier === 'E' && !aids && ok) st.extremeNoAid++;
+    st.maxN = Math.max(st.maxN, sp.n);
+    var rw = reward(sp, mistakes, aids, st.streak);
+    for (k in st) u[k] = st[k];
+    u.coins = (u.coins | 0) + rw.total;
+    u.maxCoins = Math.max(u.maxCoins | 0, u.coins);
+    return rw;
+  }
+  function breakStreak(u) { u.streak = 0; u.cleanRun = 0; }
+  var H = 3600;
+  var ACHIEVEMENTS = [
+    { id: 'first', name: 'Erster Bambus', text: 'Schaffe dein erstes Level.', key: 'solved', goal: 1 },
+    { id: 'ten', name: 'Warmgelaufen', text: 'Schaffe 10 Level.', key: 'solved', goal: 10 },
+    { id: 'fifty', name: 'Fleißiger Panda', text: 'Schaffe 50 Level.', key: 'solved', goal: 50 },
+    { id: 'twohundred', name: 'Bambuswald', text: 'Schaffe 200 Level.', key: 'solved', goal: 200 },
+    { id: 'thousand', name: 'Legende', text: 'Schaffe 1.000 Level.', key: 'solved', goal: 1000 },
+    { id: 'clean1', name: 'Sauber', text: 'Schaffe ein Level ohne Fehler.', key: 'cleanTotal', goal: 1 },
+    { id: 'clean3', name: 'Ruhige Pfote', text: 'Schaffe 3 Level hintereinander ohne Fehler.', key: 'bestClean', goal: 3 },
+    { id: 'clean10', name: 'Fehlerlos', text: 'Schaffe 10 Level hintereinander ohne Fehler.', key: 'bestClean', goal: 10 },
+    { id: 'streak5', name: 'In Fahrt', text: 'Erreiche eine Serie von 5 Leveln.', key: 'bestStreak', goal: 5 },
+    { id: 'streak25', name: 'Nicht zu stoppen', text: 'Erreiche eine Serie von 25 Leveln.', key: 'bestStreak', goal: 25 },
+    { id: 'boss', name: 'Boss besiegt', text: 'Schaffe ein Boss-Level.', key: 'bosses', goal: 1 },
+    { id: 'boss10', name: 'Boss-Jäger', text: 'Schaffe 10 Boss-Level.', key: 'bosses', goal: 10 },
+    { id: 'extreme', name: 'Extrem stark', text: 'Schaffe ein extremes Level ohne Joker und Tipp.', key: 'extremeNoAid', goal: 1 },
+    { id: 'big12', name: 'Großes Feld', text: 'Schaffe ein Feld mit 12 × 12.', key: 'maxN', goal: 12 },
+    { id: 'big20', name: 'Riesenfeld', text: 'Schaffe ein Feld mit 20 × 20.', key: 'maxN', goal: 20 },
+    { id: 'iq200', name: 'Kluges Köpfchen', text: 'Schaffe ein Level mit IQ 200.', key: 'bestIQ', goal: 200 },
+    { id: 'hour', name: 'Eine Stunde', text: 'Spiele insgesamt eine Stunde.', key: 'playtime', goal: H },
+    { id: 'tenhours', name: 'Treuer Panda', text: 'Spiele insgesamt 10 Stunden.', key: 'playtime', goal: 10 * H },
+    { id: 'saver', name: 'Sparschwein', text: 'Habe 1.000 Coins auf einmal.', key: 'maxCoins', goal: 1000 }
+  ];
+  function achievements(u) {
+    return ACHIEVEMENTS.map(function (a) {
+      var have = Math.max(0, Number(u[a.key]) || 0);
+      return { id: a.id, name: a.name, text: a.text, goal: a.goal, have: Math.min(have, a.goal), done: have >= a.goal, time: a.key === 'playtime' };
+    });
+  }
+  function achievementCount(u) { return achievements(u).filter(function (a) { return a.done; }).length; }
+  // Name: höchstens 10 Zeichen, keine Steuerzeichen, kein HTML
+  function cleanName(name) {
+    var s = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
+    return Array.from(s).slice(0, RULES.nameMax).join('').trim();
+  }
+  function nameKey(name) { var s = cleanName(name); try { s = s.normalize('NFKC'); } catch (e) { /* alt */ } return s.toLowerCase(); }
 
   // ---------- Lösung eines Levels (Pandas: eine Spalte pro Zeile) ----------
   function solutionFor(level, salt) {
@@ -430,7 +496,9 @@
     reg.fill(-1);
     var asg = new Int32Array(n), size = new Int32Array(n), app = new Int32Array(n);
     var refused = new Int32Array(N2), seed = new Int32Array(n);
-    var even = sp.tier === 'S' || sp.tier === 'E';
+    // Schwer/Extrem: gleich große Farben. Bei großen Feldern nur in den ersten Versuchen, sonst dauert der Bau zu lange.
+    var a12 = attempt % 12;
+    var even = (sp.tier === 'S' || sp.tier === 'E') && attempt < (n < 16 ? 99 : n < 22 ? 3 : 1);
     for (R = 0; R < n; R++) {
       var cell = R * n + sol[R];
       seed[R] = cell;
@@ -440,9 +508,9 @@
     }
     var tinyShare = sp.tier === 'L' ? 0.24 : sp.tier === 'M' ? 0.12 : sp.tier === 'S' ? 0.04 : 0;
     for (R = 0; R < n; R++) if (rng() < tinyShare) app[R] = 2;
-    var hi = (sp.tier === 'L' || sp.tier === 'M' ? 2 : sp.tier === 'S' ? 3 : 4) + (attempt >= 5 ? 1 : 0);
+    var hi = (sp.tier === 'L' || sp.tier === 'M' ? 2 : sp.tier === 'S' ? 3 : 4) + (a12 >= 5 ? 1 : 0);
     if (hi > 4) hi = 4;
-    var useSearch = attempt >= 9;
+    var useSearch = a12 >= 9 && n < 16;
     var base = { cand: asg, rowDone: 0, colDone: 0, regDone: 0 };
     var left = N2 - n, nbm = new Int32Array(N2), wts = new Int32Array(N2), regW = new Int32Array(n);
     var NBW = [1, 1, 6, 40, 300];
@@ -529,7 +597,7 @@
     for (var att = 0; att < SALTS * 12; att++) {
       var salt = Math.floor(att / 12);
       var sol = solutionFor(level, salt);
-      var res = grow(n, sol, sp, mulberry32(hash2(level * 31 + att, 0xABCDEF)), att % 12);
+      var res = grow(n, sol, sp, mulberry32(hash2(level * 31 + att, 0xABCDEF)), att);
       if (res) {
         return {
           v: VERSION, level: level, n: n, reg: Array.prototype.slice.call(res.reg), sol: sol,
@@ -720,7 +788,9 @@
   }
 
   return {
-    VERSION: VERSION, RULES: RULES, TIER_NAMES: TIER_NAMES,
+    VERSION: VERSION, RULES: RULES, TIER_NAMES: TIER_NAMES, MAX_N: MAX_N,
+    streakBonus: streakBonus, progress: progress, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
+    ACHIEVEMENTS: ACHIEVEMENTS, achievements: achievements, achievementCount: achievementCount, cleanName: cleanName, nameKey: nameKey,
     spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
     generate: generate, hint: hint, rate: rate, countSolutions: countSolutions
   };

@@ -10,7 +10,8 @@ module.exports = async function handler(req, res) {
   if (!L.validId(body.id)) return L.send(res, 400, { error: 'bad_id' });
   const pub = L.pubOf(body.id);
   try {
-    const [deleted] = await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
+    await L.releaseName(store, pub);
+    const [deleted] = await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub], ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
     return L.send(res, 200, { ok: true, deleted: Number(deleted) > 0 });
   } catch (err) {
     return L.send(res, 500, { error: 'server', detail: String(err && err.message || err).slice(0, 120) });

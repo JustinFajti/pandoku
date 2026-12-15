@@ -36,7 +36,8 @@
   }
   function freshState(id, name) {
     return { id: id, name: name || 'Panda' + (1000 + Math.floor(Math.random() * 9000)), level: 1, coins: RULES.startCoins,
-      jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null };
+      jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null,
+      streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0 };
   }
   var accounts = store.get('pandoku.accounts', []);
   var S = null;
@@ -45,6 +46,7 @@
     if (!st || st.id !== id) st = freshState(id);
     if (!Array.isArray(st.queue)) st.queue = [];
     if (typeof st.skips !== 'number') st.skips = 0;
+    E.STAT_KEYS.forEach(function (k) { if (typeof st[k] !== 'number') st[k] = 0; });
     return st;
   }
   function save() {
@@ -185,8 +187,9 @@
       if (first) worker.postMessage({ level: level });
     });
   }
-  function getLevel(level) {
+  function getLevel(level, test) {
     if (levelMem[level]) return Promise.resolve(levelMem[level]);
+    if (test) return buildLevel(level).then(function (d) { levelMem[level] = { n: d.n, reg: d.reg, sol: d.sol }; return levelMem[level]; });
     var c = store.get('pandoku.levels', null);
     if (c && c.v === E.VERSION && c.items[level]) { levelMem[level] = unpack(c.items[level]); return Promise.resolve(levelMem[level]); }
     return buildLevel(level).then(function (d) { var data = { n: d.n, reg: d.reg, sol: d.sol }; rememberLevel(level, data); return data; });
@@ -203,6 +206,29 @@
       .then(function (r) { clearTimeout(timer); return r; });
   }
   function enqueue(ev) { S.queue.push(ev); save(); syncSoon(); }
+  // Spielzeit: zählt, solange die App offen ist und in den letzten 2 Minuten etwas angetippt wurde
+  var lastInput = Date.now(), timeAcc = 0;
+  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { lastInput = Date.now(); }, { passive: true, capture: true }); });
+  function queueTime() { if (timeAcc > 0 && S) { S.queue.push({ t: 'time', s: timeAcc }); timeAcc = 0; save(); } }
+  setInterval(function () {
+    if (!consented() || document.hidden || Date.now() - lastInput > 120000) return;
+    S.playtime = (S.playtime || 0) + 5; timeAcc += 5;
+    if (timeAcc >= 60) queueTime(); else if (S.playtime % 30 === 0) save();
+    renderTime();
+  }, 5000);
+  function fmtTime(sec) {
+    sec = Math.max(0, sec | 0);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    if (h >= 100) return fmt(h) + ' Std';
+    if (h > 0) return h + ' Std ' + m + ' Min';
+    return sec < 60 ? 'unter 1 Min' : m + ' Min';
+  }
+  function renderTime() {
+    var t = fmtTime(S.playtime);
+    $('#h-time-text').textContent = t + ' gespielt';
+    var a = $('#acc-stats');
+    if (a) a.innerHTML = '<span>Spielzeit <b>' + t + '</b></span><span>Serie <b>' + (S.streak || 0) + '</b></span><span>Erfolge <b>' + E.achievementCount(S) + ' / ' + E.ACHIEVEMENTS.length + '</b></span>';
+  }
   function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 400); }
   function sync() {
     if (syncBusy) { syncAgain = true; return; }
@@ -215,6 +241,7 @@
   }
   async function doSync() {
     if (!consented()) return;
+    queueTime();
     for (var round = 0; round < 60; round++) {
       var id = S.id, sent = S.queue.slice(0, 20);
       var r = await post('/api/sync', { id: id, create: true, name: S.name, events: sent, restore: S.snap && S.sig ? { snap: S.snap, sig: S.sig } : undefined });
@@ -234,7 +261,7 @@
   }
   function adopt(st) {
     var jumped = st.level !== S.level;
-    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'points', 'bestIQ'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['name', 'level', 'coins', 'jokers', 'hints', 'skips', 'extra', 'solved', 'points', 'bestIQ'].concat(E.STAT_KEYS).forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     if (jumped) {
       S.cur = null;
       if (!$('#s-game').hidden && !G.won) { toast('Neuer Stand von einem anderen Gerät geladen'); startGame(); }
@@ -266,6 +293,9 @@
     $('#start-title').textContent = 'Level ' + sp.level;
     $('#start-sub').textContent = (sp.boss ? 'Boss-Level · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
     $('#h-name').textContent = pre ? '' : S.name;
+    fitName();
+    if (window.PandokuMascot && window.PandokuMascot.setName) window.PandokuMascot.setName(pre ? '' : S.name);
+    renderTime();
     $('#board-sub').textContent = board && board.total ? 'Platz ' + (board.rank || S.rank || '?') + ' von ' + board.total : 'Wer schafft das höchste Level?';
     ['joker', 'hint', 'skip'].forEach(function (item) {
       var el = $('#n-' + item), have = S[INV[item]] || 0, price = RULES.prices[item];
@@ -275,13 +305,27 @@
     });
     renderBoard(); renderSettings(); renderShop();
   }
-  function lbRow(rank, name, level, me, far) {
+  // Lange Namen: Schrift wird kleiner, notfalls drei Punkte. Die Namensbox berührt nie die Coins.
+  function fitName() {
+    var btn = $('#b-profile'), el = $('#h-name');
+    btn.classList.remove('tight'); el.style.fontSize = '';
+    if (!el.textContent) return;
+    var size = 14;
+    while (el.scrollWidth > el.clientWidth && size > 10) {
+      if (size === 14) btn.classList.add('tight');
+      size -= 0.5; el.style.fontSize = size + 'px';
+    }
+  }
+  window.addEventListener('resize', fitName);
+  function lbRow(rank, name, level, me, far, info) {
     var row = document.createElement('div');
     row.className = 'lb-row' + (me ? ' me' : '') + (far ? ' far' : '');
     var i = document.createElement('i'); i.textContent = far ? '#' + rank : rank;
     var s = document.createElement('span'); s.textContent = name;
     var b = document.createElement('b'); b.textContent = 'Level ' + level;
     row.appendChild(i); row.appendChild(s); row.appendChild(b);
+    row.setAttribute('role', 'button'); row.tabIndex = 0;
+    row.addEventListener('click', function () { openPlayer(rank, name, level, me, info || {}); });
     return row;
   }
   function renderBoard() {
@@ -291,7 +335,7 @@
       var seenMe = false;
       board.top.slice(0, 10).forEach(function (t) {
         if (t.me) seenMe = true;
-        list.appendChild(lbRow(t.rank, t.me ? S.name : t.name, t.me ? Math.max(t.level, S.level) : t.level, t.me));
+        list.appendChild(lbRow(t.rank, t.me ? S.name : t.name, t.me ? Math.max(t.level, S.level) : t.level, t.me, t));
       });
       if (!seenMe) list.appendChild(lbRow(board.rank || S.rank || '?', S.name, S.level, true, true));
       info.textContent = board.total + (board.total === 1 ? ' Spieler' : ' Spieler') + ' · höchstes Level';
@@ -303,6 +347,107 @@
     if (net.store === false) note = 'Die Online-Bestenliste ist noch nicht eingerichtet. Dein Fortschritt wird auf diesem Gerät gespeichert.';
     else if (net.online === false) note = 'Keine Verbindung. Dein Fortschritt wird gespeichert und später abgeglichen.';
     if (note) { var p = document.createElement('p'); p.className = 'lb-note'; p.textContent = note; list.appendChild(p); }
+  }
+
+  // Spielerprofil aus der Bestenliste: Level, Spielzeit, gelöste Level, Serie, Erfolge
+  function openPlayer(rank, name, level, me, t) {
+    var d = me ? { solved: S.solved, time: S.playtime, streak: S.bestStreak, ach: E.achievementCount(S), iq: S.bestIQ }
+      : { solved: t.solved || 0, time: t.time || 0, streak: t.streak || 0, ach: t.ach || 0, iq: t.iq || 0 };
+    $('#pl-name').textContent = name;
+    $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + 'Platz ' + rank;
+    var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
+      ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
+    $('#pl-stats').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
+    openModal('m-player');
+  }
+  // Erfolge
+  function renderAch() {
+    var list = E.achievements(S), done = list.filter(function (a) { return a.done; }).length;
+    $('#ach-count').textContent = done + ' von ' + list.length;
+    $('#ach-stats').innerHTML = [['Spielzeit', fmtTime(S.playtime)], ['Serie jetzt', String(S.streak || 0)], ['Beste Serie', String(S.bestStreak || 0)], ['Ohne Fehler', fmt(S.cleanTotal || 0) + ' Level']]
+      .map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
+    var box = $('#ach-list'); box.innerHTML = '';
+    list.sort(function (a, b) { return (b.done - a.done) || (b.have / b.goal - a.have / a.goal); }).forEach(function (a) {
+      var row = document.createElement('div'); row.className = 'ach' + (a.done ? ' done' : '');
+      var prog = a.time ? fmtTime(a.have) + ' von ' + fmtTime(a.goal) : fmt(a.have) + ' von ' + fmt(a.goal);
+      row.innerHTML = '<span class="medal"><svg><use href="#i-trophy"/></svg></span><div class="grow"><b></b><small></small>' +
+        '<div class="bar"><i style="width:' + Math.round(100 * a.have / a.goal) + '%"></i></div></div>';
+      row.querySelector('b').textContent = a.name;
+      row.querySelector('small').textContent = a.text + (a.done ? '' : ' · ' + prog);
+      box.appendChild(row);
+    });
+  }
+
+  // ---------- Level-Vorschau: wie groß und schwer es noch wird ----------
+  var PV_LEVELS = [1, 15, 47, 100, 248, 501, 1000, 2503, 5000, 10001], pvData = null, pvWorker = null, pvWait = {};
+  function firstLevelWith(n) { for (var l = 1; l < 40000; l++) if (E.spec(l).n >= n) return l; return null; }
+  function pvLoad() {
+    if (pvData) return Promise.resolve(pvData);
+    return fetch('/js/preview-levels.json').then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (j) {
+      pvData = j && j.v === E.VERSION ? j.items : {};
+      return pvData;
+    });
+  }
+  // Andere Level werden in einem eigenen Hintergrund-Bauer erzeugt, damit das Spiel nicht wartet
+  function pvBuild(level) {
+    if (levelMem[level]) return Promise.resolve(levelMem[level].reg);
+    if (pvData && pvData[level]) return Promise.resolve(pvData[level].split('').map(function (ch) { return parseInt(ch, 36); }));
+    return new Promise(function (resolve) {
+      if (pvWorker === null) {
+        try {
+          pvWorker = new Worker('/js/worker.js');
+          pvWorker.onmessage = function (ev) { var fn = pvWait[ev.data.level]; delete pvWait[ev.data.level]; if (fn) fn(ev.data.reg); };
+        } catch (e) { pvWorker = false; }
+      }
+      if (pvWorker === false) { resolve(E.generate(level).reg); return; }
+      pvWait[level] = resolve; pvWorker.postMessage({ level: level });
+    });
+  }
+  function pvDraw(cv, level, reg) {
+    var n = E.spec(level).n, cols = colorsFor(level, n), px = 84 * Math.min(3, window.devicePixelRatio || 1), ctx = cv.getContext('2d');
+    cv.width = cv.height = px;
+    var gap = n > 20 ? 0.5 : 1, cs = (px - gap * (n + 1)) / n;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, px, px);
+    for (var i = 0; i < n * n; i++) {
+      ctx.fillStyle = cols[reg[i]];
+      ctx.fillRect(gap + (i % n) * (cs + gap), gap + ((i / n) | 0) * (cs + gap), cs, cs);
+    }
+  }
+  function pvCard(level, label) {
+    var sp = E.spec(level), me = level === S.level, card = document.createElement('div');
+    card.className = 'pv' + (me ? ' me' : '');
+    card.innerHTML = '<canvas aria-hidden="true"></canvas><div class="info"><b></b><small></small><div class="tags"></div>' +
+      '<button class="btn outline">Ausprobieren</button></div>';
+    card.querySelector('b').textContent = label || ('Level ' + fmt(level));
+    card.querySelector('small').textContent = sp.n + ' × ' + sp.n + ' Felder · ' + sp.n + ' Farben · IQ ' + sp.iq;
+    var tags = card.querySelector('.tags');
+    [[sp.tierName, 't-' + sp.tier]].concat(sp.boss ? [['Boss', 't-E']] : []).forEach(function (t) {
+      var sEl = document.createElement('span'); sEl.className = t[1]; sEl.textContent = t[0]; tags.appendChild(sEl);
+    });
+    card.querySelector('button').addEventListener('click', function () { startGame(level); });
+    var cv = card.querySelector('canvas');
+    pvBuild(level).then(function (reg) { if (cv.isConnected || true) pvDraw(cv, level, reg); });
+    return card;
+  }
+  function openPreview() {
+    var max = E.MAX_N, from = firstLevelWith(max);
+    $('#pv-max').textContent = 'Die Felder wachsen mit dem Level: von 5 × 5 bis ' + max + ' × ' + max + ' mit ' + max + ' Farben (ab etwa Level ' + fmt(from) +
+      '). Jedes Level hat seine eigene Schwierigkeit, jedes 10. ist ein Boss-Level.';
+    var list = $('#pv-list'); list.innerHTML = '';
+    openModal('m-preview');
+    pvLoad().then(function () {
+      list.appendChild(pvCard(S.level, 'Dein Level ' + fmt(S.level)));
+      PV_LEVELS.forEach(function (l) { if (l !== S.level) list.appendChild(pvCard(l)); });
+    });
+  }
+  function pvShow() {
+    var lv = Math.floor(Number($('#pv-level').value));
+    if (!(lv >= 1 && lv <= 99999)) { toast('Gib ein Level zwischen 1 und 99.999 ein.'); return; }
+    $('#pv-level').blur();
+    var list = $('#pv-list'), old = list.querySelector('.pv.pick');
+    if (old) old.remove();
+    var card = pvCard(lv); card.classList.add('pick');
+    list.insertBefore(card, list.firstChild);
   }
 
   // ---------- Anzeige: Einstellungen und Konten ----------
@@ -401,8 +546,9 @@
 
   // ---------- Spiel ----------
   var BASE = ['#E07A9B', '#4FB3A9', '#F0A04B', '#8C6FE6', '#7CC37A', '#C9A27E', '#F2CF5B', '#6BA4E0'];
-  var MORE = ['#F4B8C8', '#3E7C6F', '#B5553C', '#C7B8F5', '#BFDD7A', '#8A6A52', '#FFE9A8', '#3F5FA8', '#9AD9E6', '#D45D5D', '#A8A8B8', '#5C4A8A'];
-  var DARK = { '#3E7C6F': 1, '#B5553C': 1, '#8A6A52': 1, '#3F5FA8': 1, '#5C4A8A': 1, '#D45D5D': 1 };
+  var MORE = ['#F4B8C8', '#3E7C6F', '#B5553C', '#C7B8F5', '#BFDD7A', '#8A6A52', '#FFE9A8', '#3F5FA8', '#9AD9E6', '#D45D5D', '#A8A8B8', '#5C4A8A',
+    '#D98CE8', '#2E8B57', '#FFC9AA', '#1E7FA6', '#C9D94A', '#7A2E4E', '#94B8A2', '#E8875F', '#4B4B5E', '#A97BD9'];
+  var DARK = { '#3E7C6F': 1, '#B5553C': 1, '#8A6A52': 1, '#3F5FA8': 1, '#5C4A8A': 1, '#D45D5D': 1, '#2E8B57': 1, '#1E7FA6': 1, '#7A2E4E': 1, '#4B4B5E': 1 };
   function colorsFor(level, n) {
     var pool = BASE.concat(MORE.slice(0, Math.max(0, n - 8))), seed = (level * 2654435761) >>> 0;
     for (var i = pool.length - 1; i > 0; i--) {
@@ -415,36 +561,39 @@
   var boardEl = $('#g-board'), wrapEl = $('#g-wrap');
 
   function persistCur() {
-    if (!G.n || G.won) return;
+    if (!G.n || G.won || G.test) return;
     var m = '';
     for (var i = 0; i < G.n * G.n; i++) m += G.wrong[i] === 2 ? '3' : G.wrong[i] ? '2' : G.manual[i] ? '1' : '0';
-    S.cur = { level: G.level, m: m, q: G.queens.slice(), lives: G.lives, mistakes: G.mistakes, aids: G.aids, pts: G.pts };
+    S.cur = { v: E.VERSION, level: G.level, m: m, q: G.queens.slice(), lives: G.lives, mistakes: G.mistakes, aids: G.aids, pts: G.pts };
     save();
   }
-  function startGame() {
-    var level = S.level, sp = E.spec(level);
+  // test: Probespiel aus der Vorschau oder per Befehl. Zählt nicht, kostet nichts, bringt nichts.
+  function startGame(test) {
+    var level = typeof test === 'number' ? test : S.level, sp = E.spec(level);
+    test = typeof test === 'number';
     show('s-game');
     closeModals();
-    G = { level: level, account: S.id, sp: sp, n: 0, won: false, loading: true, hint: null, zoom: false, undo: [], combo: 0, lastPlace: 0 };
+    G = { level: level, test: test, account: S.id, sp: sp, n: 0, won: false, loading: true, hint: null, zoom: false, undo: [], combo: 0, lastPlace: 0 };
     $('#g-level').textContent = level;
     $('#g-points').textContent = '0';
     var tier = $('#g-tier');
-    tier.className = 'tier t-' + sp.tier;
-    tier.textContent = (sp.boss ? 'Boss · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
+    tier.className = 'tier t-' + sp.tier + (test ? ' test' : '');
+    tier.textContent = (test ? 'Probe · ' : '') + (sp.boss ? 'Boss · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
     hideHint();
     $('#b-zoom').hidden = sp.n < 12; $('#b-zoom').classList.remove('on'); wrapEl.classList.remove('zoomed');
     boardEl.innerHTML = ''; $('#g-heads').innerHTML = ''; $('#g-lives').innerHTML = '';
     boardEl.style.setProperty('--n', sp.n);
     boardEl.style.height = wrapEl.clientWidth - 16 + 'px';
     $('#g-loading').hidden = false;
-    getLevel(level).then(function (data) {
-      if (G.level !== level || S.level !== level) return;
+    $('#g-loading-text').textContent = sp.n >= 18 ? 'Großes Feld wird gebaut … das kann ein paar Sekunden dauern' : 'Level wird gebaut …';
+    getLevel(level, test).then(function (data) {
+      if (G.level !== level || G.test !== test || (!test && S.level !== level)) return;
       var n = data.n, N2 = n * n, i;
       G.n = n; G.reg = data.reg; G.sol = data.sol; G.colors = colorsFor(level, n);
       G.manual = new Uint8Array(N2); G.wrong = new Uint8Array(N2); G.queenAt = new Uint8Array(N2); G.auto = new Uint8Array(N2);
       G.queens = []; G.lives = RULES.lives; G.mistakes = 0; G.aids = false; G.pts = 0; G.shown = new Array(N2).fill('');
       var cur = S.cur;
-      if (cur && cur.level === level && typeof cur.m === 'string' && cur.m.length === N2) {
+      if (!test && cur && cur.v === E.VERSION && cur.level === level && typeof cur.m === 'string' && cur.m.length === N2) {
         for (i = 0; i < N2; i++) { var ch = cur.m.charAt(i); if (ch === '1') G.manual[i] = 1; else if (ch === '2') G.wrong[i] = 1; else if (ch === '3') G.wrong[i] = 2; }
         (cur.q || []).forEach(function (q) { if (data.sol[(q / n) | 0] === q % n && !G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
         G.lives = Math.max(1, Math.min(RULES.lives, cur.lives | 0)); G.mistakes = cur.mistakes | 0; G.aids = !!cur.aids; G.pts = cur.pts | 0;
@@ -454,7 +603,7 @@
       $('#g-loading').hidden = true;
       boardEl.style.height = '';
       recompute(); renderGame();
-      getLevel(level + 1);   // nächstes Level schon im Hintergrund bauen
+      if (!test) getLevel(level + 1);   // nächstes Level schon im Hintergrund bauen
     });
   }
   function buildBoard() {
@@ -483,6 +632,25 @@
       for (i = 0; i < n * n; i++) if (reg[i] === R) auto[i] = 1;
     });
   }
+  // Der Panda im Feld als eigenes Bild, damit jeder für sich blinzelt und umherschaut
+  function pandaSvg(i) {
+    var e = ((i * 53) % 70) / 10, b = ((i * 29) % 43) / 10;
+    return '<svg class="pd" viewBox="0 0 48 48" style="--e:-' + e + 's;--b:-' + b + 's">' +
+      '<circle cx="11" cy="12" r="7.5" fill="#2B2340"/><circle cx="37" cy="12" r="7.5" fill="#2B2340"/>' +
+      '<ellipse cx="24" cy="27" rx="20" ry="17.5" fill="#fff" stroke="#2B2340" stroke-width="2"/>' +
+      '<ellipse cx="15.5" cy="26" rx="5.5" ry="6.5" transform="rotate(20 15.5 26)" fill="#2B2340"/>' +
+      '<ellipse cx="32.5" cy="26" rx="5.5" ry="6.5" transform="rotate(-20 32.5 26)" fill="#2B2340"/>' +
+      '<g class="look"><g class="blink"><circle cx="16.5" cy="25.5" r="2.3" fill="#fff"/><circle cx="31.5" cy="25.5" r="2.3" fill="#fff"/></g></g>' +
+      '<ellipse cx="24" cy="32" rx="2.6" ry="1.9" fill="#2B2340"/>' +
+      '<path d="M20.5 35.5q3.5 3 7 0" fill="none" stroke="#2B2340" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<circle cx="9.5" cy="33.5" r="2.8" fill="#F5A3B5"/><circle cx="38.5" cy="33.5" r="2.8" fill="#F5A3B5"/></svg>';
+  }
+  // Gesicht eines gesetzten Pandas wechseln (erschrocken, traurig, normal)
+  function setFace(i, face) {
+    var c = G.cells[i];
+    if (!c || !G.queenAt[i]) return;
+    c.innerHTML = face === 'i-panda' ? pandaSvg(i) : icon(face);
+  }
   function stateOf(i) { return G.queenAt[i] ? 'q' : G.wrong[i] ? 'w' : G.manual[i] ? 'm' : ''; }
   function renderGame() {
     var n = G.n, i;
@@ -494,7 +662,7 @@
         var el = G.cells[i];
         el.classList.toggle('q', kind === 'q'); el.classList.toggle('x', kind === 'x'); el.classList.toggle('bad', kind === 'bad'); el.classList.toggle('bad2', kind === 'bad2');
         if (prev === 'x' && kind === '') fadeOutX(el, i);
-        else el.innerHTML = kind === 'q' ? icon('i-panda') : kind ? icon('i-x') : '';
+        else el.innerHTML = kind === 'q' ? pandaSvg(i) : kind ? icon('i-x') : '';
         if (kind === 'q') el.style.setProperty('--d', (0.4 + ((i * 37) % 23) / 10).toFixed(1) + 's');
       }
     }
@@ -547,9 +715,9 @@
     var n = G.n, a = G.cells[i], b = G.cells[cf.q], r = (i / n) | 0, c = i % n, qr = (cf.q / n) | 0, qc = cf.q % n;
     // betroffene Felder
     var zone = [];
-    if (cf.why === 0) {
+    if (cf.why === 0) {                                   // die Felder rund um den Panda, der im Weg steht
       for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
-        var rr = r + dr, cc = c + dc;
+        var rr = qr + dr, cc = qc + dc;
         if (rr >= 0 && cc >= 0 && rr < n && cc < n) zone.push(rr * n + cc);
       }
     } else if (cf.why === 1) { for (var k = Math.min(c, qc); k <= Math.max(c, qc); k++) zone.push(r * n + k); }
@@ -562,20 +730,18 @@
     ghost.innerHTML = icon('i-shock');
     a.appendChild(ghost);
     sadPandas(cf.q);
-    var bUse = b.querySelector('use');
-    if (bUse) bUse.setAttribute('href', '#i-shock');
+    setFace(cf.q, 'i-shock');
     // Strich mit rotem X in der Mitte
     var x1 = a.offsetLeft + a.offsetWidth / 2, y1 = a.offsetTop + a.offsetHeight / 2;
     var x2 = b.offsetLeft + b.offsetWidth / 2, y2 = b.offsetTop + b.offsetHeight / 2;
     var len = Math.ceil(Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))) + 2;
-    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, m = Math.max(6, Math.min(14, a.offsetWidth * 0.26));
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, xs = a.offsetWidth * 0.44;
     var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'conflict');
     svg.setAttribute('aria-hidden', 'true');
     svg.innerHTML = '<line class="glow" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>' +
       '<line class="over" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" style="--len:' + len + '"/>' +
-      '<g class="mark"><line x1="' + (mx - m) + '" y1="' + (my - m) + '" x2="' + (mx + m) + '" y2="' + (my + m) + '"/>' +
-      '<line x1="' + (mx + m) + '" y1="' + (my - m) + '" x2="' + (mx - m) + '" y2="' + (my + m) + '"/></g>';
+      '<use class="mark" href="#i-x" x="' + (mx - xs / 2) + '" y="' + (my - xs / 2) + '" width="' + xs + '" height="' + xs + '"/>';
     boardEl.appendChild(svg);
     // Regel oben rot markieren
     var card = $$('#g-rules > div')[RULE_CARD[cf.why]];
@@ -586,7 +752,7 @@
     renderGame();
     setTimeout(function () {
       svg.remove(); ghost.remove();
-      if (bUse) bUse.setAttribute('href', '#i-panda');
+      if (G === game) setFace(cf.q, 'i-panda');
       zone.forEach(function (z) { G.cells[z].classList.remove('zone'); });
       card.classList.remove('alert');
       if (G !== game) return;
@@ -676,19 +842,18 @@
   // Alle Pandas schauen kurz traurig (der im Weg stehende bleibt erschrocken).
   var sadTimer = 0;
   function sadPandas(except) {
-    var setFace = function (face) {
+    var faces = function (face) {
       G.queens.forEach(function (q) {
         if (q === except) return;
-        var c = G.cells[q], u = c && c.querySelector('use');
-        if (u) u.setAttribute('href', '#' + face);
-        if (c) c.classList.toggle('sad', face === 'i-sad');
+        setFace(q, face);
+        if (G.cells[q]) G.cells[q].classList.toggle('sad', face === 'i-sad');
       });
       $$('#g-heads svg.done use').forEach(function (u) { u.setAttribute('href', '#' + face); u.parentNode.classList.toggle('sad', face === 'i-sad'); });
     };
     clearTimeout(sadTimer);
-    setFace('i-sad');
+    faces('i-sad');
     var game = G;
-    sadTimer = setTimeout(function () { if (G === game) setFace('i-panda'); }, 1700);
+    sadTimer = setTimeout(function () { if (G === game) faces('i-panda'); }, 1700);
   }
   function mistake(i) {
     G.manual[i] = 0; G.wrong[i] = 1; G.lives--; G.mistakes++; G.combo = 0;
@@ -701,7 +866,7 @@
   }
   function afterMistake() {
     if (G.lives <= 0) {
-      if (S.extra > 0) {
+      if (S.extra > 0 && !G.test) {
         S.extra--; G.lives = 1;
         enqueue({ t: 'use', item: 'life' });
         toast('Extra-Leben eingesetzt');
@@ -722,8 +887,17 @@
     clearHint(); recompute(); renderGame(); persistCur(); closeModals();
   }
   function win() {
-    var sp = G.sp, rw = E.reward(sp, G.mistakes, G.aids);
-    S.coins += rw.total; S.solved++; S.points += G.pts;
+    var sp = G.sp;
+    if (G.test) {
+      sounds.win(); vibe([30, 40, 30, 40, 80]); confetti();
+      toast('Probe-Level ' + G.level + ' geschafft! Es zählt nicht für deinen Fortschritt.');
+      setTimeout(function () { if (G.test && G.won) { goHome(); openPreview(); } }, 1900);
+      return;
+    }
+    var achBefore = E.achievementCount(S);
+    S.solved++;
+    var rw = E.progress(S, G.level, G.mistakes, G.aids);
+    S.points += G.pts;
     if (sp.iq > S.bestIQ) S.bestIQ = sp.iq;
     S.queue.push({ t: 'complete', level: G.level, sol: G.sol, mistakes: G.mistakes, aids: G.aids, pts: G.pts });
     S.level = G.level + 1; S.cur = null;
@@ -737,16 +911,23 @@
     if (rw.clean) lines += '<div><span>Keine Fehler</span><b>+' + rw.clean + '</b></div>';
     if (rw.noAid) lines += '<div><span>Ohne Joker und Tipp</span><b>+' + rw.noAid + '</b></div>';
     if (rw.penalty) lines += '<div><span>Verlorene Leben</span><b>−' + rw.penalty + '</b></div>';
+    if (rw.streak) lines += '<div><span>Serie: ' + S.streak + ' Level in Folge</span><b>+' + rw.streak + '</b></div>';
     lines += '<div class="total"><span>Coins</span><b>+' + rw.total + '</b></div>';
     $('#w-sums').innerHTML = lines;
     $('#b-next').textContent = 'Weiter zu Level ' + next.level + ' · ' + (next.boss ? 'Boss' : next.tierName);
     sounds.win(); vibe([30, 40, 30, 40, 80]); confetti();
     renderAll();
     openModal('m-win');
+    var got = E.achievements(S).filter(function (a) { return a.done; }).length;
+    if (got > achBefore) {
+      var fresh = E.achievements(S).filter(function (a) { return a.done; }).slice(-1)[0];
+      setTimeout(function () { toast('Neuer Erfolg: ' + (got - achBefore > 1 ? (got - achBefore) + ' Erfolge' : fresh.name)); }, 900);
+    }
   }
   // Joker, Tipp, Skip: erst aus dem Vorrat, sonst direkt mit Coins kaufen.
   var INV = { joker: 'jokers', hint: 'hints', skip: 'skips' };
   function takeItem(item) {
+    if (G.test) return true;
     var key = INV[item], price = RULES.prices[item];
     if ((S[key] || 0) > 0) { S[key]--; enqueue({ t: 'use', item: item }); return true; }
     if (S.coins < price) { toast('Dafür fehlen dir ' + fmt(price - S.coins) + ' Coins.'); return false; }
@@ -815,6 +996,7 @@
   // Skip wie Joker und Tipp: erst aus dem Vorrat, sonst nur mit genug Coins. Kein Minus.
   function askSkip() {
     if (G.loading || G.won) return false;
+    if (G.test) { closeModals(); startGame(G.level + 1); return true; }
     var price = RULES.prices.skip;
     if (S.skips > 0) {
       $('#skip-text').textContent = (S.skips === 1 ? 'Du setzt deinen letzten Skip ein.' : 'Du setzt einen deiner ' + S.skips + ' Skips ein.') + ' Für dieses Level gibt es keine Coins.';
@@ -832,6 +1014,7 @@
     if (S.skips > 0) S.skips--;
     else if (S.coins >= price) { S.coins -= price; sounds.buy(); }
     else { closeModals(); toast('Dafür fehlen dir ' + fmt(price - S.coins) + ' Coins.'); return; }
+    E.breakStreak(S);
     S.queue.push({ t: 'skip', level: G.level });
     S.level = G.level + 1; S.cur = null;
     save(); syncSoon(); renderAll();
@@ -935,7 +1118,7 @@
     m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'm-win' && m.id !== 'm-fail' && m.id !== 'm-welcome') m.hidden = true; });
   });
   function goHome() { flushTap(); persistCur(); closeModals(); show('s-home'); renderAll(); sync(); }
-  $('#b-start').addEventListener('click', startGame);
+  $('#b-start').addEventListener('click', function () { startGame(); });
   $('#b-home').addEventListener('click', goHome);
   $('#b-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
   $('#b-win-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
@@ -954,12 +1137,28 @@
     show('s-home'); renderAll();
   });
   $('#b-board').addEventListener('click', function () { renderBoard(); openModal('m-board'); loadBoard(); });
+  $('#b-ach').addEventListener('click', function () { renderAch(); openModal('m-ach'); });
+  $('#b-preview').addEventListener('click', openPreview);
+  $('#b-pv-show').addEventListener('click', pvShow);
+  $('#pv-level').addEventListener('keydown', function (e) { if (e.key === 'Enter') pvShow(); });
   if (window.PandokuMascot) window.PandokuMascot.mount($('#mascot-canvas'));
+  // Testbefehl für die Browser-Konsole: pandoku.spielen(500) startet ein Probespiel mit Level 500
+  window.pandoku = {
+    spielen: function (level) {
+      level = Math.floor(Number(level));
+      if (!(level >= 1)) return 'Bitte ein Level angeben, z. B. pandoku.spielen(500)';
+      if (!consented()) return 'Erst das Willkommensfenster ausfüllen.';
+      startGame(level); return 'Probespiel Level ' + level + ': ' + E.spec(level).n + ' × ' + E.spec(level).n + ', zählt nicht für den Fortschritt.';
+    },
+    vorschau: function () { openPreview(); return 'Level-Vorschau geöffnet'; },
+    level: function (level) { var sp = E.spec(level); return sp; }
+  };
+  try { console.info('Pandoku-Testbefehle: pandoku.spielen(500) · pandoku.vorschau() · pandoku.level(500)'); } catch (e) { /* egal */ }
   $('#mascot').addEventListener('click', function () {
     if (window.PandokuMascot) window.PandokuMascot.tap();
     sounds.place(); vibe(20);
   });
-  $('#b-next').addEventListener('click', startGame);
+  $('#b-next').addEventListener('click', function () { startGame(); });
   $('#b-retry').addEventListener('click', retry);
   $('#b-fail-skip').addEventListener('click', function () { closeModals(); if (!askSkip()) $('#m-fail').hidden = false; });
   $('#b-skip-yes').addEventListener('click', doSkip);
@@ -980,13 +1179,30 @@
     var b = e.target.closest ? e.target.closest('[data-buy]') : null;
     if (b) buy(b.getAttribute('data-buy'));
   });
-  function saveName() {
-    var v = $('#in-name').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  // Namen gibt es nur einmal. Der Server prüft und reserviert ihn, erst dann wird er übernommen.
+  async function claimName(id, v) {
+    var r = await post('/api/name', { id: id, name: v });
+    if (!r) return { ok: false, msg: 'Keine Verbindung. Ein neuer Name lässt sich nur online prüfen.' };
+    if (r.status === 503) return { ok: true, name: v };          // ohne Online-Speicher gibt es nichts zu prüfen
+    if (r.status !== 200) return { ok: false, msg: 'Das hat nicht geklappt. Versuch es gleich nochmal.' };
+    if (r.json.ok) return { ok: true, name: r.json.name || v };
+    if (r.json.error === 'name_taken') return { ok: false, msg: 'Den Namen „' + v + '“ hat schon jemand anderes. Such dir bitte einen anderen aus.' };
+    return { ok: false, msg: 'Der Name braucht mindestens 2 Zeichen.' };
+  }
+  async function saveName() {
+    var v = E.cleanName($('#in-name').value);
     $('#in-name').blur();
     if (!v || v === S.name) { $('#in-name').value = S.name; return; }
-    S.name = v;
-    enqueue({ t: 'name', name: v });
-    if (board && board.top) board.top.forEach(function (t) { if (t.me) t.name = v; });
+    if (Array.from(v).length < 2) { toast('Der Name braucht mindestens 2 Zeichen.'); return; }
+    var btn = $('#b-name'), id = S.id;
+    btn.disabled = true;
+    var res = await claimName(id, v);
+    btn.disabled = false;
+    if (S.id !== id) return;
+    if (!res.ok) { toast(res.msg); $('#in-name').value = S.name; return; }
+    S.name = res.name;
+    enqueue({ t: 'name', name: res.name });
+    if (board && board.top) board.top.forEach(function (t) { if (t.me) t.name = res.name; });
     renderAll();
     toast('Name gespeichert');
   }
@@ -1059,7 +1275,8 @@
   function isFresh(st) { return !st.known && st.level === 1 && !st.solved && !st.queue.length && !st.cur; }
   function welcomeCheck() {
     var useId = !$('#w-id-area').hidden && $('#w-uid').value.trim();
-    $('#w-ok').disabled = !$('#w-consent').checked || (!useId && $('#w-name').value.replace(/\s+/g, ' ').trim().length < 2);
+    $('#w-ok').disabled = !$('#w-consent').checked || (!useId && Array.from(E.cleanName($('#w-name').value)).length < 2);
+    if (!useId) $('#w-msg').textContent = '';
   }
   function openWelcome(mode) {
     welcomeMode = mode;
@@ -1102,11 +1319,16 @@
       }
       store.set('pandoku.consent', consent);
     } else {
-      var v = $('#w-name').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-      if (v.length < 2) { consent = before; return; }
+      var v = E.cleanName($('#w-name').value);
+      if (Array.from(v).length < 2) { consent = before; return; }
+      var id = welcomeMode === 'new' ? newId() : S.id;
+      ok.disabled = true; msg.textContent = 'Prüfe den Namen …';
+      var res = await claimName(id, v);
+      ok.disabled = false;
+      if (!res.ok) { consent = before; msg.textContent = res.msg; return; }
+      msg.textContent = ''; v = res.name;
       store.set('pandoku.consent', consent);
       if (welcomeMode === 'new') {
-        var id = newId();
         store.set('pandoku.s.' + id, freshState(id, v));
         accounts.push({ id: id, name: v, level: 1 });
         switchTo(id);

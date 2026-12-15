@@ -23,18 +23,33 @@ function call(handler, body) {
   const ev = [1, 2].map((lv) => ({ t: 'complete', level: lv, sol: E.generate(lv).sol, mistakes: 0, aids: false, pts: 500 }));
   r = await call(sync, { id: A, events: ev.concat([{ t: 'skip', level: 3 }, { t: 'buy', item: 'pack' }, { t: 'use', item: 'hint' }, { t: 'name', name: 'Justin' }]) });
   assert.deepEqual(r.json.results, [true, true, true, false, true, true]);
-  const pay = E.reward(E.spec(1), 0, false).total + E.reward(E.spec(2), 0, false).total; // Skip kam aus dem Vorrat
+  const mirror = { coins: 0 }; E.progress(mirror, 1, 0, false); E.progress(mirror, 2, 0, false);
+  const pay = mirror.coins; // Skip kam aus dem Vorrat; Level 2 bringt schon Serien-Bonus
+  assert.ok(E.streakBonus(2) > 0);
   assert.equal(r.json.state.level, 4); assert.equal(r.json.state.coins, pay); assert.equal(r.json.state.skips, 0); assert.equal(r.json.state.hints, 2); assert.equal(r.json.state.name, 'Justin');
   // Skip ohne Vorrat nur mit genug Coins, nie ins Minus
   let skips = 0;
   for (let i = 0; i < 12; i++) { const s = await call(sync, { id: A, events: [{ t: 'skip', level: 4 + skips }] }); if (s.json.results[0]) skips++; }
   r = await call(sync, { id: A, events: [] });
   assert.ok(r.json.state.coins >= 0, 'kein Minus'); assert.ok(skips < 12);
+  assert.equal(r.json.state.streak, 0, 'Skip beendet die Serie'); assert.equal(r.json.state.bestStreak, 2);
+  // Namen sind eindeutig, auch bei anderer Groß-/Kleinschreibung
+  const nameApi = require('../api/name.js');
+  r = await call(nameApi, { id: B, name: 'JUSTIN' }); assert.equal(r.json.ok, false); assert.equal(r.json.error, 'name_taken');
+  r = await call(nameApi, { id: B, name: 'Mara' }); assert.equal(r.json.ok, true);
+  r = await call(nameApi, { id: B, name: 'Eine viel zu lange Zeile' }); assert.equal(r.json.name, 'Eine viel');
+  r = await call(nameApi, { id: B, name: 'Mara' }); assert.equal(r.json.ok, true, 'eigener Name bleibt erlaubt');
   // zweites Konto, Bestenliste
   await call(sync, { id: B, create: true, name: 'Mara' });
+  r = await call(sync, { id: B, events: [{ t: 'name', name: 'justin' }] });
+  assert.deepEqual(r.json.results, [false]); assert.equal(r.json.state.name, 'Mara', 'vergebener Name wird abgelehnt');
+  // Spielzeit: nie mehr als wirklich vergangen ist
+  r = await call(sync, { id: B, events: [{ t: 'time', s: 60 }, { t: 'time', s: 50000 }] });
+  assert.ok(r.json.state.playtime >= 60 && r.json.state.playtime < 400, 'Spielzeit begrenzt: ' + r.json.state.playtime);
   r = await call(board, { id: B });
   assert.equal(r.json.total, 2); assert.equal(r.json.top[0].name, 'Justin'); assert.equal(r.json.top[1].me, true); assert.equal(r.json.rank, 2);
   assert.ok(!JSON.stringify(r.json).includes('PANDA-'), 'keine User-ID in der Bestenliste');
+  assert.equal(r.json.top[0].solved, 2); assert.ok(r.json.top[1].time >= 60); assert.ok(r.json.top[0].ach >= 1);
   // anderes Gerät meldet sich mit der ID an und bekommt denselben Stand
   r = await call(sync, { id: A, events: [] }); assert.equal(r.json.state.level, 4 + skips);
   // Konto löschen: weg vom Server und aus der Bestenliste
@@ -43,9 +58,11 @@ function call(handler, body) {
   r = await call(sync, { id: B, events: [] }); assert.equal(r.code, 404);
   r = await call(board, {}); assert.equal(r.json.total, 1); assert.ok(!r.json.top.some((t) => t.name === 'Mara'));
   r = await call(sync, { id: A, events: [] });
-  // Name ändern: sofort in der Bestenliste
+  // Name ändern: sofort in der Bestenliste; der alte Name wird frei, Maras Name nach dem Löschen auch
   await call(sync, { id: A, events: [{ t: 'name', name: 'Justin F' }] });
   r = await call(board, {}); assert.equal(r.json.top[0].name, 'Justin F');
+  r = await call(nameApi, { id: B, name: 'Justin' }); assert.equal(r.json.ok, true, 'alter Name ist frei');
+  r = await call(nameApi, { id: 'PANDA-GGGG-HHHH-JJJJ', name: 'mara' }); assert.equal(r.json.ok, true, 'gelöschtes Konto gibt Namen frei');
   // 30 Tage inaktiv: vom Server weg, mit unterschriebener Kopie vom Gerät wieder da
   const snapRes = await call(sync, { id: A, events: [] });
   const lvl = snapRes.json.state.level, restore = { snap: snapRes.json.snap, sig: snapRes.json.sig };

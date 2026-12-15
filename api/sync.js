@@ -23,14 +23,28 @@ module.exports = async function handler(req, res) {
         if (user) restored = true;
         else if (body.create) { user = L.newUser(body.name); created = true; }
         else return L.send(res, 404, { error: 'unknown_id' });
+        // Name schon vergeben (z. B. nach 30 Tagen von jemand anderem genommen)? Dann mit Zahl dahinter.
+        const got = await L.claimFree(store, pub, user.name);
+        if (got) user.name = got;
+      } else {
+        const [own] = await store.exec([['HGET', 'nameof', pub]]);
+        if (!own) await L.claimName(store, pub, user.name);   // ältere Konten nachtragen
       }
-      const results = events.map((ev) => L.applyEvent(user, ev));
+      const results = [];
+      for (const ev of events) {
+        if (ev && ev.t === 'name') {
+          const nm = L.cleanName(ev.name), ok = await L.claimName(store, pub, nm);
+          if (ok) user.name = nm;
+          results.push(ok);
+        } else results.push(L.applyEvent(user, ev));
+      }
       user.updated = Date.now();
       const snap = L.snapshot(user);
-      const [, , , , , rank, total] = await store.exec([
+      const [, , , , , , rank, total] = await store.exec([
         ['SET', key, JSON.stringify(user), 'EX', String(L.KEEP_SEC)],
         ['ZADD', 'lb', String(L.scoreOf(user)), pub],
         ['HSET', 'names', pub, user.name],
+        ['HSET', 'stats', pub, L.statsOf(user)],
         ['ZADD', 'seen', String(Date.now()), pub],
         ['DEL', lock],
         ['ZREVRANK', 'lb', pub],

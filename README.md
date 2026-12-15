@@ -56,6 +56,14 @@ npm test                # prüft Level-Erzeugung und Server
 
 Vorher einmal `npm install`. Ohne Zugangsdaten läuft die Bestenliste lokal nur im Arbeitsspeicher.
 
+**Hohe Level ausprobieren:** Im Browser die Konsole öffnen (Entwicklertools) und eingeben:
+
+```js
+pandoku.spielen(500)   // Probespiel mit Level 500, zählt nicht für den Fortschritt
+pandoku.level(5000)    // zeigt Größe, Farben, Stufe und IQ von Level 5000
+pandoku.vorschau()     // öffnet die Level-Vorschau
+```
+
 ## Aufbau
 
 | Pfad | Inhalt |
@@ -65,14 +73,16 @@ Vorher einmal `npm install`. Ohne Zugangsdaten läuft die Bestenliste lokal nur 
 | `public/js/app.js` | Spielablauf, Speichern im Browser, Abgleich mit dem Server |
 | `public/js/worker.js`, `public/sw.js` | Level im Hintergrund bauen, Offline-Modus |
 | `api/sync.js` | Konto laden und Spiel-Ereignisse prüfen und speichern |
-| `api/leaderboard.js` | Bestenliste |
+| `api/leaderboard.js` | Bestenliste mit Spielzeit und Statistik |
+| `api/name.js` | prüft, ob ein Spielername noch frei ist (jeder Name nur einmal) |
+| `public/js/preview-levels.json`, `tools-preview.js` | vorgebaute Beispiel-Level für die Level-Vorschau |
 | `server/` | Regeln auf dem Server, 30-Tage-Regel, Anbindung an Redis oder Upstash |
 
 ## Werte anpassen
 
-Preise, Start-Bonus, Leben und Schuldengrenze stehen in `public/js/engine.js` unter `RULES`.
-Die Stufen (Level-Bereiche, Farben, IQ) stehen dort unter `STAGES`.
-Wichtig: Wer die Level-Erzeugung ändert, ändert alle Level. Dann `VERSION` in derselben Datei erhöhen.
+Preise, Coins pro Level, Serien-Bonus und Namenslänge stehen in `public/js/engine.js` unter `RULES`.
+Die Stufen (Level-Bereiche, Feldgröße bis 30 × 30, IQ) stehen dort unter `STAGES`, die Erfolge unter `ACHIEVEMENTS`.
+Wichtig: Wer die Level-Erzeugung ändert, ändert alle Level. Dann `VERSION` in derselben Datei erhöhen und `node tools-preview.js` ausführen.
 
 ## Schutz gegen Schummeln
 
