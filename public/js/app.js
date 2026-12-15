@@ -79,7 +79,24 @@
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.18, 'sine', 0.09, i * 0.11); }); },
     buy: function () { beep(880, 0.08, 'square', 0.04); beep(1320, 0.1, 'square', 0.04, 0.08); }
   };
-  function vibe(p) { if (prefs.vibe && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* egal */ } } }
+  var hapticLabel = null;
+  function iosTick() {
+    if (!hapticLabel) {
+      var inp = document.createElement('input');
+      inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.id = 'haptic-switch'; inp.tabIndex = -1;
+      hapticLabel = document.createElement('label'); hapticLabel.htmlFor = 'haptic-switch';
+      inp.style.cssText = hapticLabel.style.cssText = 'position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';
+      inp.setAttribute('aria-hidden', 'true'); hapticLabel.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(inp); document.body.appendChild(hapticLabel);
+    }
+    hapticLabel.click();
+  }
+  // Kurzes Rütteln: Android über navigator.vibrate, iPhone über das Schalter-Feedback von Safari.
+  function vibe(p) {
+    if (!prefs.vibe) return;
+    if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* egal */ } return; }
+    try { iosTick(); if (Array.isArray(p) && p.length > 1) setTimeout(iosTick, 140); } catch (e) { /* egal */ }
+  }
   var toastTimer = 0;
   function toast(text, combo) {
     var el = $('#toast');
@@ -421,16 +438,16 @@
       for (i = 0; i < n * n; i++) if (reg[i] === R) auto[i] = 1;
     });
   }
-  function stateOf(i) { return G.queenAt[i] ? 'q' : G.wrong[i] ? 'w' : G.manual[i] ? 'm' : G.auto[i] ? 'a' : ''; }
+  function stateOf(i) { return G.queenAt[i] ? 'q' : G.wrong[i] ? 'w' : G.manual[i] ? 'm' : ''; }
   function renderGame() {
     var n = G.n, i;
     for (i = 0; i < n * n; i++) {
-      var st = stateOf(i), kind = st === 'q' ? 'q' : st ? 'x' : '';
+      var st = stateOf(i), kind = st === 'q' ? 'q' : st === 'w' ? 'bad' : st === 'm' ? 'x' : '';
       if (G.shown[i] !== kind) {
         G.shown[i] = kind;
         var el = G.cells[i];
-        el.classList.toggle('q', kind === 'q'); el.classList.toggle('x', kind === 'x');
-        el.innerHTML = kind === 'q' ? icon('i-panda') : kind === 'x' ? icon('i-x') : '';
+        el.classList.toggle('q', kind === 'q'); el.classList.toggle('x', kind === 'x'); el.classList.toggle('bad', kind === 'bad');
+        el.innerHTML = kind === 'q' ? icon('i-panda') : kind ? icon('i-x') : '';
       }
     }
     var hs = Math.max(12, Math.min(30, Math.floor((wrapEl.clientWidth - (n - 1) * 3) / n)));
@@ -464,13 +481,16 @@
       G.pts += 100 * G.combo;
       if (G.combo === 2) toast('Gut!', true); else if (G.combo === 3) toast('Stark!', true); else if (G.combo >= 4) toast('Wahnsinn!', true);
     }
-    sounds.place(); vibe(12);
+    sounds.place(); vibe(35);
     recompute(); renderGame(); persistCur();
+    var cellEl = G.cells[i];
+    cellEl.classList.remove('glow'); void cellEl.offsetWidth; cellEl.classList.add('glow');
+    setTimeout(function () { cellEl.classList.remove('glow'); }, 800);
     if (G.queens.length === G.n) { G.won = true; setTimeout(win, 420); }
   }
   function mistake(i) {
     G.manual[i] = 0; G.wrong[i] = 1; G.lives--; G.mistakes++; G.combo = 0;
-    sounds.bad(); vibe([40, 40, 60]);
+    sounds.bad(); vibe([70, 60, 110]);
     renderGame();
     var el = G.cells[i];
     el.classList.remove('wrong'); void el.offsetWidth; el.classList.add('wrong');
@@ -533,6 +553,15 @@
   function useHint() {
     if (G.loading || G.won) return;
     if (G.hint) { $('#g-tip').hidden = false; return; }
+    var open = [];
+    for (var k = 0; k < G.n * G.n; k++) if (G.auto[k] && !stateOf(k)) open.push(k);
+    if (open.length) {
+      G.hint = { place: -1, elim: open, unfix: [], focus: [], free: true };
+      open.forEach(function (c) { G.cells[c].classList.add('target'); });
+      $('#g-tip-text').textContent = 'Gratis-Tipp: Auf den blinkenden Feldern kann kein Panda mehr sitzen. Sie liegen in derselben Zeile, Spalte oder Farbe wie ein Panda oder direkt daneben.';
+      $('#g-tip').hidden = false;
+      return;
+    }
     if (S.hints <= 0) { toast('Keine Tipps mehr. Im Shop gibt es neue.'); return; }
     var blocked = new Uint8Array(G.n * G.n);
     for (var i = 0; i < blocked.length; i++) blocked[i] = G.manual[i] || G.wrong[i] ? 1 : 0;
@@ -586,32 +615,48 @@
   }
 
   // ---------- Tippen und Wischen auf dem Feld ----------
-  var drag = null;
+  var drag = null, lastTap = null, DOUBLE_MS = 320;
   function cellAt(x, y) {
     var el = document.elementFromPoint(x, y);
     if (!el || !el.classList || !el.classList.contains('cell')) return -1;
     return Number(el.getAttribute('data-i'));
   }
+  // Ein Tipp ohne Wischen: X an oder aus. Zwei Tipps kurz hintereinander auf dasselbe Feld: Panda.
+  function finishTap(i, undoLen) {
+    var now = Date.now();
+    if (lastTap && lastTap.i === i && now - lastTap.t < DOUBLE_MS) {
+      var before = lastTap.undoLen;
+      lastTap = null;
+      if (G.queenAt[i] || G.wrong[i]) return;
+      G.undo.length = Math.min(G.undo.length, before);
+      G.manual[i] = 0;
+      tryPanda(i);
+      return;
+    }
+    lastTap = { i: i, t: now, undoLen: undoLen };
+    persistCur();
+  }
   boardEl.addEventListener('pointerdown', function (e) {
     if (G.loading || G.won || !G.n) return;
     var i = cellAt(e.clientX, e.clientY);
     if (i < 0) return;
-    if (G.zoom) { drag = { zoom: true, start: i, x: e.clientX, y: e.clientY }; return; }
+    if (G.zoom) { drag = { zoom: true, start: i, x: e.clientX, y: e.clientY, undoLen: G.undo.length }; return; }
     e.preventDefault();
     clearHint();
     try { boardEl.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
     var st = stateOf(i);
-    drag = { start: i, last: i, moved: false, mode: st === '' ? 'mark' : st === 'm' ? 'pending' : 'none', batch: { cells: [], was: [] } };
+    drag = { start: i, last: i, moved: false, undoLen: G.undo.length,
+      mode: st === '' ? 'mark' : st === 'm' ? 'pending' : 'none', batch: { cells: [], was: [] } };
     if (drag.mode === 'mark') { setManual(i, 1, drag.batch); sounds.x(); renderGame(); }
   });
   boardEl.addEventListener('pointermove', function (e) {
     if (!drag || drag.zoom) return;
     var j = cellAt(e.clientX, e.clientY);
     if (j < 0 || j === drag.last) return;
-    drag.moved = true; drag.last = j;
+    drag.moved = true; drag.last = j; lastTap = null;
     if (drag.mode === 'pending') { drag.mode = 'erase'; setManual(drag.start, 0, drag.batch); }
     if (drag.mode === 'none') drag.mode = 'mark';
-    if (drag.mode === 'mark' && stateOf(j) === '') setManual(j, 1, drag.batch);
+    if (drag.mode === 'mark' && stateOf(j) === '') { setManual(j, 1, drag.batch); sounds.x(); }
     else if (drag.mode === 'erase' && stateOf(j) === 'm') setManual(j, 0, drag.batch);
     renderGame();
   });
@@ -619,16 +664,21 @@
     var d = drag; drag = null;
     if (!d || G.won) return;
     if (d.zoom) {
-      if (cancelled || Math.abs(e.clientX - d.x) > 10 || Math.abs(e.clientY - d.y) > 10) return;
+      if (cancelled || Math.abs(e.clientX - d.x) > 10 || Math.abs(e.clientY - d.y) > 10) { lastTap = null; return; }
       clearHint();
-      var st = stateOf(d.start);
-      if (st === '') { var b = { cells: [], was: [] }; setManual(d.start, 1, b); G.undo.push(b); sounds.x(); renderGame(); persistCur(); }
-      else if (st === 'm') tryPanda(d.start);
+      var st = stateOf(d.start), b = { cells: [], was: [] };
+      if (st === '') { setManual(d.start, 1, b); sounds.x(); }
+      else if (st === 'm') setManual(d.start, 0, b);
+      if (b.cells.length) G.undo.push(b);
+      renderGame();
+      finishTap(d.start, d.undoLen);
       return;
     }
+    if (!cancelled && !d.moved && d.mode === 'pending') setManual(d.start, 0, d.batch);
     if (d.batch.cells.length) G.undo.push(d.batch);
-    if (!cancelled && d.mode === 'pending' && !d.moved) { tryPanda(d.start); return; }
-    persistCur();
+    renderGame();
+    if (cancelled || d.moved) { lastTap = null; persistCur(); return; }
+    finishTap(d.start, d.undoLen);
   }
   boardEl.addEventListener('pointerup', function (e) { endDrag(e, false); });
   boardEl.addEventListener('pointercancel', function (e) { endDrag(e, true); });
@@ -657,7 +707,7 @@
   $('#b-zoom').addEventListener('click', function () {
     G.zoom = !G.zoom;
     wrapEl.classList.toggle('zoomed', G.zoom); $('#b-zoom').classList.toggle('on', G.zoom);
-    toast(G.zoom ? 'Vergrößert: tippen setzt, ziehen verschiebt das Feld' : 'Normale Ansicht');
+    toast(G.zoom ? 'Vergrößert: Ziehen verschiebt das Feld, Tippen setzt X, Doppeltipp einen Panda' : 'Normale Ansicht');
   });
   $('#t-joker').addEventListener('click', useJoker);
   $('#t-hint').addEventListener('click', useHint);
