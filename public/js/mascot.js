@@ -41,7 +41,8 @@
     ['#8FBA7E', '#AFD29C', '#C6E3B6', '#DDF0D2'],                                                                     // Bambus im Hintergrund
     ['#9E2F4E', '#C9456A', '#E0577A', '#F27D95', '#F5A3B5', '#FBD3DA'],                                               // Rosa
     ['#8E7B5E', '#B5A385', '#CFC3AE', '#EADFCB', '#F6EEDF'],                                                          // Boden
-    ['#5B41B5', '#8C6FE6', '#BBA8F3'], ['#C2741F', '#F0A04B', '#F9CD92'], ['#2D857C', '#4FB3A9', '#93D9D1']           // Noten
+    ['#5B41B5', '#8C6FE6', '#BBA8F3'], ['#C2741F', '#F0A04B', '#F9CD92'], ['#2D857C', '#4FB3A9', '#93D9D1'],          // Noten
+    ['#22408A', '#3F6FD8', '#9DBBF2']                                                                                // Blau (Kleidung)
   ];
   var PAL = [], SEGS = [], LUT_A = new Uint8Array(32768), LUT_B = new Uint8Array(32768), LUT_T = new Uint8Array(32768), NOISE = new Uint8Array(4096);
   (function () {
@@ -188,13 +189,21 @@
     }
   }
 
-  // ---------- Aussehen: Panda oder Pandadame, Hut, Brille, Extra am Hals ----------
-  // STYLE = 'm|hut|brille|hals' (wie in engine.js). Farben nur aus der Palette oben, dann bleibt alles echte Pixel-Art.
-  var STYLE = { g: 'm', hat: '', eyes: '', neck: '' };
+  // ---------- Aussehen: Panda oder Pandadame, Kopf, Brille, Hals, Oberteil, Hose, Schuhe ----------
+  // STYLE-Text: 'g|kopf|brille|hals|oberteil|hose|schuhe', jedes Teil als 'id:farbe' (wie in engine.js).
+  // Farben nur aus der Palette oben, dann bleibt alles echte Pixel-Art. d = dunkel, m = mittel, l = hell.
+  var COLS = {
+    pink: { d: '#C9456A', m: '#E0577A', l: '#F5A3B5' }, purple: { d: '#5B41B5', m: '#8C6FE6', l: '#BBA8F3' }, orange: { d: '#C2741F', m: '#F0A04B', l: '#F9CD92' },
+    teal: { d: '#2D857C', m: '#4FB3A9', l: '#93D9D1' }, green: { d: '#2F6B34', m: '#478F3F', l: '#9AD67C' }, blue: { d: '#22408A', m: '#3F6FD8', l: '#9DBBF2' },
+    black: { d: '#1E1A2E', m: '#2D2942', l: '#5D5978' }, white: { d: '#AFABBB', m: '#ECE7DF', l: '#FFFDF6' }
+  };
+  var PARTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet'], SLEEVED = { hoodie: 1, winter: 1, suit: 1 };
   function parseStyle(str) {
-    var a = String(str || '').split('|');
-    return { g: a[0] === 'w' ? 'w' : 'm', hat: a[1] || '', eyes: a[2] || '', neck: a[3] || '' };
+    var a = String(str || '').split('|'), o = { g: a[0] === 'w' ? 'w' : 'm', c: {} };
+    PARTS.forEach(function (k, i) { var v = String(a[i + 1] || '').split(':'); o[k] = v[0] || ''; o.c[k] = COLS[v[1]] || COLS.black; o.c[k].id = v[1] || 'black'; });
+    return o;
   }
+  var STYLE = parseStyle('m');
   function shape(path, fill, stroke, lw) {
     c.beginPath(); path(); if (fill) { c.fillStyle = fill; c.fill(); }
     if (stroke) { c.lineWidth = lw || 2.2; c.strokeStyle = stroke; c.lineJoin = 'round'; c.stroke(); }
@@ -202,112 +211,179 @@
   function heartPath(x, y, s) {
     c.moveTo(x, y + 7 * s); c.bezierCurveTo(x - 13 * s, y - 2 * s, x - 7 * s, y - 12 * s, x, y - 5 * s); c.bezierCurveTo(x + 7 * s, y - 12 * s, x + 13 * s, y - 2 * s, x, y + 7 * s);
   }
-  function drawHat(kind, f) {
-    var o = f * 0.35;
+  function drawBalaclava(f, C) {                           // Sturmhaube: alles bedeckt, nur die Augen schauen raus
+    c.save();
+    shape(function () { c.ellipse(0, 0, 38.6, 33.6, 0, 0, 6.2832); c.ellipse(f, -1, 29, 13.5, 0, 0, 6.2832); }, null);
+    c.fillStyle = C.m; c.fill('evenodd');
+    c.beginPath(); c.ellipse(0, 0, 38.6, 33.6, 0, 0, 6.2832); c.clip();
+    c.globalAlpha = 0.4; c.beginPath(); c.ellipse(14, 26, 34, 16, 0, 0, 6.2832); c.ellipse(f, -1, 29, 13.5, 0, 0, 6.2832); c.fillStyle = C.d; c.fill('evenodd'); c.globalAlpha = 1;
+    c.strokeStyle = C.l; c.lineWidth = 1.8; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-14, -29); c.quadraticCurveTo(0, -33, 14, -29); c.moveTo(-9, 24); c.lineTo(9, 24); c.stroke();
+    c.restore();
+    c.lineWidth = 2.6; c.strokeStyle = INK; ell(0, 0, 38.6, 33.6); c.stroke();
+    c.lineWidth = 2.2; ell(f, -1, 29, 13.5); c.stroke();
+  }
+  function drawPhones(C, o, kind) {
+    c.lineCap = 'round';
+    c.lineWidth = 7; c.strokeStyle = INK; c.beginPath(); c.ellipse(o * 0.5, -18, 37, 27, 0, Math.PI * 1.07, Math.PI * 1.93); c.stroke();
+    c.lineWidth = 4.4; c.strokeStyle = C.m; c.stroke();
+    if (kind === 'catphones') {
+      for (var e = -1; e <= 1; e += 2) {
+        shape(function () { c.moveTo(e * 26 + o * 0.5, -37); c.lineTo(e * 22 + o * 0.5, -55); c.lineTo(e * 10 + o * 0.5, -43); c.closePath(); }, C.m, INK, 2.2);
+        shape(function () { c.moveTo(e * 22.5 + o * 0.5, -41); c.lineTo(e * 21 + o * 0.5, -50); c.lineTo(e * 14.5 + o * 0.5, -43.5); c.closePath(); }, C.l);
+      }
+    }
+    for (var sd = -1; sd <= 1; sd += 2) {
+      shape(function () { c.ellipse(sd * 37 + o * 0.5, -8, 8.5, 12.5, 0, 0, 6.2832); }, C.d, INK, 2.3);
+      fillEll(sd * 37 + o * 0.5 - sd * 1.5, -10, 3.4, 6, C.l);
+    }
+    if (kind === 'headset') {                              // Mikrofon am Bügel
+      c.lineWidth = 3.4; c.strokeStyle = INK; c.beginPath(); c.moveTo(-37 + o * 0.5, 3); c.quadraticCurveTo(-36, 24, -16 + o, 25); c.stroke();
+      shape(function () { c.ellipse(-13 + o, 25, 5, 3.8, 0, 0, 6.2832); }, C.m, INK, 2);
+    }
+  }
+  function drawHat(kind, f, C) {
+    var o = f * 0.35, alt = C.id === 'pink' ? '#FFFDF6' : '#C9456A';
     c.lineCap = 'round';
     if (kind === 'cap') {                                  // Basecap, Schirm schräg nach vorn
       c.save(); c.beginPath(); c.rect(-60, -80, 120, 62); c.clip();
-      shape(function () { c.ellipse(o, -19, 31, 19, 0, 0, 6.2832); }, '#4FB3A9', INK, 2.4);
+      shape(function () { c.ellipse(o, -19, 31, 19, 0, 0, 6.2832); }, C.m, INK, 2.4);
       c.restore();
       shape(function () { c.moveTo(-31 + o, -19); c.lineTo(31 + o, -19); }, null, INK, 2.4);
-      fillEll(o - 9, -30, 9, 4, '#93D9D1', -0.3);
-      shape(function () { c.ellipse(20 + o, -19, 22, 5.5, 0.12, 0, 6.2832); }, '#2D857C', INK, 2.2);
-      fillEll(o, -38, 3.4, 2.6, '#2D857C');
+      fillEll(o - 9, -30, 9, 4, C.l, -0.3);
+      shape(function () { c.ellipse(20 + o, -19, 22, 5.5, 0.12, 0, 6.2832); }, C.d, INK, 2.2);
+      fillEll(o, -38, 3.4, 2.6, C.d);
     } else if (kind === 'beanie') {                        // Strickmütze mit Bommel
       c.save(); c.beginPath(); c.rect(-60, -80, 120, 64); c.clip();
-      shape(function () { c.ellipse(o, -17, 32, 22, 0, 0, 6.2832); }, '#E0577A', INK, 2.4);
+      shape(function () { c.ellipse(o, -17, 32, 22, 0, 0, 6.2832); }, C.m, INK, 2.4);
       c.restore();
-      c.strokeStyle = '#C9456A'; c.lineWidth = 2;
+      c.strokeStyle = C.d; c.lineWidth = 2;
       for (var i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(o + i * 10, -18); c.quadraticCurveTo(o + i * 11, -30, o + i * 7, -37); c.stroke(); }
-      shape(function () { c.roundRect ? c.roundRect(-34 + o, -22, 68, 10, 5) : c.rect(-34 + o, -22, 68, 10); }, '#C9456A', INK, 2.2);
-      fillEll(o, -41, 7.5, 7, '#FBD3DA'); c.lineWidth = 2; c.strokeStyle = INK; ell(o, -41, 7.5, 7); c.stroke();
+      shape(function () { c.roundRect ? c.roundRect(-34 + o, -22, 68, 10, 5) : c.rect(-34 + o, -22, 68, 10); }, C.d, INK, 2.2);
+      fillEll(o, -41, 7.5, 7, C.l); c.lineWidth = 2; c.strokeStyle = INK; ell(o, -41, 7.5, 7); c.stroke();
     } else if (kind === 'tophat') {                        // Zylinder
-      shape(function () { c.ellipse(o, -27, 33, 6.5, 0, 0, 6.2832); }, '#1E1A2E', INK, 2.2);
-      shape(function () { c.moveTo(-19 + o, -28); c.lineTo(-17 + o, -66); c.lineTo(17 + o, -66); c.lineTo(19 + o, -28); c.closePath(); }, '#2D2942', INK, 2.4);
-      shape(function () { c.rect(-18.6 + o, -36, 37.2, 6); }, '#C9456A');
-      fillEll(o - 9, -55, 3, 7, '#5D5978');
+      shape(function () { c.ellipse(o, -27, 33, 6.5, 0, 0, 6.2832); }, C.d, INK, 2.2);
+      shape(function () { c.moveTo(-19 + o, -28); c.lineTo(-17 + o, -66); c.lineTo(17 + o, -66); c.lineTo(19 + o, -28); c.closePath(); }, C.m, INK, 2.4);
+      shape(function () { c.rect(-18.6 + o, -36, 37.2, 6); }, alt);
+      fillEll(o - 9, -55, 3, 7, C.l);
     } else if (kind === 'crown') {                         // Krone
       shape(function () {
         c.moveTo(-22 + o, -26); c.lineTo(-24 + o, -50); c.lineTo(-13 + o, -38); c.lineTo(o, -55); c.lineTo(13 + o, -38); c.lineTo(24 + o, -50); c.lineTo(22 + o, -26); c.closePath();
-      }, '#F0A04B', '#C2741F', 2.4);
-      fillEll(o - 6, -41, 3, 6, '#F9CD92');
-      fillEll(-24 + o, -51, 3, 3, '#F9CD92'); fillEll(o, -56, 3.4, 3.4, '#F9CD92'); fillEll(24 + o, -51, 3, 3, '#F9CD92');
-      fillEll(o, -31, 3.4, 3.2, '#E0577A'); fillEll(-13 + o, -31, 2.6, 2.6, '#4FB3A9'); fillEll(13 + o, -31, 2.6, 2.6, '#4FB3A9');
-    } else if (kind === 'straw') {                         // Strohhut
+      }, C.m, C.d, 2.4);
+      fillEll(o - 6, -41, 3, 6, C.l);
+      fillEll(-24 + o, -51, 3, 3, C.l); fillEll(o, -56, 3.4, 3.4, C.l); fillEll(24 + o, -51, 3, 3, C.l);
+      fillEll(o, -31, 3.4, 3.2, alt); fillEll(-13 + o, -31, 2.6, 2.6, '#FFFDF6'); fillEll(13 + o, -31, 2.6, 2.6, '#FFFDF6');
+    } else if (kind === 'straw') {                         // Strohhut, das Band hat die Farbe
       shape(function () { c.ellipse(o, -24, 50, 10, 0, 0, 6.2832); }, '#EADFCB', '#8E7B5E', 2.4);
       c.save(); c.beginPath(); c.rect(-60, -80, 120, 56); c.clip();
       shape(function () { c.ellipse(o, -25, 23, 19, 0, 0, 6.2832); }, '#CFC3AE', '#8E7B5E', 2.4);
       c.restore();
-      shape(function () { c.rect(-22.5 + o, -32, 45, 6); }, '#E0577A');
+      shape(function () { c.rect(-22.5 + o, -32, 45, 6); }, C.m);
       fillEll(o - 8, -38, 6, 3, '#F6EEDF', -0.2);
-    } else if (kind === 'phones') {                        // Kopfhörer
-      c.lineWidth = 7; c.strokeStyle = INK; c.beginPath(); c.ellipse(o * 0.5, -18, 37, 27, 0, Math.PI * 1.07, Math.PI * 1.93); c.stroke();
-      c.lineWidth = 4.4; c.strokeStyle = '#8C6FE6'; c.stroke();
-      for (var sd = -1; sd <= 1; sd += 2) {
-        shape(function () { c.ellipse(sd * 37 + o * 0.5, -8, 8.5, 12.5, 0, 0, 6.2832); }, '#5B41B5', INK, 2.3);
-        fillEll(sd * 37 + o * 0.5 - sd * 1.5, -10, 3.4, 6, '#BBA8F3');
-      }
+    } else if (kind === 'phones' || kind === 'headset' || kind === 'catphones') { drawPhones(C, o, kind);
     } else if (kind === 'ribbon') {                        // Haarschleife am rechten Ohr
       c.save(); c.translate(24 + o * 0.5, -38); c.rotate(0.35);
-      shape(function () { c.moveTo(0, 0); c.lineTo(-15, -9); c.lineTo(-15, 9); c.closePath(); }, '#E0577A', INK, 2);
-      shape(function () { c.moveTo(0, 0); c.lineTo(15, -9); c.lineTo(15, 9); c.closePath(); }, '#E0577A', INK, 2);
-      fillEll(-9, -2, 2.4, 3, '#F5A3B5'); fillEll(9, -2, 2.4, 3, '#F5A3B5');
-      shape(function () { c.ellipse(0, 0, 4.6, 5.2, 0, 0, 6.2832); }, '#C9456A', INK, 2);
+      shape(function () { c.moveTo(0, 0); c.lineTo(-15, -9); c.lineTo(-15, 9); c.closePath(); }, C.m, INK, 2);
+      shape(function () { c.moveTo(0, 0); c.lineTo(15, -9); c.lineTo(15, 9); c.closePath(); }, C.m, INK, 2);
+      fillEll(-9, -2, 2.4, 3, C.l); fillEll(9, -2, 2.4, 3, C.l);
+      shape(function () { c.ellipse(0, 0, 4.6, 5.2, 0, 0, 6.2832); }, C.d, INK, 2);
       c.restore();
     } else if (kind === 'flower') {                        // Blüte am linken Ohr
       c.save(); c.translate(-25 + o * 0.5, -36);
-      for (var k = 0; k < 5; k++) { var a = k * 1.2566 - 1.57; shape(function () { c.ellipse(Math.cos(a) * 7, Math.sin(a) * 7, 6, 4.6, a, 0, 6.2832); }, k % 2 ? '#F5A3B5' : '#FBD3DA', '#C9456A', 1.6); }
-      shape(function () { c.arc(0, 0, 4.2, 0, 6.2832); }, '#F0A04B', '#C2741F', 1.6);
+      for (var k = 0; k < 5; k++) { var a = k * 1.2566 - 1.57; shape(function () { c.ellipse(Math.cos(a) * 7, Math.sin(a) * 7, 6, 4.6, a, 0, 6.2832); }, k % 2 ? C.m : C.l, C.d, 1.6); }
+      shape(function () { c.arc(0, 0, 4.2, 0, 6.2832); }, C.id === 'orange' ? '#FFFDF6' : '#F0A04B', '#C2741F', 1.6);
       c.restore();
     }
   }
-  function drawGlasses(kind, ex, ey) {                    // ex: Augenabstand-Mitte (mit Blickrichtung)
+  function drawGlasses(kind, ex, ey, C) {                 // ex: Augenabstand-Mitte (mit Blickrichtung)
     var L1 = -13.5 + ex, R1 = 13.5 + ex;
     c.lineCap = 'round'; c.lineJoin = 'round';
     if (kind === 'round') {
       c.fillStyle = 'rgba(255, 253, 246, .16)';
-      [L1, R1].forEach(function (x) { c.beginPath(); c.arc(x, ey, 10.5, 0, 6.2832); c.fill(); c.lineWidth = 2.6; c.strokeStyle = '#2D2942'; c.stroke(); });
+      [L1, R1].forEach(function (x) { c.beginPath(); c.arc(x, ey, 10.5, 0, 6.2832); c.fill(); c.lineWidth = 2.8; c.strokeStyle = C.d; c.stroke(); });
       c.beginPath(); c.moveTo(L1 + 10, ey - 2); c.quadraticCurveTo(ex, ey - 6, R1 - 10, ey - 2); c.stroke();
       c.beginPath(); c.moveTo(L1 - 10.5, ey - 1); c.lineTo(-34, ey - 5); c.moveTo(R1 + 10.5, ey - 1); c.lineTo(34, ey - 5); c.stroke();
       fillEll(L1 - 4, ey - 5, 2.6, 1.6, 'rgba(255,253,246,.8)', -0.5); fillEll(R1 - 4, ey - 5, 2.6, 1.6, 'rgba(255,253,246,.8)', -0.5);
     } else if (kind === 'sun') {
-      [L1, R1].forEach(function (x, i) { shape(function () { c.ellipse(x, ey + 0.5, 12, 9.5, (i ? -1 : 1) * 0.12, 0, 6.2832); }, '#1E1A2E', INK, 2.4); });
+      [L1, R1].forEach(function (x, i) { shape(function () { c.ellipse(x, ey + 0.5, 12, 9.5, (i ? -1 : 1) * 0.12, 0, 6.2832); }, C.d, INK, 2.4); });
       c.lineWidth = 2.6; c.strokeStyle = INK; c.beginPath(); c.moveTo(L1 + 11, ey - 2); c.lineTo(R1 - 11, ey - 2);
       c.moveTo(L1 - 12, ey - 1); c.lineTo(-35, ey - 5); c.moveTo(R1 + 12, ey - 1); c.lineTo(35, ey - 5); c.stroke();
-      c.lineWidth = 2; c.strokeStyle = '#86829B';
+      c.lineWidth = 2; c.strokeStyle = C.l;
       [L1, R1].forEach(function (x) { c.beginPath(); c.moveTo(x - 7, ey - 2); c.lineTo(x - 2, ey - 6); c.stroke(); });
     } else if (kind === 'heart') {
-      [L1, R1].forEach(function (x) { shape(function () { heartPath(x, ey - 1, 1.15); }, '#E0577A', '#9E2F4E', 2.3); fillEll(x - 4, ey - 5, 2.4, 1.6, '#FBD3DA', -0.5); });
-      c.lineWidth = 2.4; c.strokeStyle = '#9E2F4E'; c.beginPath(); c.moveTo(L1 + 9, ey - 3); c.lineTo(R1 - 9, ey - 3);
+      [L1, R1].forEach(function (x) { shape(function () { heartPath(x, ey - 1, 1.15); }, C.m, C.d, 2.3); fillEll(x - 4, ey - 5, 2.4, 1.6, C.l, -0.5); });
+      c.lineWidth = 2.4; c.strokeStyle = C.d; c.beginPath(); c.moveTo(L1 + 9, ey - 3); c.lineTo(R1 - 9, ey - 3);
       c.moveTo(L1 - 12, ey - 2); c.lineTo(-35, ey - 5); c.moveTo(R1 + 12, ey - 2); c.lineTo(35, ey - 5); c.stroke();
     } else if (kind === 'mono') {                          // Monokel mit Kette
       c.fillStyle = 'rgba(255, 253, 246, .18)'; c.beginPath(); c.arc(R1, ey, 10.5, 0, 6.2832); c.fill();
-      c.lineWidth = 2.8; c.strokeStyle = '#C2741F'; c.stroke();
-      c.lineWidth = 1.4; c.strokeStyle = '#F9CD92'; c.beginPath(); c.arc(R1, ey, 10.5, 3.6, 5.2); c.stroke();
-      c.lineWidth = 1.6; c.strokeStyle = '#C2741F'; c.beginPath(); c.moveTo(R1 + 6, ey + 9); c.quadraticCurveTo(R1 + 14, ey + 22, R1 + 4, ey + 34); c.stroke();
+      c.lineWidth = 2.8; c.strokeStyle = C.d; c.stroke();
+      c.lineWidth = 1.4; c.strokeStyle = C.l; c.beginPath(); c.arc(R1, ey, 10.5, 3.6, 5.2); c.stroke();
+      c.lineWidth = 1.6; c.strokeStyle = C.d; c.beginPath(); c.moveTo(R1 + 6, ey + 9); c.quadraticCurveTo(R1 + 14, ey + 22, R1 + 4, ey + 34); c.stroke();
     }
   }
-  function drawNeck(kind, x, y, s) {                       // x, y: Mitte unterm Kinn
+  function drawNeck(kind, x, y, s, C) {                    // x, y: Mitte unterm Kinn
     c.save(); c.translate(x, y); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round';
     if (kind === 'bow') {                                  // Fliege
-      shape(function () { c.moveTo(0, 0); c.lineTo(-15, -8); c.lineTo(-15, 8); c.closePath(); }, '#8C6FE6', INK, 2.2);
-      shape(function () { c.moveTo(0, 0); c.lineTo(15, -8); c.lineTo(15, 8); c.closePath(); }, '#8C6FE6', INK, 2.2);
-      fillEll(-9, -2, 2.4, 2.8, '#BBA8F3'); fillEll(9, -2, 2.4, 2.8, '#BBA8F3');
-      shape(function () { c.ellipse(0, 0, 4.4, 5, 0, 0, 6.2832); }, '#5B41B5', INK, 2);
+      shape(function () { c.moveTo(0, 0); c.lineTo(-15, -8); c.lineTo(-15, 8); c.closePath(); }, C.m, INK, 2.2);
+      shape(function () { c.moveTo(0, 0); c.lineTo(15, -8); c.lineTo(15, 8); c.closePath(); }, C.m, INK, 2.2);
+      fillEll(-9, -2, 2.4, 2.8, C.l); fillEll(9, -2, 2.4, 2.8, C.l);
+      shape(function () { c.ellipse(0, 0, 4.4, 5, 0, 0, 6.2832); }, C.d, INK, 2);
     } else if (kind === 'scarf') {                         // Schal mit Streifen
-      shape(function () { c.ellipse(0, -1, 30, 8.5, 0, 0, 6.2832); }, '#4FB3A9', INK, 2.4);
-      shape(function () { c.moveTo(10, 2); c.lineTo(22, 30); c.lineTo(10, 32); c.lineTo(3, 5); c.closePath(); }, '#4FB3A9', INK, 2.2);
-      c.lineWidth = 3; c.strokeStyle = '#F0A04B';
+      shape(function () { c.ellipse(0, -1, 30, 8.5, 0, 0, 6.2832); }, C.m, INK, 2.4);
+      shape(function () { c.moveTo(10, 2); c.lineTo(22, 30); c.lineTo(10, 32); c.lineTo(3, 5); c.closePath(); }, C.m, INK, 2.2);
+      c.lineWidth = 3; c.strokeStyle = C.id === 'orange' ? '#FFFDF6' : '#F0A04B';
       [-16, -4, 8, 20].forEach(function (sx) { c.beginPath(); c.moveTo(sx, -7); c.lineTo(sx + 3, 6); c.stroke(); });
       c.beginPath(); c.moveTo(9, 22); c.lineTo(20, 20); c.stroke();
-    } else if (kind === 'chain') {                         // Goldkette mit Bambus-Anhänger
-      c.lineWidth = 2.6; c.strokeStyle = '#C2741F'; c.beginPath(); c.ellipse(0, -6, 24, 13, 0, 0.25, Math.PI - 0.25); c.stroke();
-      c.lineWidth = 1.4; c.strokeStyle = '#F9CD92'; c.stroke();
-      shape(function () { c.arc(0, 8, 6.4, 0, 6.2832); }, '#F0A04B', '#C2741F', 2);
+    } else if (kind === 'chain') {                         // Kette mit Bambus-Anhänger
+      c.lineWidth = 2.6; c.strokeStyle = C.d; c.beginPath(); c.ellipse(0, -6, 24, 13, 0, 0.25, Math.PI - 0.25); c.stroke();
+      c.lineWidth = 1.4; c.strokeStyle = C.l; c.stroke();
+      shape(function () { c.arc(0, 8, 6.4, 0, 6.2832); }, C.m, C.d, 2);
       c.lineWidth = 2.4; c.strokeStyle = '#478F3F'; c.beginPath(); c.moveTo(0, 4); c.lineTo(0, 12); c.stroke();
-      fillEll(-2, 6, 1.4, 1.4, '#F9CD92');
+      fillEll(-2, 6, 1.4, 1.4, C.l);
     }
     c.restore();
+  }
+  // Oberteil: wird in die Körper-Form hineingemalt (die ist schon als Maske gesetzt)
+  function drawTop(kind, C, hip, bcy, brx, bry, shy) {
+    var hem = bcy + bry * (kind === 'vest' ? 0.5 : 0.62), x0 = hip - brx - 3, w = 2 * brx + 6, WH = '#FFFDF6';
+    c.fillStyle = C.m; c.fillRect(x0, bcy - bry - 3, w, hem - (bcy - bry - 3));
+    c.globalAlpha = 0.38; fillEll(hip + brx * 0.6, bcy + 2, brx * 0.62, bry, C.d); c.globalAlpha = 1;
+    c.fillStyle = C.d; c.fillRect(x0, hem - 4.5, w, 4.5);
+    c.fillStyle = INK; c.fillRect(x0, hem, w, 2.2);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (kind === 'hoodie') {
+      shape(function () { c.moveTo(hip - 13, bcy + 3); c.lineTo(hip + 13, bcy + 3); c.lineTo(hip + 17, hem - 5); c.lineTo(hip - 17, hem - 5); c.closePath(); }, C.d, INK, 1.8);
+      c.strokeStyle = WH; c.lineWidth = 2.2; c.beginPath(); c.moveTo(hip - 5, shy + 3); c.lineTo(hip - 6.5, shy + 21); c.moveTo(hip + 5, shy + 3); c.lineTo(hip + 6.5, shy + 19); c.stroke();
+    } else if (kind === 'winter') {                        // Norweger-Muster und Fellkragen
+      c.strokeStyle = WH; c.lineWidth = 2.4; c.beginPath();
+      for (var x = -brx - 2, k = 0; x <= brx + 2; x += 6, k++) { var yy = bcy - 1 + (k % 2 ? -4 : 4); if (k) c.lineTo(hip + x, yy); else c.moveTo(hip + x, yy); }
+      c.stroke();
+      for (var d = -3; d <= 3; d++) { fillEll(hip + d * 9, bcy + 11, 1.9, 1.9, C.l); fillEll(hip + d * 9 + 4.5, bcy - 12, 1.7, 1.7, C.l); }
+      fillEll(hip, shy + 7, 21, 7.5, WH); fillEll(hip - 9, shy + 10, 6, 5, '#ECE7DF'); fillEll(hip + 10, shy + 10, 6, 5, '#ECE7DF');
+    } else if (kind === 'tee') {
+      shape(function () { heartPath(hip, bcy - 1, 0.8); }, C.l);
+    } else if (kind === 'vest') {                          // Panzerweste: Gurte und Taschen
+      c.fillStyle = C.l; c.fillRect(x0, bcy - 11, w, 4);
+      c.fillStyle = INK; c.fillRect(hip - 1.1, bcy - 7, 2.2, hem - bcy + 7);
+      shape(function () { c.rect(hip - 18, bcy + 1, 13, 10); }, C.d, INK, 1.8); shape(function () { c.rect(hip + 5, bcy + 1, 13, 10); }, C.d, INK, 1.8);
+      c.fillStyle = C.l; c.fillRect(hip - 18, bcy + 1, 13, 2.6); c.fillRect(hip + 5, bcy + 1, 13, 2.6);
+      c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(hip - 14, shy - 2); c.lineTo(hip - 12, bcy - 11); c.moveTo(hip + 14, shy - 2); c.lineTo(hip + 12, bcy - 11); c.stroke();
+    } else if (kind === 'suit') {                          // Sakko mit Hemd und Krawatte
+      shape(function () { c.moveTo(hip - 10, shy - 2); c.lineTo(hip + 10, shy - 2); c.lineTo(hip, bcy + 6); c.closePath(); }, WH, INK, 2);
+      shape(function () { c.moveTo(hip, shy + 7); c.lineTo(hip + 3.2, shy + 12); c.lineTo(hip, bcy + 3); c.lineTo(hip - 3.2, shy + 12); c.closePath(); }, C.id === 'pink' ? '#2D2942' : '#C9456A');
+      fillEll(hip + 1, bcy + 12, 1.7, 1.7, INK); fillEll(hip + 1, bcy + 19, 1.7, 1.7, INK);
+      c.fillStyle = WH; c.fillRect(hip + 11, bcy - 9, 7, 3);
+    }
+  }
+  function drawShoe(kind, C, x, y, rx, ry, sd) {
+    var WH = '#FFFDF6';
+    if (kind === 'boots') { y -= 2; ry += 3; rx += 1; }
+    c.save(); ell(x, y, rx, ry); c.fillStyle = C.m; c.fill(); c.clip();
+    if (kind === 'sneaker') { c.fillStyle = WH; c.fillRect(x - rx - 2, y + ry * 0.38, 2 * rx + 4, ry); fillEll(x + sd * rx * 0.62, y - ry * 0.05, rx * 0.36, ry * 0.5, WH); c.fillStyle = C.l; c.fillRect(x - 2.5, y - ry * 0.55, 5, 2.2); }
+    else if (kind === 'boots') { c.fillStyle = C.d; c.fillRect(x - rx - 2, y + ry * 0.45, 2 * rx + 4, ry); c.fillStyle = C.l; c.fillRect(x - rx - 2, y - ry * 0.62, 2 * rx + 4, 3); }
+    else { c.fillStyle = INK; c.fillRect(x - rx - 2, y + ry * 0.62, 2 * rx + 4, ry); fillEll(x - sd * 2 - 3, y - ry * 0.35, rx * 0.3, ry * 0.2, C.l, -0.3); }
+    c.restore();
+    c.lineWidth = 2.2; c.strokeStyle = INK; ell(x, y, rx, ry); c.stroke();
   }
 
   // ---------- Panda ----------
@@ -338,7 +414,7 @@
     var ey = -1 + p.lookY * 1.2, kind = p.blink && p.eyes === 'open' ? 'closed' : p.eyes;
     var cw = STYLE.g === 'w' ? 7.4 : 6, chh = STYLE.g === 'w' ? 5.2 : 4.4;
     fillEll(-27 + lk * 3, 12, cw, chh, 'rgba(245, 163, 181, .95)'); fillEll(27 + lk * 3, 12, cw, chh, 'rgba(245, 163, 181, .95)');   // Bäckchen
-    if (STYLE.g === 'w' && !STYLE.eyes) {                  // Pandadame: Wimpern außen an den Augenflecken
+    if (STYLE.g === 'w' && !STYLE.eyes && STYLE.hat !== 'balaclava') {                  // Pandadame: Wimpern außen an den Augenflecken
       c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 2.2;
       for (sd = -1; sd <= 1; sd += 2) {
         var bx = sd * 15 + f, by = 0;
@@ -375,8 +451,9 @@
       c.beginPath(); c.moveTo(mx, 14); c.lineTo(mx, my + 0.6); c.moveTo(mx - 6, my); c.quadraticCurveTo(mx - 3, my + 4.6, mx, my + 0.6); c.quadraticCurveTo(mx + 3, my + 4.6, mx + 6, my);
       c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
     }
-    if (STYLE.eyes) drawGlasses(STYLE.eyes, f * 1.08, -1 + p.lookY * 1.2);
-    if (STYLE.hat) drawHat(STYLE.hat, f);
+    if (STYLE.hat === 'balaclava') drawBalaclava(f, STYLE.c.hat);
+    if (STYLE.eyes) drawGlasses(STYLE.eyes, f * 1.08, -1 + p.lookY * 1.2, STYLE.c.eyes);
+    if (STYLE.hat && STYLE.hat !== 'balaclava') drawHat(STYLE.hat, f, STYLE.c.hat);
     if (p.tear) { c.beginPath(); c.moveTo(-25, 8); c.quadraticCurveTo(-29, 15, -25, 17); c.quadraticCurveTo(-21, 15, -25, 8); c.fillStyle = '#6BB8F0'; c.fill(); }
     c.restore();
   }
@@ -387,8 +464,11 @@
     if (px * side < 0 || (Math.abs(px) < 0.2 && py < 0)) { px = -px; py = -py; }
     if (shoot && shoot.len > 0.6) shootShape(Hn[0], Hn[1], shoot.ang, shoot.len, 5.4);
     var mx = (S[0] + Hn[0]) / 2 + px * bend * 0.5, my = (S[1] + Hn[1]) / 2 + py * bend * 0.5;
-    c.lineCap = 'round'; c.strokeStyle = gDark(mx, my, d / 2 + 12); c.lineWidth = 17;
-    c.beginPath(); c.moveTo(S[0], S[1]); c.quadraticCurveTo((S[0] + Hn[0]) / 2 + px * bend, (S[1] + Hn[1]) / 2 + py * bend, Hn[0], Hn[1]); c.stroke();
+    var sl = STYLE.body && SLEEVED[STYLE.body] ? STYLE.c.body : null;
+    c.lineCap = 'round';
+    c.beginPath(); c.moveTo(S[0], S[1]); c.quadraticCurveTo((S[0] + Hn[0]) / 2 + px * bend, (S[1] + Hn[1]) / 2 + py * bend, Hn[0], Hn[1]);
+    if (sl) { c.strokeStyle = INK; c.lineWidth = 19.6; c.stroke(); c.strokeStyle = sl.m; c.lineWidth = 15.6; c.stroke(); }
+    else { c.strokeStyle = gDark(mx, my, d / 2 + 12); c.lineWidth = 17; c.stroke(); }
     fillEll(Hn[0], Hn[1], 9.8, 9.8, gDark(Hn[0], Hn[1], 10.5));
   }
   function resolve(p) {
@@ -422,10 +502,17 @@
     function legs() {
       for (var sd = -1; sd <= 1; sd += 2) {
         var f = sd < 0 ? p.footL : p.footR, fx2 = sd * ftx + f[0], fy2 = fty + f[1], hx2 = hip * 0.7 + sd * hpx;
-        c.strokeStyle = gDark((hx2 + fx2) / 2, (hpy + fy2) / 2, 20); c.lineWidth = 19; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(hx2, hpy); c.lineTo(fx2, fy2); c.stroke();
-        fillEll(fx2 + sd * L(2, 0, s), fy2 + L(1, 0, s), frx, fry, gDark(fx2, fy2, frx + 1));
-        if (padA > 0.05) {
+        var PC = STYLE.legs ? STYLE.c.legs : null;
+        c.lineCap = 'round'; c.beginPath(); c.moveTo(hx2, hpy); c.lineTo(fx2, fy2);
+        if (PC) {
+          c.strokeStyle = INK; c.lineWidth = 21.6; c.stroke(); c.strokeStyle = PC.m; c.lineWidth = 17.6; c.stroke();
+          if (STYLE.legs === 'jogger') { c.strokeStyle = PC.l; c.lineWidth = 2.6; c.beginPath(); c.moveTo(hx2 + sd * 6, hpy); c.lineTo(fx2 + sd * 6, fy2 - 3); c.stroke(); }
+          else if (STYLE.legs === 'suitpants') { c.strokeStyle = PC.l; c.lineWidth = 1.5; c.beginPath(); c.moveTo(hx2, hpy + 4); c.lineTo(fx2, fy2 - 3); c.stroke(); }
+          else { c.strokeStyle = PC.l; c.lineWidth = 17.6; c.lineCap = 'butt'; c.beginPath(); c.moveTo(L(hx2, fx2, 0.72), L(hpy, fy2, 0.72)); c.lineTo(L(hx2, fx2, 0.9), L(hpy, fy2, 0.9)); c.stroke(); c.lineCap = 'round'; }
+        } else { c.strokeStyle = gDark((hx2 + fx2) / 2, (hpy + fy2) / 2, 20); c.lineWidth = 19; c.stroke(); }
+        if (STYLE.feet) drawShoe(STYLE.feet, STYLE.c.feet, fx2 + sd * L(2, 0, s), fy2 + L(1, 0, s), frx, fry, sd);
+        else fillEll(fx2 + sd * L(2, 0, s), fy2 + L(1, 0, s), frx, fry, gDark(fx2, fy2, frx + 1));
+        if (padA > 0.05 && !STYLE.feet) {
           c.globalAlpha = padA;
           fillEll(fx2, fy2 + 2.6, 6, 4.6, PINK); fillEll(fx2 - 5.6, fy2 - 4.4, 2.3, 2.3, PINK); fillEll(fx2, fy2 - 6.6, 2.4, 2.4, PINK); fillEll(fx2 + 5.6, fy2 - 4.4, 2.3, 2.3, PINK);
           fillEll(fx2 - 1.4, fy2 + 1.6, 2.6, 1.6, '#FBD3DA');
@@ -437,13 +524,15 @@
     ell(hip, bcy, brx, bry); c.fillStyle = gLight(hip, bcy, brx * 1.04); c.fill();
     c.save(); c.clip();
     fillEll(hip * 0.6, shy + 3, brx + 6, 15, gDark(hip * 0.6, shy + 3, brx + 8));
+    if (STYLE.legs) { var wy = bcy + bry * 0.36; c.fillStyle = STYLE.c.legs.m; c.fillRect(hip - brx - 3, wy, 2 * brx + 6, bry); c.fillStyle = STYLE.c.legs.d; c.fillRect(hip - brx - 3, wy, 2 * brx + 6, 3); }
+    if (STYLE.body) drawTop(STYLE.body, STYLE.c.body, hip, bcy, brx, bry, shy);
     c.restore();
     ell(hip, bcy, brx, bry); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
     if (s >= 0.5) legs();
     var SL = [hip * 0.6 - shx, shy], SR = [hip * 0.6 + shx, shy];
     if (!p.armFrontL) arm(-1, SL, p.handL, null);
     if (!p.armFrontR) arm(1, SR, p.handR, p.shoot);
-    if (STYLE.neck) drawNeck(STYLE.neck, hdx + (p.look || 0) * 2, hdy + 31 * hs, hs);
+    if (STYLE.neck) drawNeck(STYLE.neck, hdx + (p.look || 0) * 2, hdy + 31 * hs, hs, STYLE.c.neck);
     drawHead(p, hdx, hdy, hs);
     if (p.armFrontL) arm(-1, SL, p.handL, null);
     if (p.armFrontR) arm(1, SR, p.handR, p.shoot);
@@ -940,7 +1029,7 @@
     if (!cv) return;
     if (!worker && !ids.size && canWorker(cv)) {
       try {
-        worker = new Worker(SRC); post({ t: 'reduce', on: reduce }); post({ t: 'dark', on: DARK }); post({ t: 'clock', v: animT }); post({ t: 'style', v: [STYLE.g, STYLE.hat, STYLE.eyes, STYLE.neck].join('|') });
+        worker = new Worker(SRC); post({ t: 'reduce', on: reduce }); post({ t: 'dark', on: DARK }); post({ t: 'clock', v: animT }); post({ t: 'style', v: styleStr });
         worker.onmessage = function (e) { if (e.data && e.data.t === 'clock' && !guestPrev) { animT = e.data.v; saveClock(animT); } };
       }
       catch (e) { worker = null; }
@@ -1001,9 +1090,9 @@
       var p = basePose(0); p.breath = 0; p.look = o.look || 0; p.lookY = o.lookY || 0; p.eyes = o.eyes || 'open'; p.mouth = o.mouth || 'smile';
       p.mouthOpen = o.open || 0; p.wink = !!o.wink; p.brows = o.brows || false; p.tear = !!o.tear; p.blink = !!o.blink;
       setup(); c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
-      var keep = STYLE; STYLE = o.style != null ? parseStyle(o.style) : { g: 'm', hat: '', eyes: '', neck: '' };
+      var keep = STYLE; STYLE = parseStyle(o.style != null ? o.style : 'm');
       c.save(); c.translate(W / 2, H / 2 + 2 + (o.style ? 10 : 0)); c.scale(fs, fs);
-      if (STYLE.neck) drawNeck(STYLE.neck, 0, 31, 1);
+      if (STYLE.neck) drawNeck(STYLE.neck, 0, 31, 1, STYLE.c.neck);
       drawHead(p, 0, 0, 1); c.restore();
       STYLE = keep;
       grab(false, 0, 0);
@@ -1014,6 +1103,17 @@
       var cv = mk(box[2], box[3]);
       cv.getContext('2d').drawImage(low, box[0], box[1], box[2], box[3], 0, 0, box[2], box[3]);
       return { url: cv.toDataURL('image/png'), box: box };
+    },
+    // Der ganze Panda im Stand als Pixelbild (Vorschau beim Anpassen)
+    _body: function (style) {
+      setup(); c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
+      var keep = STYLE, kb = BARE; STYLE = parseStyle(style); BARE = true;
+      var p = basePose(0); p.breath = 0; p.x = W / 2; resolve(p);
+      drawPanda(p); STYLE = keep; BARE = kb;
+      grab(false, 0, 0); lctx.putImageData(out, 0, 0);
+      var bw = 76, bh = 108, bx = Math.round(W / 2 * PXS - bw / 2), by = Math.round(GROUND * PXS) - bh + 6, cv = mk(bw, bh);
+      cv.getContext('2d').drawImage(low, bx, by, bw, bh, 0, 0, bw, bh);
+      return { url: cv.toDataURL('image/png') };
     },
     // für Tests (nur ohne Hintergrund-Thread): ein bestimmtes Bild zeichnen und die Schrittzeiten abfragen
     _draw: function (t, kind, since) {

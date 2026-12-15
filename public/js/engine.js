@@ -140,23 +140,35 @@
   // Level geschafft: Statistik fortschreiben und Coins berechnen. Ändert u direkt.
   // ---------- Panda-Style: Kosmetik für den eigenen Panda ----------
   // Aussehen als Text 'g|hut|brille|hals' (g = m oder w). Gekauftes steht in u.cos als ',id,id,'.
+  function C(id, slot, name, price, col) { return { id: id, slot: slot, name: name, price: price, col: col }; }
   var COSMETICS = [
-    { id: 'ribbon', slot: 'hat', name: 'Haarschleife', price: 200 }, { id: 'flower', slot: 'hat', name: 'Blüte', price: 250 },
-    { id: 'cap', slot: 'hat', name: 'Basecap', price: 300 }, { id: 'beanie', slot: 'hat', name: 'Bommelmütze', price: 350 },
-    { id: 'straw', slot: 'hat', name: 'Strohhut', price: 400 }, { id: 'phones', slot: 'hat', name: 'Kopfhörer', price: 450 },
-    { id: 'tophat', slot: 'hat', name: 'Zylinder', price: 600 }, { id: 'crown', slot: 'hat', name: 'Krone', price: 1500 },
-    { id: 'round', slot: 'eyes', name: 'Runde Brille', price: 250 }, { id: 'sun', slot: 'eyes', name: 'Sonnenbrille', price: 400 },
-    { id: 'heart', slot: 'eyes', name: 'Herzbrille', price: 500 }, { id: 'mono', slot: 'eyes', name: 'Monokel', price: 600 },
-    { id: 'bow', slot: 'neck', name: 'Fliege', price: 200 }, { id: 'scarf', slot: 'neck', name: 'Schal', price: 300 },
-    { id: 'chain', slot: 'neck', name: 'Goldkette', price: 800 }
+    C('ribbon', 'hat', 'Haarschleife', 200, 'pink'), C('flower', 'hat', 'Blüte', 250, 'pink'), C('cap', 'hat', 'Basecap', 300, 'teal'),
+    C('beanie', 'hat', 'Bommelmütze', 350, 'pink'), C('straw', 'hat', 'Strohhut', 400, 'pink'), C('phones', 'hat', 'Kopfhörer', 450, 'purple'),
+    C('headset', 'hat', 'Gaming-Headset', 500, 'green'), C('catphones', 'hat', 'Katzen-Kopfhörer', 550, 'pink'),
+    C('balaclava', 'hat', 'Sturmhaube', 500, 'black'), C('tophat', 'hat', 'Zylinder', 600, 'black'), C('crown', 'hat', 'Krone', 1500, 'orange'),
+    C('round', 'eyes', 'Runde Brille', 250, 'black'), C('sun', 'eyes', 'Sonnenbrille', 400, 'black'), C('heart', 'eyes', 'Herzbrille', 500, 'pink'), C('mono', 'eyes', 'Monokel', 600, 'orange'),
+    C('bow', 'neck', 'Fliege', 200, 'purple'), C('scarf', 'neck', 'Schal', 300, 'teal'), C('chain', 'neck', 'Kette', 800, 'orange'),
+    C('tee', 'body', 'T-Shirt', 250, 'teal'), C('hoodie', 'body', 'Hoodie', 400, 'purple'), C('winter', 'body', 'Winter-Hoodie', 500, 'blue'),
+    C('vest', 'body', 'Panzerweste', 700, 'black'), C('suit', 'body', 'Sakko', 900, 'black'),
+    C('jogger', 'legs', 'Jogginghose', 300, 'black'), C('jeans', 'legs', 'Jeans', 300, 'blue'), C('suitpants', 'legs', 'Anzughose', 600, 'black'),
+    C('sneaker', 'feet', 'Sneaker', 300, 'white'), C('boots', 'feet', 'Stiefel', 350, 'orange'), C('dress', 'feet', 'Anzugschuhe', 500, 'black')
   ];
   var COS = {}; COSMETICS.forEach(function (x) { COS[x.id] = x; });
-  var SLOTS = ['hat', 'eyes', 'neck'];
+  var SLOTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet'];
+  // Farben: jedes gekaufte Teil lässt sich kostenlos umfärben
+  var COLORS = [{ id: 'black', name: 'Schwarz', hex: '#2D2942' }, { id: 'white', name: 'Weiß', hex: '#ECE7DF' }, { id: 'pink', name: 'Rosa', hex: '#E0577A' },
+    { id: 'orange', name: 'Orange', hex: '#F0A04B' }, { id: 'green', name: 'Grün', hex: '#478F3F' }, { id: 'teal', name: 'Türkis', hex: '#4FB3A9' },
+    { id: 'blue', name: 'Blau', hex: '#3F6FD8' }, { id: 'purple', name: 'Lila', hex: '#8C6FE6' }];
+  var COLOR = {}; COLORS.forEach(function (x) { COLOR[x.id] = x; });
   function owns(u, id) { return String(u.cos || '').indexOf(',' + id + ',') >= 0; }
-  // Nur Erlaubtes und Gekauftes, jedes Teil an seinem Platz
+  // Macht aus jedem Text ein sauberes Aussehen 'g|kopf|brille|hals|oberteil|hose|schuhe' mit 'id:farbe'.
+  // Mit u: nur Gekauftes bleibt. Ohne u: nur prüfen und Farben ergänzen (für die Anzeige anderer Spieler).
   function cleanStyle(str, u) {
     var a = String(str || '').split('|'), out = [a[0] === 'w' ? 'w' : 'm'];
-    SLOTS.forEach(function (slot, i) { var id = a[i + 1] || ''; out.push(COS[id] && COS[id].slot === slot && owns(u, id) ? id : ''); });
+    SLOTS.forEach(function (slot, i) {
+      var v = String(a[i + 1] || '').split(':'), it = COS[v[0]];
+      out.push(!it || it.slot !== slot || (u && !owns(u, v[0])) ? '' : v[0] + ':' + (COLOR[v[1]] ? v[1] : it.col));
+    });
     return out.join('|');
   }
   function buyCosmetic(u, id) {
@@ -971,6 +983,6 @@
     streakBonus: streakBonus, progress: progress, claimAchievements: claimAchievements, touchDay: touchDay, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
     ACHIEVEMENTS: ACHIEVEMENTS, achievements: achievements, achievementCount: achievementCount, cleanName: cleanName, nameKey: nameKey,
     spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
-    useBamboo: useBamboo, boostOn: boostOn, COSMETICS: COSMETICS, COS: COS, owns: owns, cleanStyle: cleanStyle, buyCosmetic: buyCosmetic, generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
+    useBamboo: useBamboo, boostOn: boostOn, COSMETICS: COSMETICS, COS: COS, SLOTS: SLOTS, COLORS: COLORS, owns: owns, cleanStyle: cleanStyle, buyCosmetic: buyCosmetic, generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
   };
 });

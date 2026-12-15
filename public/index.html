@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=51">
+<link rel="stylesheet" href="/css/style.css?v=52">
 </head>
 <body>
 
@@ -263,6 +263,17 @@
   </div>
 </div>
 
+<!-- Nachfrage vor dem Kauf -->
+<div class="modal" id="m-confirm" hidden>
+  <div class="sheet has-head">
+    <div class="sheet-head"><h2>Wirklich kaufen?</h2><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="cf-list" id="cf-list"></div>
+    <p id="cf-text"></p>
+    <button class="btn primary big" id="cf-yes">Ja, kaufen</button>
+    <button class="btn ghost" data-close>Abbrechen</button>
+  </div>
+</div>
+
 <!-- Einstellungen: Ton, Vibration, Darstellung -->
 <div class="modal" id="m-settings" hidden>
   <div class="sheet has-head panel">
@@ -446,7 +457,7 @@
       <button role="tab" data-tab="perks">Boosts &amp; Hilfen</button><button role="tab" data-tab="style">Panda-Style</button>
     </div>
     <div id="shop-list" class="shop"></div>
-    <div id="shop-style" class="style-grid" hidden></div>
+    <div id="shop-style" class="card look-card" data-look hidden></div>
     <p class="hint" id="shop-hint">Ist dein Vorrat leer, kaufst du Joker, Tipp und Skip direkt beim Antippen im Spiel, wenn deine Coins reichen.</p>
   </div>
 </div>
@@ -459,8 +470,8 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=51"></script>
-<script src="/js/mascot.js?v=51"></script>
-<script src="/js/app.js?v=51"></script>
+<script src="/js/engine.js?v=52"></script>
+<script src="/js/mascot.js?v=52"></script>
+<script src="/js/app.js?v=52"></script>
 </body>
 </html>

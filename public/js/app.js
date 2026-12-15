@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 51 wird zu 0.5.1, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 51;
+  // Spielversion: Build 52 wird zu 0.5.2, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 52;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -63,7 +63,7 @@
     return { id: id, name: name || 'Panda' + (1000 + Math.floor(Math.random() * 9000)), level: 1, coins: RULES.startCoins,
       jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null,
       streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0,
-      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm|||', lb: false };
+      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm||||||', lb: false };
   }
   var accounts = store.get('pandoku.accounts', []);
   var S = null;
@@ -105,6 +105,7 @@
   }
   function activate(id) {
     S = loadState(id);
+    S.look = E.cleanStyle(S.look, S);   // ältere Schreibweise auf den neuen Stand bringen
     save();
   }
   (function boot() {
@@ -437,7 +438,6 @@
       el.innerHTML = have > 0 ? String(have) : icon('i-coin') + fmt(price);
     });
     applyStyle(); renderBoard(); renderSettings(); renderShop(); renderBoost(); renderLook();
-    if (shopTab === 'style' && !$('#m-shop').hidden) renderStyleShop();
   }
   // Lange Namen: Schrift wird kleiner, notfalls drei Punkte. Die Namensbox berührt nie die Coins.
   function fitName() {
@@ -459,7 +459,7 @@
     var row = document.createElement('div');
     row.className = 'lb-row' + (me ? ' me' : '') + (far ? ' far' : '');
     var i = document.createElement('i'); i.textContent = far ? '#' + rank : rank;
-    var av = document.createElement('img'); av.className = 'lb-av'; av.alt = ''; av.src = avatarUrl(me ? S.look : (info && info.look) || 'm|||');
+    var av = document.createElement('img'); av.className = 'lb-av'; av.alt = ''; av.src = avatarUrl(me ? S.look : (info && info.look) || 'm||||||');
     var s = document.createElement('span'); s.textContent = name;
     var b = document.createElement('b'); b.textContent = 'Level ' + level;
     row.appendChild(i); row.appendChild(av); row.appendChild(s); row.appendChild(b);
@@ -511,7 +511,7 @@
   }
 
   // Spielerprofil aus der Bestenliste: Level, Spielzeit, gelöste Level, Serie, Erfolge
-  var plStyle = 'm|||';
+  var plStyle = 'm||||||';
   $('#pl-mascot').addEventListener('click', function () { if (window.PandokuMascot) PandokuMascot.tap(); });
   new MutationObserver(function () {
     if ($('#m-player').hidden && window.PandokuMascot && PandokuMascot.unguest) { PandokuMascot.__g = true; PandokuMascot.unguest(); PandokuMascot.__g = false; }
@@ -520,7 +520,7 @@
     var d = me ? { solved: S.solved, time: S.playtime, streak: S.bestStreak, ach: E.achievementCount(S), iq: S.bestIQ }
       : { solved: t.solved || 0, time: t.time || 0, streak: t.streak || 0, ach: t.ach || 0, iq: t.iq || 0 };
     $('#pl-name').textContent = name;
-    plStyle = me ? S.look : (t && t.look) || 'm|||';
+    plStyle = me ? S.look : (t && t.look) || 'm||||||';
     $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + 'Platz ' + rank;
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
@@ -955,16 +955,23 @@
     [item, same[item]].forEach(function (k) { var el = k && document.querySelector('[data-own="' + k + '"]'); if (el) el.classList.add('bump'); });
   }
 
-  // ---------- Panda-Style: Aussehen, Bildchen, Shop-Bereich ----------
-  var SLOT_NAMES = { hat: 'Kopf', eyes: 'Brille', neck: 'Hals' };
+  // ---------- Panda-Style: Aussehen, Bildchen, Anpassen mit Anprobieren ----------
+  var SLOT_NAMES = { hat: 'Kopf', eyes: 'Brille', neck: 'Hals', body: 'Oberteil', legs: 'Hose', feet: 'Schuhe' };
   var avCache = {};
-  function avatarUrl(style) {
-    style = /^[mw]\|[a-z]*\|[a-z]*\|[a-z]*$/.test(style || '') ? style : 'm|||';
-    if (!avCache[style] && window.PandokuMascot && PandokuMascot._face) { try { avCache[style] = PandokuMascot._face({ style: style }, 1.12).url; } catch (e) { /* ohne Bild */ } }
-    return avCache[style] || '';
+  // Bild eines Pandas: kind 'face' (Profilbild) oder 'body' (ganzer Panda)
+  function pandaUrl(style, kind) {
+    style = E.cleanStyle(style);
+    var key = (kind || 'face') + style;
+    if (!avCache[key] && window.PandokuMascot && PandokuMascot._face) {
+      try { avCache[key] = kind === 'body' ? PandokuMascot._body(style).url : PandokuMascot._face({ style: style }, 1.12).url; } catch (e) { /* ohne Bild */ }
+    }
+    return avCache[key] || '';
   }
-  function lookParts() { var a = String(S.look || 'm|||').split('|'); return { g: a[0] === 'w' ? 'w' : 'm', hat: a[1] || '', eyes: a[2] || '', neck: a[3] || '' }; }
-  function lookStr(o) { return [o.g, o.hat, o.eyes, o.neck].join('|'); }
+  function avatarUrl(style) { return pandaUrl(style, 'face'); }
+  function lookParts(str) { var a = String(str || S.look || 'm').split('|'), o = { g: a[0] === 'w' ? 'w' : 'm' }; E.SLOTS.forEach(function (k, i) { o[k] = a[i + 1] || ''; }); return o; }
+  function lookStr(o) { return [o.g].concat(E.SLOTS.map(function (k) { return o[k] || ''; })).join('|'); }
+  function idOf(v) { return String(v || '').split(':')[0]; }
+  function colOf(v) { return String(v || '').split(':')[1] || ''; }
   function setLook(o) {
     var v = E.cleanStyle(lookStr(o), S);
     if (v === S.look) return;
@@ -974,106 +981,125 @@
   var styleSent = null;
   function applyStyle() {
     if (!S) return;
-    if (styleSent !== S.look && window.PandokuMascot && PandokuMascot.setStyle) { styleSent = S.look; PandokuMascot.setStyle(S.look || 'm|||'); }
+    if (styleSent !== S.look && window.PandokuMascot && PandokuMascot.setStyle) { styleSent = S.look; PandokuMascot.setStyle(S.look || 'm||||||'); }
     var u = avatarUrl(S.look);
     ['#h-avatar', '#acc-avatar', '#hs-avatar'].forEach(function (sel) { var el = $(sel); if (el && el.getAttribute('src') !== u) el.src = u; });
   }
-  // Anpassen: überall, wo data-look steht (Profil und Fenster „Dein Panda“). Nicht Gekauftes kann man anprobieren.
-  var tryOn = null;   // { slot, id }
-  function previewStyle() { var o = lookParts(); if (tryOn) o[tryOn.slot] = tryOn.id; return lookStr(o); }
+  // Anprobieren: pro Platz ein noch nicht gekauftes Teil ('id:farbe'). Mehrere gleichzeitig, gekauft wird alles zusammen.
+  var tryOn = {}, lookTab = 'hat';
+  function previewLook() { var o = lookParts(); Object.keys(tryOn).forEach(function (k) { o[k] = tryOn[k]; }); return o; }
+  function cartItems() { return E.SLOTS.filter(function (k) { return tryOn[k]; }).map(function (k) { return E.COS[idOf(tryOn[k])]; }); }
+  function cartTotal() { return cartItems().reduce(function (n, it) { return n + it.price; }, 0); }
   function renderLook() {
-    var L = lookParts(), pv = avatarUrl(previewStyle());
+    var L = lookParts(), P = previewLook(), pv = pandaUrl(lookStr(P), 'body'), items = cartItems(), total = cartTotal();
     $$('[data-look]').forEach(function (box) {
+      if (box.offsetParent === null) return;               // nur zeichnen, was man sieht
       if (!box.firstChild) {
-        box.innerHTML = '<div class="look-top"><img class="look-big av-img" alt="Dein Panda"><div class="seg seg2" role="radiogroup" aria-label="Panda">' +
-          '<button role="radio" data-g="m">Panda</button><button role="radio" data-g="w">Pandadame</button></div></div>' +
-          '<div class="look-slots"></div><div class="try-bar" hidden><span></span><button class="btn primary"></button><button class="btn soft">Zurück</button></div>';
-        $$('[data-g]', box).forEach(function (b) { b.addEventListener('click', function () { var o = lookParts(); o.g = b.getAttribute('data-g'); setLook(o); }); });
-        var bar = box.querySelector('.try-bar');
-        bar.querySelector('.btn.primary').addEventListener('click', function () { if (tryOn) { var id = tryOn.id; tryOn = null; buyStyle(id); } });
-        bar.querySelector('.btn.soft').addEventListener('click', function () { tryOn = null; renderLook(); });
+        box.innerHTML = '<div class="look-stage"><img class="look-big av-img" alt="Dein Panda"></div>' +
+          '<div class="seg seg2" role="radiogroup" aria-label="Panda"><button role="radio" data-g="m">Panda</button><button role="radio" data-g="w">Pandadame</button></div>' +
+          '<div class="slot-tabs" role="tablist">' + E.SLOTS.map(function (k) { return '<button role="tab" data-slot="' + k + '">' + SLOT_NAMES[k] + '</button>'; }).join('') + '</div>' +
+          '<div class="color-row"></div><div class="item-grid"></div>' +
+          '<div class="buy-bar" hidden><div class="buy-info"><b></b><span></span></div><button class="btn soft" data-act="clear">Leeren</button><button class="btn primary" data-act="buy"></button></div>';
+        $$('[data-g]', box).forEach(function (b) { b.addEventListener('click', function () { var o = lookParts(); o.g = b.getAttribute('data-g'); setLook(o); renderLook(); }); });
+        $$('[data-slot]', box).forEach(function (b) { b.addEventListener('click', function () { lookTab = b.getAttribute('data-slot'); renderLook(); }); });
+        box.querySelector('[data-act="clear"]').addEventListener('click', function () { tryOn = {}; renderLook(); });
+        box.querySelector('[data-act="buy"]').addEventListener('click', askBuy);
       }
       var img = box.querySelector('.look-big'); if (img.getAttribute('src') !== pv) img.src = pv;
       $$('[data-g]', box).forEach(function (b) { var on = b.getAttribute('data-g') === L.g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-      var slots = box.querySelector('.look-slots'); slots.innerHTML = '';
-      ['hat', 'eyes', 'neck'].forEach(function (slot) {
-        var row = document.createElement('div'); row.className = 'look-row';
-        var lab = document.createElement('span'); lab.className = 'label'; lab.textContent = SLOT_NAMES[slot]; row.appendChild(lab);
-        var chips = document.createElement('div'); chips.className = 'chips';
-        [{ id: '', name: 'Ohne' }].concat(E.COSMETICS.filter(function (c) { return c.slot === slot; })).forEach(function (c) {
-          var have = !c.id || E.owns(S, c.id), trying = tryOn && tryOn.id === c.id && c.id;
-          var on = trying || (!tryOn || tryOn.slot !== slot) && L[slot] === c.id;
-          var b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : '') + (have ? '' : ' locked');
-          b.innerHTML = '';
-          b.appendChild(document.createTextNode(c.name));
-          if (!have) { var pr = document.createElement('em'); pr.innerHTML = icon('i-coin') + fmt(c.price); b.appendChild(pr); }
-          b.addEventListener('click', function () {
-            if (have) { tryOn = null; var o = lookParts(); o[slot] = c.id; setLook(o); renderLook(); }
-            else { tryOn = trying ? null : { slot: slot, id: c.id }; renderLook(); }
-          });
-          chips.appendChild(b);
-        });
-        row.appendChild(chips); slots.appendChild(row);
+      $$('[data-slot]', box).forEach(function (b) {
+        var k = b.getAttribute('data-slot'); b.classList.toggle('on', k === lookTab); b.classList.toggle('has', !!P[k]); b.classList.toggle('try', !!tryOn[k]);
       });
-      var bar = box.querySelector('.try-bar');
-      bar.hidden = !tryOn;
-      if (tryOn) {
-        var it = E.COS[tryOn.id];
-        bar.querySelector('span').textContent = it.name + ' anprobiert';
-        var buyBtn = bar.querySelector('.btn.primary');
-        buyBtn.innerHTML = 'Kaufen ' + icon('i-coin') + fmt(it.price); buyBtn.disabled = S.coins < it.price;
+      var slot = lookTab, cur = P[slot], curId = idOf(cur);
+      // Farben für das Teil, das an diesem Platz gerade sitzt
+      var cr = box.querySelector('.color-row'); cr.innerHTML = '';
+      if (curId) {
+        var lab = document.createElement('span'); lab.textContent = 'Farbe'; cr.appendChild(lab);
+        E.COLORS.forEach(function (col) {
+          var d = document.createElement('button'); d.className = 'dot' + (colOf(cur) === col.id ? ' on' : ''); d.style.background = col.hex; d.setAttribute('aria-label', col.name); d.title = col.name;
+          d.addEventListener('click', function () {
+            if (tryOn[slot]) { tryOn[slot] = curId + ':' + col.id; renderLook(); }
+            else { var o = lookParts(); o[slot] = curId + ':' + col.id; setLook(o); renderLook(); }
+          });
+          cr.appendChild(d);
+        });
+      } else { var none = document.createElement('small'); none.className = 'hint'; none.textContent = 'Wähle ein Teil, dann kannst du seine Farbe ändern.'; cr.appendChild(none); }
+      var grid = box.querySelector('.item-grid'); grid.innerHTML = '';
+      [{ id: '', name: 'Ohne' }].concat(E.COSMETICS.filter(function (c) { return c.slot === slot; })).forEach(function (c) {
+        var have = !c.id || E.owns(S, c.id), trying = !!c.id && idOf(tryOn[slot]) === c.id, worn = !tryOn[slot] && idOf(L[slot]) === c.id;
+        var t = document.createElement('button'); t.className = 'ltile' + (trying || worn ? ' on' : '') + (trying ? ' try' : '');
+        var th = document.createElement('img'); th.className = 'av-img'; th.alt = ''; t.appendChild(th);
+        var one = { g: L.g }; if (c.id) one[slot] = c.id + ':' + (curId === c.id ? colOf(cur) : c.col);
+        queuePreview(th, lookStr(one), slot === 'body' || slot === 'legs' || slot === 'feet' ? 'body' : 'face');
+        var nm = document.createElement('b'); nm.textContent = c.name; t.appendChild(nm);
+        var st = document.createElement('small');
+        if (trying) st.textContent = 'Anprobiert · ' + fmt(c.price);
+        else if (worn) st.textContent = c.id ? 'Angezogen' : 'Nichts an';
+        else if (have) st.textContent = c.id ? 'Gekauft' : '';
+        else st.innerHTML = icon('i-coin') + fmt(c.price);
+        t.appendChild(st);
+        t.addEventListener('click', function () {
+          if (!c.id) { delete tryOn[slot]; var o0 = lookParts(); o0[slot] = ''; setLook(o0); }
+          else if (have) { delete tryOn[slot]; var o = lookParts(); if (idOf(o[slot]) !== c.id) { o[slot] = c.id + ':' + c.col; setLook(o); } }
+          else if (trying) delete tryOn[slot];
+          else tryOn[slot] = c.id + ':' + c.col;
+          renderLook();
+        });
+        grid.appendChild(t);
+      });
+      var bar = box.querySelector('.buy-bar'); bar.hidden = !items.length;
+      if (items.length) {
+        bar.querySelector('b').textContent = items.length === 1 ? items[0].name : items.length + ' Teile';
+        bar.querySelector('span').innerHTML = icon('i-coin') + fmt(total) + (S.coins < total ? ' · dir fehlen ' + fmt(total - S.coins) : '');
+        var bb = bar.querySelector('[data-act="buy"]'); bb.textContent = 'Kaufen'; bb.disabled = S.coins < total;
       }
     });
   }
-  function openStyle() { tryOn = null; renderLook(); openModal('m-style'); $('#m-style .sheet').scrollTop = 0; }
-  var shopTab = 'perks';
-  function renderStyleShop() {
-    var grid = $('#shop-style'), L = lookParts();
-    grid.innerHTML = '';
-    ['hat', 'eyes', 'neck'].forEach(function (slot) {
-      var h = document.createElement('h3'); h.className = 'style-head'; h.textContent = SLOT_NAMES[slot]; grid.appendChild(h);
-      E.COSMETICS.filter(function (c) { return c.slot === slot; }).forEach(function (c) {
-        var have = E.owns(S, c.id), worn = L[slot] === c.id, o = { g: L.g, hat: '', eyes: '', neck: '' }; o[slot] = c.id;
-        var card = document.createElement('div'); card.className = 'style-item' + (worn ? ' worn' : '');
-        var img = document.createElement('img'); img.alt = ''; img.className = 'av-img'; card.appendChild(img);
-        queuePreview(img, lookStr(o));
-        var nm = document.createElement('b'); nm.textContent = c.name; card.appendChild(nm);
-        var btn = document.createElement('button');
-        if (!have) { btn.className = 'btn primary'; btn.innerHTML = icon('i-coin') + fmt(c.price); btn.disabled = S.coins < c.price; btn.addEventListener('click', function () { buyStyle(c.id); }); }
-        else if (worn) { btn.className = 'btn soft'; btn.textContent = 'Ablegen'; btn.addEventListener('click', function () { var p = lookParts(); p[slot] = ''; setLook(p); }); }
-        else { btn.className = 'btn outline'; btn.textContent = 'Anziehen'; btn.addEventListener('click', function () { var p = lookParts(); p[slot] = c.id; setLook(p); }); }
-        card.appendChild(btn); grid.appendChild(card);
-      });
+  function openStyle() { tryOn = {}; lookTab = 'hat'; openModal('m-style'); renderLook(); $('#m-style .sheet').scrollTop = 0; }
+  // Kaufen: erst nachfragen, mit Liste und Summe
+  function askBuy() {
+    var items = cartItems(), total = cartTotal();
+    if (!items.length) return;
+    if (S.coins < total) { toast('Dafür reichen deine Coins nicht.'); return; }
+    $('#cf-list').innerHTML = items.map(function (it) { return '<div><span>' + it.name + ' <small>' + SLOT_NAMES[it.slot] + '</small></span><b>' + icon('i-coin') + fmt(it.price) + '</b></div>'; }).join('') +
+      '<div class="total"><span>Zusammen</span><b>' + icon('i-coin') + fmt(total) + '</b></div>';
+    $('#cf-text').textContent = 'Bist du sicher? Danach hast du noch ' + fmt(S.coins - total) + ' Coins. Gekauftes bleibt für immer deins.';
+    openModal('m-confirm');
+  }
+  function buyCart() {
+    var items = cartItems(), total = cartTotal(), o = lookParts();
+    if (!items.length || S.coins < total) { $('#m-confirm').hidden = true; return; }
+    items.forEach(function (it) {
+      if (!E.buyCosmetic(S, it.id)) return;
+      S.queue.push({ t: 'buy', item: 'cos:' + it.id });
+      o[it.slot] = tryOn[it.slot];
     });
+    tryOn = {};
+    save(); sounds.buy(); vibe([20, 30, 20]);
+    $('#m-confirm').hidden = true;
+    setLook(o); syncSoon(); renderAll();
+    toast(items.length === 1 ? items[0].name + ' gekauft und angezogen!' : items.length + ' Teile gekauft und angezogen!');
   }
   // Vorschaubilder nacheinander zeichnen, damit nichts ruckelt
   var pvQueue = [], pvBusy = false;
-  function queuePreview(img, style) {
-    if (avCache[style]) { img.src = avCache[style]; return; }
-    pvQueue.push([img, style]);
+  function queuePreview(img, style, kind) {
+    var key = (kind || 'face') + E.cleanStyle(style);
+    if (avCache[key]) { img.src = avCache[key]; return; }
+    pvQueue.push([img, style, kind]);
     if (!pvBusy) { pvBusy = true; setTimeout(drainPreview, 16); }
   }
   function drainPreview() {
     var job = pvQueue.shift();
     if (!job) { pvBusy = false; return; }
-    job[0].src = avatarUrl(job[1]);
-    setTimeout(drainPreview, 16);
+    if (job[0].isConnected) job[0].src = pandaUrl(job[1], job[2]);
+    setTimeout(drainPreview, job[0].isConnected ? 16 : 0);
   }
-  function buyStyle(id) {
-    var it = E.COS[id];
-    if (!it || S.coins < it.price) { toast('Dafür reichen deine Coins nicht.'); return; }
-    if (!E.buyCosmetic(S, id)) return;
-    enqueue({ t: 'buy', item: 'cos:' + id });
-    sounds.buy();
-    var o = lookParts(); o[it.slot] = id; setLook(o);   // gleich anziehen
-    toast(it.name + ' gekauft und angezogen!');
-    renderAll();
-  }
+  var shopTab = 'perks';
   function setShopTab(t) {
     shopTab = t;
     $$('#shop-tabs button').forEach(function (b) { var on = b.getAttribute('data-tab') === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     $('#shop-list').hidden = t !== 'perks'; $('#shop-hint').hidden = t !== 'perks'; $('#shop-style').hidden = t !== 'style';
-    if (t === 'style') renderStyleShop();
+    if (t === 'style') renderLook();
   }
 
   // ---------- Bambus: füttern und doppelte Coins ----------
@@ -1877,6 +1903,7 @@
     var m = $('#' + id);
     $$('.modal').forEach(function (o) { if (o !== m && !o.hidden && o.id !== 'm-welcome') { o.setAttribute('data-resume', id); o.hidden = true; } });
     m.hidden = false;
+    renderLook();   // der Anpasser zeichnet nur, was sichtbar ist
   }
   function closeModals() { $$('.modal').forEach(function (m) { m.removeAttribute('data-resume'); if (m.id !== 'm-welcome') m.hidden = true; }); }
   new MutationObserver(function (list) {
@@ -1928,6 +1955,7 @@
   $('#b-bamboo').addEventListener('click', function (e) { e.stopPropagation(); feedBamboo(); });
   $$('#shop-tabs button').forEach(function (b) { b.addEventListener('click', function () { setShopTab(b.getAttribute('data-tab')); }); });
   $('#b-home-style').addEventListener('click', openStyle);
+  $('#cf-yes').addEventListener('click', buyCart);
   // Lange auf den Panda drücken: „Dein Panda“ öffnet sich (ein kurzes Antippen bleibt Antippen)
   (function () {
     var t = 0, x0 = 0, y0 = 0, m = $('#mascot');

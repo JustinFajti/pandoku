@@ -2,6 +2,7 @@
 // Bestenliste: die besten 50 nach höchstem Level, dazu der eigene Platz.
 const store = require('../server/store');
 const L = require('../server/logic');
+const E = require('../public/js/engine.js');
 
 module.exports = async function handler(req, res) {
   if (!store.available()) return L.send(res, 503, { error: 'no_store' });
@@ -18,7 +19,7 @@ module.exports = async function handler(req, res) {
     const top = pubs.map((p, i) => {
       let st = {}; try { st = JSON.parse(stats[i] || '{}') || {}; } catch (e) { st = {}; }
       return { rank: i + 1, name: names[i] || 'Panda', level: levels[i], me: p === pub,
-        solved: st.s || 0, time: st.t || 0, streak: st.b || 0, ach: st.a || 0, iq: st.iq || 0, look: /^[mw]\|[a-z]*\|[a-z]*\|[a-z]*$/.test(st.l || '') ? st.l : 'm|||' };
+        solved: st.s || 0, time: st.t || 0, streak: st.b || 0, ach: st.a || 0, iq: st.iq || 0, look: E.cleanStyle(st.l) };
     });
     return L.send(res, 200, { ok: true, top, total: Number(total) || 0, rank: myRank == null ? null : Number(myRank) + 1 });
   } catch (err) {

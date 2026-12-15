@@ -760,3 +760,46 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 /* Spielerprofil: der Panda des Spielers, groß und lebendig */
 .pl-stage { --pw: min(100%, 320px); position: relative; width: var(--pw); height: calc(min(100vw - 60px, 320px) * 0.5); margin: 0 auto -4px; flex: none; }
 .pl-stage canvas { position: absolute; left: 0; bottom: calc(min(100vw - 60px, 320px) * -0.02); width: 100%; aspect-ratio: 440 / 290; image-rendering: pixelated; }
+/* ---------- Dein Panda: neues Anpass-Menü ---------- */
+.look-card { gap: 12px; position: relative; }
+.look-stage { display: flex; justify-content: center; align-items: flex-end; height: 190px; border-radius: 18px;
+  background: radial-gradient(ellipse 60% 16% at 50% 93%, rgba(70, 58, 84, .22), transparent 70%), linear-gradient(180deg, var(--soft), var(--fill)); }
+.look-stage .look-big, .look-card.big .look-big { width: auto; height: 180px; aspect-ratio: 76 / 108; background: none; padding: 0; border-radius: 0; }
+.slot-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 2px 4px; }
+.slot-tabs::-webkit-scrollbar { display: none; }
+.slot-tabs button { position: relative; flex: none; border: none; min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--fill); color: var(--mute); font: inherit; font-size: 14px; font-weight: 700; }
+.slot-tabs button.on { background: var(--ink); color: var(--bg); }
+.slot-tabs button.has::after { content: ""; position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--card); }
+.slot-tabs button.try::after { background: var(--points); }
+.color-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 40px; padding: 0 4px; }
+.color-row > span { display: none; }
+.color-row .dot { width: 28px; height: 28px; flex: none; border-radius: 50%; border: none; padding: 0; box-shadow: inset 0 0 0 2px rgba(43, 35, 64, .18); position: relative; }
+.color-row .dot::after { content: ""; position: absolute; inset: -6px; }
+.color-row .dot.on { box-shadow: 0 0 0 2.5px var(--card), 0 0 0 5px var(--accent); }
+.item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.ltile { border: none; background: var(--fill); border-radius: 16px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; color: var(--ink); min-height: 118px; }
+.ltile { width: 100%; }
+.ltile img { width: 64px; height: 64px; object-fit: contain; }
+.ltile b { font-size: 13px; line-height: 1.15; text-align: center; }
+.ltile small { font-size: 12px; color: var(--mute); display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.ltile small svg { width: 14px; height: 14px; }
+.ltile.on { background: var(--soft); box-shadow: inset 0 0 0 2.5px var(--accent); }
+.ltile.on small { color: var(--accent-dark); }
+.ltile.try { box-shadow: inset 0 0 0 2.5px var(--points); }
+.ltile.try small { color: var(--points); }
+/* Kaufen bleibt immer unten am Rand stehen */
+.buy-bar { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 0 -6px; padding: 10px 12px; border-radius: 18px; background: var(--inv); color: #fff; box-shadow: var(--lift-strong); }
+.buy-bar[hidden] { display: none; }
+.buy-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.buy-info b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.buy-info span { font-size: 13px; opacity: .9; display: inline-flex; align-items: center; gap: 4px; }
+.buy-info svg { width: 16px; height: 16px; }
+.buy-bar .btn { min-height: 44px; padding: 0 16px; flex: none; }
+.buy-bar .btn.soft { background: rgba(255, 255, 255, .14); color: #fff; }
+.cf-list { display: flex; flex-direction: column; gap: 6px; background: var(--card); border-radius: 16px; padding: 12px 14px; }
+.cf-list div { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.cf-list small { color: var(--mute); margin-left: 4px; }
+.cf-list b { display: inline-flex; align-items: center; gap: 4px; }
+.cf-list svg { width: 16px; height: 16px; }
+.cf-list .total { border-top: 1px solid var(--sep); padding-top: 8px; font-size: 17px; font-weight: 800; }
+#m-confirm { z-index: 46; }
