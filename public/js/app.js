@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 62 wird zu 0.6.2, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 62;
+  // Spielversion: Build 63 wird zu 0.6.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 63;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -2110,20 +2110,25 @@
     var sh = m.querySelector('.sheet');
     if (!sh) return;
     var g = document.createElement('span'); g.className = 'grabber'; g.setAttribute('aria-hidden', 'true'); sh.insertBefore(g, sh.firstChild);
-    var y0 = null, dy = 0;
+    var y0 = null, dy = 0, dead = 0, need = 110;
     sh.addEventListener('touchstart', function (e) {
       if (sh.scrollTop > 0 || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .demo, .pv-list canvas'))) { y0 = null; return; }
       y0 = e.touches[0].clientY; dy = 0;
+      // „Dein Panda“ wird viel gescrollt: Wegwischen greift sofort nur oben an der Kopfzeile.
+      // Im Inhalt braucht es erst ein Stück Leerweg und dann einen deutlich längeren Zug.
+      var inBody = m.id === 'm-style' && y0 - sh.getBoundingClientRect().top > 76;
+      dead = inBody ? 70 : 0; need = inBody ? 230 : 110;
     }, { passive: true });
     sh.addEventListener('touchmove', function (e) {
       if (y0 === null) return;
-      dy = e.touches[0].clientY - y0;
+      dy = e.touches[0].clientY - y0 - dead;
       if (dy > 0 && sh.scrollTop <= 0) { sh.classList.add('dragging'); sh.style.transform = 'translateY(' + dy + 'px)'; }
+      else if (sh.style.transform) sh.style.transform = '';
     }, { passive: true });
     sh.addEventListener('touchend', function () {
       if (y0 === null) return;
       y0 = null; sh.classList.remove('dragging'); sh.classList.add('settle');
-      if (dy > 110) {
+      if (dy > need) {
         sh.style.transform = 'translateY(100%)';
         setTimeout(function () {
           sh.classList.remove('settle'); sh.style.transform = '';
