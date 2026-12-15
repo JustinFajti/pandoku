@@ -813,3 +813,17 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .pk-info { display: inline-flex; align-items: center; gap: 4px; }
 .pk-info svg { width: 15px; height: 15px; }
 #m-peek { z-index: 46; }
+/* Outfit-Ideen */
+.outfits { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 2px 4px; }
+.outfits::-webkit-scrollbar { display: none; }
+.outfits span { flex: none; font-size: 12.5px; font-weight: 700; color: var(--mute); }
+.outfits button { flex: none; border: none; min-height: 36px; padding: 0 12px; border-radius: 18px; background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 700; }
+/* Startbildschirm: Bambus als schmaler Knopf neben „Dein Panda“ */
+.chip-row { grid-column: 1 / -1; display: flex; gap: 8px; }
+.chip-row .style-chip { flex: 1; }
+.bamboo-chip { flex: none; gap: 5px; font-weight: 700; }
+.bamboo-chip svg { width: 18px; height: 18px; color: inherit; }
+.bamboo-chip b::before { content: "×"; opacity: .7; margin-right: 1px; }
+.bamboo-chip.armed { background: #DDF0D2; color: #2F6B34; }
+:root[data-theme="dark"] .bamboo-chip.armed { background: #233B25; color: #BFE6B0; }
+.bamboo-chip[hidden] { display: none; }

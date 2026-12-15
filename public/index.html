@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=53">
+<link rel="stylesheet" href="/css/style.css?v=56">
 </head>
 <body>
 
@@ -103,11 +103,13 @@
       <button class="mascot-btn" id="mascot" aria-label="Panda antippen">
         <canvas id="mascot-canvas" width="880" height="580" role="img" aria-label="Ein Panda zwischen Bambus läuft herum, tanzt, macht eine Rolle und isst Bambus"></canvas>
       </button>
-      <button class="bamboo-btn" id="b-bamboo" hidden aria-label="Bambus füttern: 30 Minuten doppelte Coins"><svg><use href="#i-bamboo"/></svg><b id="bamboo-n">0</b><span id="bamboo-txt"></span></button>
     </div>
 
     <div class="home-meta">
-      <button class="meta-chip btn-chip wide style-chip" id="b-home-style"><img class="av-img" id="hs-avatar" alt=""><span>Dein Panda</span><small>anpassen</small></button>
+      <div class="chip-row">
+        <button class="meta-chip btn-chip style-chip" id="b-home-style"><img class="av-img" id="hs-avatar" alt=""><span>Dein Panda</span><small>anpassen</small></button>
+        <button class="meta-chip btn-chip bamboo-chip" id="b-bamboo" hidden aria-label="Bambus füttern: 30 Minuten doppelte Coins"><svg class="ic16"><use href="#i-bamboo"/></svg><b id="bamboo-n">0</b><span id="bamboo-txt">Füttern</span></button>
+      </div>
       <button class="meta-chip btn-chip wide" id="b-home-shop"><svg class="ic16"><use href="#i-bag"/></svg><span>Shop</span></button>
       <button class="meta-chip btn-chip" id="b-stats"><svg class="ic16"><use href="#i-chart"/></svg><span>Statistik</span></button>
       <button class="meta-chip btn-chip" id="b-preview"><svg class="ic16"><use href="#i-eye"/></svg><span>Level-Vorschau</span></button>
@@ -219,9 +221,6 @@
       </div>
       <p class="hint">So erscheinst du in der Bestenliste. Nimm lieber nicht deinen vollen echten Namen.</p>
     </div>
-    <h3 class="section-title">Dein Panda</h3>
-    <div class="card look-card" data-look></div>
-
     <h3 class="section-title">Konto</h3>
     <div class="card dark">
       <div class="row gap12">
@@ -480,8 +479,8 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=53"></script>
-<script src="/js/mascot.js?v=53"></script>
-<script src="/js/app.js?v=53"></script>
+<script src="/js/engine.js?v=56"></script>
+<script src="/js/mascot.js?v=56"></script>
+<script src="/js/app.js?v=56"></script>
 </body>
 </html>

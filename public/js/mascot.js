@@ -197,8 +197,8 @@
     teal: { d: '#2D857C', m: '#4FB3A9', l: '#93D9D1' }, green: { d: '#2F6B34', m: '#478F3F', l: '#9AD67C' }, blue: { d: '#22408A', m: '#3F6FD8', l: '#9DBBF2' },
     black: { d: '#1E1A2E', m: '#2D2942', l: '#5D5978' }, white: { d: '#AFABBB', m: '#ECE7DF', l: '#FFFDF6' }
   };
-  var PARTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet', 'back', 'fx'], AT = 0,   // AT: Zeit für bewegte Teile (Flügel, Flammen …)
-    HAT_TOP = { tophat: -68, crown: -57, beanie: -50, catphones: -56, straw: -46, cap: -42, phones: -47, headset: -47 }, SLEEVED = { hoodie: 1, winter: 1, suit: 1 };
+  var PARTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet', 'back', 'fx', 'hand', 'wrist'], FLYING = 0, FLYER = { angel: 1, dragon: 1, butterfly: 1, jetpack: 1 }, AT = 0,   // AT: Zeit für bewegte Teile (Flügel, Flammen …)
+    HAT_TOP = { horns: -56, catears: -54, bunny: -80, party: -66, wizard: -72, tophat: -68, crown: -57, beanie: -50, catphones: -56, straw: -46, cap: -42, phones: -47, headset: -47 }, SLEEVED = { hoodie: 1, winter: 1, suit: 1, tech: 1, puffer: 1 };
   function parseStyle(str) {
     var a = String(str || '').split('|'), o = { g: a[0] === 'w' ? 'w' : 'm', c: {} };
     PARTS.forEach(function (k, i) { var v = String(a[i + 1] || '').split(':'); o[k] = v[0] || ''; o.c[k] = COLS[v[1]] || COLS.black; o.c[k].id = v[1] || 'black'; });
@@ -282,6 +282,35 @@
       shape(function () { c.rect(-22.5 + o, -32, 45, 6); }, C.m);
       fillEll(o - 8, -38, 6, 3, '#F6EEDF', -0.2);
     } else if (kind === 'phones' || kind === 'headset' || kind === 'catphones') { drawPhones(C, o, kind);
+    } else if (kind === 'horns') {                         // Hörner
+      for (var hs2 = -1; hs2 <= 1; hs2 += 2) {
+        shape(function () { c.moveTo(hs2 * 11 + o, -30); c.quadraticCurveTo(hs2 * 13 + o, -50, hs2 * 30 + o, -57); c.quadraticCurveTo(hs2 * 27 + o, -42, hs2 * 24 + o, -26); c.closePath(); }, C.m, INK, 2.3);
+        c.strokeStyle = C.l; c.lineWidth = 1.8; c.beginPath(); c.moveTo(hs2 * 15 + o, -34); c.quadraticCurveTo(hs2 * 17 + o, -46, hs2 * 25 + o, -51); c.stroke();
+      }
+    } else if (kind === 'catears' || kind === 'bunny') {   // Haarreif mit Katzen- oder Hasenohren
+      c.lineWidth = 6; c.strokeStyle = INK; c.beginPath(); c.ellipse(o * 0.5, -14, 33, 22, 0, Math.PI * 1.12, Math.PI * 1.88); c.stroke();
+      c.lineWidth = 3.4; c.strokeStyle = C.d; c.stroke();
+      for (var es = -1; es <= 1; es += 2) {
+        if (kind === 'catears') {
+          shape(function () { c.moveTo(es * 6 + o, -33); c.lineTo(es * 21 + o, -56); c.lineTo(es * 27 + o, -27); c.closePath(); }, C.m, INK, 2.3);
+          shape(function () { c.moveTo(es * 12 + o, -34); c.lineTo(es * 20 + o, -48); c.lineTo(es * 23 + o, -31); c.closePath(); }, '#F5A3B5');
+        } else {
+          c.save(); c.translate(es * 12 + o, -34); c.rotate(es * 0.16);
+          shape(function () { c.ellipse(0, -22, 8, 23, 0, 0, 6.2832); }, C.m, INK, 2.3); fillEll(0, -22, 3.6, 16, '#F5A3B5');
+          c.restore();
+        }
+      }
+    } else if (kind === 'party') {                         // Partyhut
+      shape(function () { c.moveTo(-15 + o, -27); c.lineTo(15 + o, -27); c.lineTo(o + 2, -64); c.closePath(); }, C.m, INK, 2.4);
+      c.save(); c.beginPath(); c.moveTo(-15 + o, -27); c.lineTo(15 + o, -27); c.lineTo(o + 2, -64); c.closePath(); c.clip();
+      c.strokeStyle = C.l; c.lineWidth = 4; for (var q = 0; q < 4; q++) { c.beginPath(); c.moveTo(-20 + o, -34 - q * 10); c.lineTo(20 + o, -28 - q * 10); c.stroke(); }
+      c.restore();
+      fillEll(o + 2, -65, 5, 5, '#FFFDF6'); c.lineWidth = 2; c.strokeStyle = INK; ell(o + 2, -65, 5, 5); c.stroke();
+    } else if (kind === 'wizard') {                        // Zauberhut mit Stern
+      shape(function () { c.moveTo(-21 + o, -27); c.quadraticCurveTo(-8 + o, -58, 16 + o, -72); c.quadraticCurveTo(8 + o, -50, 21 + o, -27); c.closePath(); }, C.m, INK, 2.4);
+      shape(function () { c.ellipse(o, -26, 38, 7.5, 0, 0, 6.2832); }, C.d, INK, 2.3);
+      c.fillStyle = C.l; c.fillRect(-18 + o, -35, 36, 4.4);
+      star4(o + 1, -46, 5.5, '#F9CD92');
     } else if (kind === 'ribbon') {                        // Haarschleife am rechten Ohr
       c.save(); c.translate(24 + o * 0.5, -38); c.rotate(0.35);
       shape(function () { c.moveTo(0, 0); c.lineTo(-15, -9); c.lineTo(-15, 9); c.closePath(); }, C.m, INK, 2);
@@ -315,6 +344,13 @@
       [L1, R1].forEach(function (x) { shape(function () { heartPath(x, ey - 1, 1.15); }, C.m, C.d, 2.3); fillEll(x - 4, ey - 5, 2.4, 1.6, C.l, -0.5); });
       c.lineWidth = 2.4; c.strokeStyle = C.d; c.beginPath(); c.moveTo(L1 + 9, ey - 3); c.lineTo(R1 - 9, ey - 3);
       c.moveTo(L1 - 12, ey - 2); c.lineTo(-35, ey - 5); c.moveTo(R1 + 12, ey - 2); c.lineTo(35, ey - 5); c.stroke();
+    } else if (kind === 'pixel') {                         // Pixel-Brille
+      c.fillStyle = C.d; c.fillRect(-36, ey - 8, 72, 5);
+      [L1, R1].forEach(function (x) { c.fillRect(x - 12, ey - 8, 24, 10); c.fillRect(x - 9, ey + 2, 18, 4); c.fillRect(x - 5, ey + 6, 10, 3); });
+      c.fillStyle = C.l; [L1, R1].forEach(function (x) { c.fillRect(x - 9, ey - 5, 4, 3); c.fillRect(x - 5, ey - 2, 4, 3); });
+    } else if (kind === 'eyepatch') {                      // Augenklappe
+      c.lineWidth = 2.6; c.strokeStyle = INK; c.beginPath(); c.moveTo(-34, -16); c.lineTo(R1 + 2, ey - 4); c.lineTo(36, -6); c.stroke();
+      shape(function () { c.ellipse(R1, ey + 1, 11.5, 10.5, 0, 0, 6.2832); }, C.d, INK, 2.3); fillEll(R1 - 4, ey - 3, 3, 2, C.l, -0.5);
     } else if (kind === 'mono') {                          // Monokel mit Kette
       c.fillStyle = 'rgba(255, 253, 246, .18)'; c.beginPath(); c.arc(R1, ey, 10.5, 0, 6.2832); c.fill();
       c.lineWidth = 2.8; c.strokeStyle = C.d; c.stroke();
@@ -335,6 +371,9 @@
       c.lineWidth = 3; c.strokeStyle = C.id === 'orange' ? '#FFFDF6' : '#F0A04B';
       [-16, -4, 8, 20].forEach(function (sx) { c.beginPath(); c.moveTo(sx, -7); c.lineTo(sx + 3, 6); c.stroke(); });
       c.beginPath(); c.moveTo(9, 22); c.lineTo(20, 20); c.stroke();
+    } else if (kind === 'bandana') {                       // Halstuch
+      shape(function () { c.moveTo(-26, -6); c.lineTo(26, -6); c.lineTo(0, 22); c.closePath(); }, C.m, INK, 2.3);
+      fillEll(-9, 0, 1.8, 1.8, C.l); fillEll(9, 0, 1.8, 1.8, C.l); fillEll(0, 9, 1.8, 1.8, C.l); fillEll(0, -1, 1.8, 1.8, C.l);
     } else if (kind === 'chain') {                         // Kette mit Bambus-Anhänger
       c.lineWidth = 2.6; c.strokeStyle = C.d; c.beginPath(); c.ellipse(0, -6, 24, 13, 0, 0.25, Math.PI - 0.25); c.stroke();
       c.lineWidth = 1.4; c.strokeStyle = C.l; c.stroke();
@@ -361,6 +400,11 @@
       c.stroke();
       for (var d = -3; d <= 3; d++) { fillEll(hip + d * 9, bcy + 11, 1.9, 1.9, C.l); fillEll(hip + d * 9 + 4.5, bcy - 12, 1.7, 1.7, C.l); }
       fillEll(hip, shy + 7, 21, 7.5, WH); fillEll(hip - 9, shy + 10, 6, 5, '#ECE7DF'); fillEll(hip + 10, shy + 10, 6, 5, '#ECE7DF');
+    } else if (kind === 'tech' || kind === 'puffer') {     // Tech-Jacke oder Pufferjacke: Reißverschluss, hoher Kragen
+      if (kind === 'puffer') { c.strokeStyle = C.d; c.lineWidth = 2; for (var qy = bcy - 14; qy < hem - 4; qy += 10) { c.beginPath(); c.moveTo(x0, qy); c.quadraticCurveTo(hip, qy + 3, x0 + w, qy); c.stroke(); fillEll(hip - 12, qy + 5, 7, 2, C.l); } }
+      else { c.strokeStyle = C.l; c.lineWidth = 1.6; c.beginPath(); c.moveTo(hip + 8, bcy - 4); c.lineTo(hip + 18, bcy - 6); c.stroke(); c.fillStyle = C.d; c.fillRect(hip - brx, bcy + 8, 12, 9); }
+      c.fillStyle = INK; c.fillRect(hip - 1.6, shy + 6, 3.2, hem - shy - 6); c.fillStyle = C.l; c.fillRect(hip - 0.6, shy + 8, 1.2, hem - shy - 12);
+      shape(function () { c.ellipse(hip, shy + 6, 19, 8, 0, 0, 6.2832); }, C.d, INK, 2.2);
     } else if (kind === 'tee') {
       shape(function () { heartPath(hip, bcy - 1, 0.8); }, C.l);
     } else if (kind === 'vest') {                          // Panzerweste: Gurte und Taschen
@@ -400,7 +444,7 @@
       }
     }
     if (kind === 'angel' || kind === 'dragon') {           // Flügel schlagen
-      var flap = Math.sin(AT * 5.2) * 0.3;
+      var flap = Math.sin(AT * (FLYING ? 14 : 5.2)) * (FLYING ? 0.5 : 0.3);
       for (sd = -1; sd <= 1; sd += 2) {
         c.save(); c.translate(hip * 0.6 + sd * 17, shy + 17); c.scale(sd * 1.18, 1.18); c.rotate(-0.1 - flap);
         if (kind === 'angel') {
@@ -413,6 +457,14 @@
         }
         c.restore();
       }
+    } else if (kind === 'butterfly') {                     // Schmetterlingsflügel klappen auf und zu
+      var bf = 0.72 + 0.28 * Math.cos(AT * (FLYING ? 15 : 6));
+      for (sd = -1; sd <= 1; sd += 2) {
+        c.save(); c.translate(hip * 0.6 + sd * 14, shy + 20); c.scale(sd * bf * 1.1, 1.1);
+        shape(function () { c.ellipse(26, -22, 26, 20, -0.5, 0, 6.2832); }, C.m, INK, 2.4); shape(function () { c.ellipse(20, 16, 17, 14, 0.5, 0, 6.2832); }, C.d, INK, 2.4);
+        fillEll(30, -24, 9, 7, C.l, -0.5); fillEll(21, 16, 5.5, 4.5, C.l); fillEll(40, -10, 3, 3, '#FFFDF6');
+        c.restore();
+      }
     } else if (kind === 'cape') {                          // Umhang weht
       var w1 = Math.sin(AT * 3.1) * 5, w2 = Math.sin(AT * 3.1 + 1.6) * 5;
       shape(function () {
@@ -422,7 +474,7 @@
       c.strokeStyle = C.d; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-brx - 4, bcy); c.lineTo(-brx - 9 + w2, -14); c.moveTo(brx + 4, bcy); c.lineTo(brx + 9 + w1, -14); c.stroke();
     } else if (kind === 'jetpack') {                       // Jetpack mit flackernden Flammen
       for (sd = -1; sd <= 1; sd += 2) {
-        var jx = hip + sd * (brx + 2), fl = 14 + Math.abs(Math.sin(AT * 17 + sd)) * 12;
+        var jx = hip + sd * (brx + 2), fl = (14 + Math.abs(Math.sin(AT * 17 + sd)) * 12) * (FLYING ? 2.3 : 1);
         shape(function () { c.moveTo(jx - 6, bcy + 20); c.quadraticCurveTo(jx, bcy + 20 + fl * 1.6, jx + 6, bcy + 20); c.closePath(); }, '#F0A04B');
         shape(function () { c.moveTo(jx - 3, bcy + 20); c.quadraticCurveTo(jx, bcy + 20 + fl, jx + 3, bcy + 20); c.closePath(); }, '#F9CD92');
         shape(function () { c.roundRect ? c.roundRect(jx - 9, bcy - 24, 18, 44, 8) : c.rect(jx - 9, bcy - 24, 18, 44); }, C.m, INK, 2.4);
@@ -444,6 +496,11 @@
         var ph = (AT * 0.45 + i / 7) % 1, a = i * 2.4 + 0.6, r = 44 + (i % 3) * 9;
         star4(hip + Math.cos(a) * r, -58 + Math.sin(a) * (r - 4) - ph * 10, (2.5 + (i % 3) * 1.6) * Math.sin(Math.PI * ph) * 1.6, i % 2 ? C.l : C.m);
       }
+    } else if (kind === 'hearts') {
+      for (i = 0; i < 5; i++) { var hp = (AT * 0.42 + i / 5) % 1, hx3 = hip + (i - 2) * 24 + Math.sin(hp * 6 + i) * 5; c.globalAlpha = Math.sin(Math.PI * hp); shape(function () { heartPath(hx3, -36 - hp * 86, 0.62 + (i % 2) * 0.2); }, C.m, C.d, 1.6); }
+      c.globalAlpha = 1;
+    } else if (kind === 'snow') {
+      for (i = 0; i < 11; i++) { var sp = (AT * 0.3 + i * 0.37) % 1; fillEll(hip + ((i * 37) % 124) - 62 + Math.sin(AT * 1.5 + i) * 5, -128 + sp * 130, 2.4 + (i % 3) * 0.7, 2.4 + (i % 3) * 0.7, i % 3 ? '#FFFDF6' : C.l); }
     } else if (kind === 'legend') {
       for (i = 0; i < 8; i++) {
         var an = AT * 1.1 + i * 0.7854, tw = 1 + Math.sin(AT * 6 + i * 2) * 0.35;
@@ -456,8 +513,10 @@
   function drawShoe(kind, C, x, y, rx, ry, sd) {
     var WH = '#FFFDF6';
     if (kind === 'boots') { y -= 2; ry += 3; rx += 1; }
+    if (kind === 'runner') { rx += 2.5; ry += 1.5; y -= 0.5; }
     c.save(); ell(x, y, rx, ry); c.fillStyle = C.m; c.fill(); c.clip();
     if (kind === 'sneaker') { c.fillStyle = WH; c.fillRect(x - rx - 2, y + ry * 0.38, 2 * rx + 4, ry); fillEll(x + sd * rx * 0.62, y - ry * 0.05, rx * 0.36, ry * 0.5, WH); c.fillStyle = C.l; c.fillRect(x - 2.5, y - ry * 0.55, 5, 2.2); }
+    else if (kind === 'runner') { c.fillStyle = '#AFABBB'; c.fillRect(x - rx - 2, y + ry * 0.3, 2 * rx + 4, ry); c.fillStyle = INK; c.fillRect(x - rx - 2, y + ry * 0.62, 2 * rx + 4, 1.6); c.strokeStyle = C.l; c.lineWidth = 1.8; c.beginPath(); c.moveTo(x - 5, y - ry * 0.5); c.lineTo(x - 1, y + ry * 0.2); c.moveTo(x + 1, y - ry * 0.5); c.lineTo(x + 5, y + ry * 0.2); c.stroke(); }
     else if (kind === 'boots') { c.fillStyle = C.d; c.fillRect(x - rx - 2, y + ry * 0.45, 2 * rx + 4, ry); c.fillStyle = C.l; c.fillRect(x - rx - 2, y - ry * 0.62, 2 * rx + 4, 3); }
     else { c.fillStyle = INK; c.fillRect(x - rx - 2, y + ry * 0.62, 2 * rx + 4, ry); fillEll(x - sd * 2 - 3, y - ry * 0.35, rx * 0.3, ry * 0.2, C.l, -0.3); }
     c.restore();
@@ -547,7 +606,24 @@
     c.beginPath(); c.moveTo(S[0], S[1]); c.quadraticCurveTo((S[0] + Hn[0]) / 2 + px * bend, (S[1] + Hn[1]) / 2 + py * bend, Hn[0], Hn[1]);
     if (sl) { c.strokeStyle = INK; c.lineWidth = 19.6; c.stroke(); c.strokeStyle = sl.m; c.lineWidth = 15.6; c.stroke(); }
     else { c.strokeStyle = gDark(mx, my, d / 2 + 12); c.lineWidth = 17; c.stroke(); }
-    fillEll(Hn[0], Hn[1], 9.8, 9.8, gDark(Hn[0], Hn[1], 10.5));
+    if (STYLE.hand) { fillEll(Hn[0], Hn[1], 10.4, 10.4, STYLE.c.hand.m); c.lineWidth = 2.2; c.strokeStyle = INK; ell(Hn[0], Hn[1], 10.4, 10.4); c.stroke(); fillEll(Hn[0] - 3, Hn[1] - 3.5, 3, 2.2, STYLE.c.hand.l, -0.5); }
+    else fillEll(Hn[0], Hn[1], 9.8, 9.8, gDark(Hn[0], Hn[1], 10.5));
+    if (side === 1 && STYLE.wrist) {                       // Uhr am Handgelenk
+      var WC = STYLE.c.wrist, wk = STYLE.wrist, wx = Hn[0] - dx / d * 11, wy = Hn[1] - dy / d * 11;
+      c.lineCap = 'butt'; c.beginPath(); c.moveTo(wx - py * 9.4, wy + px * 9.4); c.lineTo(wx + py * 9.4, wy - px * 9.4);
+      c.strokeStyle = INK; c.lineWidth = 7.4; c.stroke(); c.strokeStyle = wk === 'ice' ? WC.l : WC.d; c.lineWidth = 4.4; c.stroke(); c.lineCap = 'round';
+      if (wk === 'smart') { shape(function () { c.rect(wx - 5, wy - 5, 10, 10); }, '#1E1A2E', INK, 2); c.fillStyle = WC.l; c.fillRect(wx - 2.5, wy - 2.5, 3, 3); c.fillRect(wx + 0.5, wy + 0.5, 2, 2); }
+      else {
+        shape(function () { c.arc(wx, wy, 6.4, 0, 6.2832); }, WC.m, INK, 2); fillEll(wx, wy, 3.8, 3.8, wk === 'ice' ? WC.l : '#FFFDF6');
+        c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx, wy - 2.6); c.moveTo(wx, wy); c.lineTo(wx + 2, wy); c.stroke();
+      }
+      if (wk === 'ice' || wk === 'gold') {                 // funkelt
+        for (var gi = 0; gi < (wk === 'ice' ? 4 : 2); gi++) {
+          var gs = Math.sin(AT * (wk === 'ice' ? 7 : 4) + gi * 1.9);
+          if (gs > 0.15) star4(wx + Math.cos(gi * 1.7 + 0.4) * 10, wy + Math.sin(gi * 1.7 + 0.4) * 10, gs * (wk === 'ice' ? 6.5 : 4.5), '#FFFDF6');
+        }
+      }
+    }
   }
   function resolve(p) {
     var s = p.sit, k = p.tuck, hx = B3(35, 31, 10, s, k), hy = B3(-42, -25, -18, s, k) + p.drop;
@@ -584,10 +660,12 @@
         var PC = STYLE.legs ? STYLE.c.legs : null;
         c.lineCap = 'round'; c.beginPath(); c.moveTo(hx2, hpy); c.lineTo(fx2, fy2);
         if (PC) {
-          c.strokeStyle = INK; c.lineWidth = 21.6; c.stroke(); c.strokeStyle = PC.m; c.lineWidth = 17.6; c.stroke();
+          var wide = STYLE.legs === 'cargo' ? 4.4 : 0;
+          c.strokeStyle = INK; c.lineWidth = 21.6 + wide; c.stroke(); c.strokeStyle = PC.m; c.lineWidth = 17.6 + wide; c.stroke();
+          if (wide) { var cx2 = L(hx2, fx2, 0.55) + sd * 6, cy2 = L(hpy, fy2, 0.55); shape(function () { c.rect(cx2 - 4.5, cy2 - 5, 9, 9); }, PC.d, INK, 1.6); c.fillStyle = PC.l; c.fillRect(cx2 - 4.5, cy2 - 5, 9, 2.4); }
           if (STYLE.legs === 'jogger') { c.strokeStyle = PC.l; c.lineWidth = 2.6; c.beginPath(); c.moveTo(hx2 + sd * 6, hpy); c.lineTo(fx2 + sd * 6, fy2 - 3); c.stroke(); }
           else if (STYLE.legs === 'suitpants') { c.strokeStyle = PC.l; c.lineWidth = 1.5; c.beginPath(); c.moveTo(hx2, hpy + 4); c.lineTo(fx2, fy2 - 3); c.stroke(); }
-          else { c.strokeStyle = PC.l; c.lineWidth = 17.6; c.lineCap = 'butt'; c.beginPath(); c.moveTo(L(hx2, fx2, 0.72), L(hpy, fy2, 0.72)); c.lineTo(L(hx2, fx2, 0.9), L(hpy, fy2, 0.9)); c.stroke(); c.lineCap = 'round'; }
+          else if (!wide) { c.strokeStyle = PC.l; c.lineWidth = 17.6; c.lineCap = 'butt'; c.beginPath(); c.moveTo(L(hx2, fx2, 0.72), L(hpy, fy2, 0.72)); c.lineTo(L(hx2, fx2, 0.9), L(hpy, fy2, 0.9)); c.stroke(); c.lineCap = 'round'; }
         } else { c.strokeStyle = gDark((hx2 + fx2) / 2, (hpy + fy2) / 2, 20); c.lineWidth = 19; c.stroke(); }
         if (STYLE.feet) drawShoe(STYLE.feet, STYLE.c.feet, fx2 + sd * L(2, 0, s), fy2 + L(1, 0, s), frx, fry, sd);
         else fillEll(fx2 + sd * L(2, 0, s), fy2 + L(1, 0, s), frx, fry, gDark(fx2, fy2, frx + 1));
@@ -605,13 +683,20 @@
     fillEll(hip * 0.6, shy + 3, brx + 6, 15, gDark(hip * 0.6, shy + 3, brx + 8));
     if (STYLE.legs) { var wy = bcy + bry * 0.36; c.fillStyle = STYLE.c.legs.m; c.fillRect(hip - brx - 3, wy, 2 * brx + 6, bry); c.fillStyle = STYLE.c.legs.d; c.fillRect(hip - brx - 3, wy, 2 * brx + 6, 3); }
     if (STYLE.body) drawTop(STYLE.body, STYLE.c.body, hip, bcy, brx, bry, shy);
+    if (STYLE.neck === 'bag') {                            // Umhängetasche: Gurt quer über die Brust
+      var BG = STYLE.c.neck; c.lineCap = 'butt';
+      c.beginPath(); c.moveTo(hip - brx, shy + 2); c.lineTo(hip + brx * 0.8, bcy + bry * 0.45); c.strokeStyle = INK; c.lineWidth = 7.4; c.stroke(); c.strokeStyle = BG.l; c.lineWidth = 4; c.stroke();
+      c.save(); c.translate(hip + 6, bcy + 2); c.rotate(0.62);
+      shape(function () { c.roundRect ? c.roundRect(-10, -6.5, 20, 13, 4) : c.rect(-10, -6.5, 20, 13); }, BG.m, INK, 2); c.fillStyle = BG.d; c.fillRect(-10, -1, 20, 2);
+      c.restore(); c.lineCap = 'round';
+    }
     c.restore();
     ell(hip, bcy, brx, bry); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
     if (s >= 0.5) legs();
     var SL = [hip * 0.6 - shx, shy], SR = [hip * 0.6 + shx, shy];
     if (!p.armFrontL) arm(-1, SL, p.handL, null);
     if (!p.armFrontR) arm(1, SR, p.handR, p.shoot);
-    if (STYLE.neck) drawNeck(STYLE.neck, hdx + (p.look || 0) * 2, hdy + 31 * hs, hs, STYLE.c.neck);
+    if (STYLE.neck && STYLE.neck !== 'bag') drawNeck(STYLE.neck, hdx + (p.look || 0) * 2, hdy + 31 * hs, hs, STYLE.c.neck);
     drawHead(p, hdx, hdy, hs);
     if (p.armFrontL) arm(-1, SL, p.handL, null);
     if (p.armFrontR) arm(1, SR, p.handR, p.shoot);
@@ -664,6 +749,7 @@
       p.lean = (dir * 0.05 + Math.sin(ph) * 0.05) * amp;
       p.look = dir * 0.8 * Math.min(1, u * 6, (1 - u) * 6 + 0.3);
       p.swL = [dir * 5 * Math.sin(ph) * amp, 0]; p.swR = [-dir * 5 * Math.sin(ph) * amp, 0];
+      p.walkT = t; p.walkDir = dir; p.walkAmp = amp;
     };
   }
   function dance(x, order) {
@@ -676,7 +762,7 @@
       }
       if (mv >= 4) {                                    // Schluss: Sprung mit Drehung
         var f = clamp01((bt - 16) / 2), fl = Math.cos(2 * Math.PI * f);
-        p.lift = Math.sin(Math.PI * f) * 30; p.sq = f > 0.9 ? 0.8 : -Math.sin(Math.PI * f) * 0.5;
+        p.lift = Math.sin(Math.PI * f) * (FLYER[STYLE.back] ? 62 : 30); p.sq = f > 0.9 ? 0.8 : -Math.sin(Math.PI * f) * 0.5;
         p.flip = Math.abs(fl) < 0.16 ? (fl < 0 ? -0.16 : 0.16) : fl;
         p.handL = [-46, -122]; p.handR = [46, -122];
         return;
@@ -694,7 +780,7 @@
   function roll(x0, dir) {
     return function (p, u) {
       var e = ease(u) * 0.35 + u * 0.65;
-      p.x = x0 + dir * ROLL * e; p.rot = dir * Math.PI * 2 * e; p.tuck = 1;
+      p.x = x0 + dir * ROLL * e; p.rot = dir * Math.PI * 2 * e; p.tuck = 1; p.rollU = u; p.rollDir = dir;
       p.lift = rollLift(p.rot); p.eyes = 'closed'; p.mouth = 'grin';
       for (var i = 0; i < 3; i++) fx({ k: 'line', x: p.x - dir * (44 + i * 12) - (dir > 0 ? 16 + i * 4 : 0), y: GROUND - 18 - i * 16, len: 16 + i * 4, a: Math.sin(Math.PI * u) * 0.5 });
     };
@@ -717,7 +803,7 @@
   function wave(x, sit) {
     return function (p, u, t) {
       var up = Math.min(1, u * 6, (1 - u) * 6), base = sit ? [31, -25] : [35, -42];
-      p.x = x; p.sit = sit; p.eyes = 'happy'; p.mouth = 'grin'; p.headTilt = 0.05 * up;
+      p.x = x; p.sit = sit; p.eyes = 'happy'; p.mouth = 'grin'; p.headTilt = 0.05 * up; p.waveUp = up; p.waveSit = sit;
       p.handR = [L(base[0], 46 + Math.sin(t * 12) * 7, up), L(base[1], sit ? -98 : -112, up)];
     };
   }
@@ -798,10 +884,55 @@
   // ---------- Bambus füttern ----------
   // Der Panda freut sich, läuft nach links zu einem Bambus, schnappt sich den frischen Trieb, isst ihn und läuft zurück.
   // Gezeichnet wird er dabei gespiegelt (Achse AX): dann passen Greifen und Essen genau wie beim Bambus rechts.
-  var AX = 222, FEAST = null, feastT = 0;
-  function feastProgram(x0, s0) {
+  var AX = 222, FEAST = null, feastT = 0, SMOKE_AT = PROG[0].steps[8].at;
+  function wp(lx, ly) { return [X_SIT + lx * SC, GROUND + ly * SC]; }     // Punkt am sitzenden Panda → Bild
+  // Straßen-Outfit: Bambus schnappen, mit dem Feuerzeug anzünden, ein paar Züge nehmen (Rauchwolken), wegschnippen
+  function smokeSteps(add) {
+    var LIT = function (b) { var h = L2([30, -44], [14, -60], b), ang = L(-0.9, -0.4, b); return { h: h, ang: ang, tip: [h[0] + 24 * Math.cos(ang), h[1] + 24 * Math.sin(ang)] }; };
+    function hold(p, s) { p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.handR = s.h; p.shoot = { len: 24, ang: s.ang }; }
+    add(1.6, function (p, u, t) {                          // anzünden
+      var s = LIT(ease(seg(u, 0, 0.25))), reach = ease(seg(u, 0.15, 0.4)) * (1 - ease(seg(u, 0.85, 1)));
+      hold(p, s); p.look = 0.5; p.lookY = -0.2; p.mouth = 'flat';
+      p.handL = L2([-31, -25], [s.tip[0] - 7, s.tip[1] + 14], reach); p.armFrontL = reach > 0.3;
+      var w = wp(s.tip[0] - 3, s.tip[1] + 5);
+      if (reach > 0.6) fx({ k: 'lighter', x: w[0], y: w[1], on: (t * 6) % 1 > 0.2, fl: Math.sin(t * 31) * 2 });
+      if (u > 0.55) { var e0 = wp(s.tip[0], s.tip[1]); fx({ k: 'ember', x: e0[0], y: e0[1], r: 2 + seg(u, 0.55, 0.9) * 1.6 }); }
+    });
+    add(5.2, function (p, u, t) {                          // ziehen und ausatmen
+      var cyc = 1.3, n = Math.floor(t / cyc), ph = t / cyc - n, inhale = ph > 0.1 && ph < 0.5, i;
+      var s = LIT(ph < 0.5 ? ease(seg(ph, 0, 0.12)) : 1 - ease(seg(ph, 0.5, 0.66)));
+      hold(p, s); p.look = 0.3; p.eyes = inhale ? 'closed' : 'open'; p.mouth = inhale ? 'flat' : ph < 0.86 ? 'o' : 'smile'; p.headTilt = inhale ? -0.04 : 0.04;
+      var tp = wp(s.tip[0], s.tip[1]), mo = wp(6, -64);
+      fx({ k: 'ember', x: tp[0], y: tp[1], r: inhale ? 3.7 + Math.sin(t * 20) * 0.6 : 2.5 });
+      for (i = 0; i < 2; i++) { var q = (t * 0.8 + i / 2) % 1; fx({ k: 'smoke', x: tp[0] + Math.sin(q * 5 + i) * 3, y: tp[1] - 4 - q * 30, r: 2 + q * 3.4, a: (1 - q) * 0.75 }); }
+      for (var k = 0; k <= n; k++) {
+        var age = t - (k + 0.56) * cyc;
+        if (age > 0 && age < 2.3) for (i = 0; i < 3; i++) fx({ k: 'smoke', x: mo[0] - 12 - age * (20 + i * 6), y: mo[1] - 4 - age * (22 + i * 10) + Math.sin(age * 4 + i) * 3, r: 6 + age * 9 + i * 2, a: 1 - age / 2.3 });
+      }
+    });
+    add(0.9, function (p, u) {                             // wegschnippen
+      var wind = ease(seg(u, 0, 0.35)), go = ease(seg(u, 0.35, 0.6));
+      p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.mouth = 'grin'; p.look = 0.8;
+      p.handR = L2(L2([30, -44], [18, -36], wind), [46, -80], go);
+      if (u < 0.45) p.shoot = { len: 24, ang: -0.9 - wind * 0.6 };
+      else { var v = (u - 0.45) / 0.55, h0 = wp(46, -80); fx({ k: 'stick', x: h0[0] + v * 120, y: h0[1] - 70 * v + 170 * v * v, ang: -0.8 + v * 10, a: 1 - v * v * v }); }
+    });
+    add(0.9, function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; p.headDy = Math.abs(Math.sin(t * 7)) * 2.2; });
+  }
+  function feastProgram(x0, s0, kind) {
     var st = [], sum = 0, info = {}, m0 = 2 * AX - x0, back = 2 * AX - X_MID;
     function add(d, fn) { st.push({ d: d, fn: fn, at: sum }); sum += d; }
+    if (kind === 'smoke') {
+      add(Math.max(0.9, Math.abs(X_SIT - m0) / 80), walk(m0, X_SIT));
+      add(0.6, function (p, u) { p.x = X_SIT; p.sit = ease(u); p.look = 0.8; });
+      info.snap = sum + 1.4 * 0.6;
+      add(1.4, S_GRAB);
+      smokeSteps(add);
+      add(0.8, stand(X_SIT));
+      add(Math.max(0.9, Math.abs(back - X_SIT) / 80), walk(X_SIT, back));
+      info.steps = st; info.total = sum;
+      return info;
+    }
     add(0.7, function (p, u) { p.x = m0; p.sit = s0 * (1 - ease(u)); p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * seg(u, 0.3, 1)) * 10; p.look = 0.8; });
     add(Math.max(0.7, Math.abs(X_SIT - m0) / 110), walk(m0, X_SIT));
     add(0.6, function (p, u) { p.x = X_SIT; p.sit = ease(u); p.look = 0.8; p.mouth = 'grin'; });
@@ -818,11 +949,12 @@
     info.steps = st; info.total = sum;
     return info;
   }
-  function startFeast() {
-    if (FEAST) return;
+  function startFeast(kind) {
+    if (FEAST) { if (kind === 'smoke' || FEAST.kind !== 'smoke') return; }   // Füttern geht vor
     var tc = animT % CYCLE, first = tc < PROG[0].total, info = first ? PROG[0] : PROG[1], p0 = poseAt(info, animT, first ? tc : tc - PROG[0].total);
-    FEAST = feastProgram(Math.max(60, Math.min(380, p0.x)), clamp01(p0.sit));
-    feastT = 0; animT = 0; react = null; lastIdx = -1;
+    FEAST = feastProgram(Math.max(60, Math.min(380, p0.x)), clamp01(p0.sit), kind);
+    FEAST.kind = kind || 'feed'; FEAST.resume = kind === 'smoke' ? animT : 0;
+    feastT = 0; react = null; lastIdx = -1;
   }
 
   var NUM = ['x', 'lift', 'sit', 'tuck', 'look', 'lookY', 'headTilt', 'headDy', 'hip', 'lean', 'drop', 'sq'];
@@ -865,6 +997,12 @@
       } else if (f.k === 'dust') { fillEll(f.x, f.y, f.r, f.r * 0.7, '#D9CDB8');
       } else if (f.k === 'line') { c.strokeStyle = '#CFC3AE'; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x + f.len, f.y); c.stroke();
       } else if (f.k === 'leaf') { leaf(f.x, f.y, f.r, 12, 3.2, G2, G3);
+      } else if (f.k === 'smoke') { fillEll(f.x, f.y, f.r, f.r * 0.86, '#D2CED3'); fillEll(f.x - f.r * 0.25, f.y - f.r * 0.25, f.r * 0.55, f.r * 0.5, '#ECE7DF');
+      } else if (f.k === 'ember') { fillEll(f.x, f.y, f.r, f.r, '#F0A04B'); fillEll(f.x, f.y, f.r * 0.5, f.r * 0.5, '#F9CD92');
+      } else if (f.k === 'stick') { shootShape(f.x, f.y, f.ang, 22, 5);
+      } else if (f.k === 'lighter') {
+        c.fillStyle = INK; c.fillRect(f.x - 3.8, f.y - 1, 7.6, 12); c.fillStyle = '#C9456A'; c.fillRect(f.x - 2.6, f.y + 0.2, 5.2, 9.6); c.fillStyle = '#AFABBB'; c.fillRect(f.x - 2.6, f.y + 0.2, 5.2, 2.4);
+        if (f.on) { shape(function () { c.moveTo(f.x - 3, f.y - 1); c.quadraticCurveTo(f.x, f.y - 15 - f.fl, f.x + 3, f.y - 1); c.closePath(); }, '#F0A04B'); shape(function () { c.moveTo(f.x - 1.5, f.y - 1); c.quadraticCurveTo(f.x, f.y - 8, f.x + 1.5, f.y - 1); c.closePath(); }, '#F9CD92'); }
       } else if (f.k === 'heart') {
         c.save(); c.translate(f.x, f.y); c.scale(f.s, f.s); c.fillStyle = '#E0577A';
         c.beginPath(); c.moveTo(0, 7); c.bezierCurveTo(-13, -2, -7, -12, 0, -5); c.bezierCurveTo(7, -12, 13, -2, 0, 7); c.fill();
@@ -972,6 +1110,7 @@
     var ft = feastT, info = FEAST; AT = ft;
     FX = [];
     var p = poseAt(info, ft, ft);
+    styleMoves(p);
     p.blink = (ft % 3.4) < 0.13;
     var sprout = ft < info.snap ? ease(seg(ft, 0.1, 0.8)) : 0, mx = 2 * AX - p.x;
     c.clearRect(0, 0, W, H);                              // 1. Bambus und Boden, dazu der frische Trieb links
@@ -991,6 +1130,33 @@
     vctx.clearRect(0, 0, view.width, view.height);
     vctx.drawImage(low, 0, 0, view.width, view.height);
   }
+  // Je nach Outfit bewegt sich der Panda anders:
+  // mit Flügeln oder Jetpack fliegt er hoch und macht einen Salto (statt der Rolle am Boden),
+  // im Straßen-Outfit (Sturmhaube, Tech-/Pufferjacke, Weste, Cargohose) läuft er lässig mit langsamen, wiegenden Schritten.
+  function isRoad() { return STYLE.hat === 'balaclava' || STYLE.body === 'tech' || STYLE.body === 'puffer' || STYLE.body === 'vest' || STYLE.legs === 'cargo'; }
+  function isFancy() { return STYLE.body === 'suit' || STYLE.hat === 'tophat' || STYLE.eyes === 'mono' || STYLE.neck === 'bow'; }
+  function isCute() { return STYLE.hat === 'catears' || STYLE.hat === 'bunny' || STYLE.hat === 'ribbon' || STYLE.hat === 'flower' || STYLE.fx === 'hearts' || STYLE.back === 'butterfly'; }
+  function styleMoves(p) {
+    FLYING = 0;
+    if (p.rollU != null && FLYER[STYLE.back]) {
+      var u = p.rollU; FLYING = 1;
+      p.tuck = 0; p.sit = 0; p.drop = 0; p.sq = 0;
+      p.lift = Math.sin(Math.PI * u) * 86; p.rot = p.rollDir * Math.PI * 2 * ease(seg(u, 0.28, 0.74));
+      p.eyes = 'happy'; p.mouth = 'grin'; p.handL = [-47, -102]; p.handR = [47, -102]; p.footL = [-3, 0]; p.footR = [3, 0];
+    } else if (p.waveUp != null && !p.waveSit && isFancy()) {   // schick: tiefe Verbeugung statt Winken
+      var bw = p.waveUp;
+      p.drop = bw * 9; p.headDy = bw * 12; p.headTilt = 0; p.eyes = bw > 0.5 ? 'closed' : 'open'; p.mouth = 'smile';
+      p.handR = L2([35, -42], [6, -44], bw); p.handL = L2([-35, -42], [-40, -30], bw); p.armFrontR = bw > 0.5;
+    } else if (p.walkT != null && !isRoad() && isCute()) {      // süß: hüpfender Gang
+      p.lift = Math.abs(Math.sin(p.walkT * 7)) * 10 * p.walkAmp; p.eyes = 'happy';
+    } else if (p.walkT != null && isRoad()) {
+      var ph = p.walkT * 6.1, a = p.walkAmp, d = p.walkDir, sw = Math.sin(ph);
+      p.footL = [d * 5 * Math.cos(ph) * a, -Math.max(0, sw) * 5 * a]; p.footR = [-d * 5 * Math.cos(ph) * a, -Math.max(0, -sw) * 5 * a];
+      p.lift = Math.abs(sw) * 1.5 * a; p.hip = sw * 8 * a; p.lean = (-d * 0.08 + sw * 0.07) * a;
+      p.headTilt = sw * 0.08 * a; p.headDy = Math.abs(sw) * 2.2 * a; p.look = d * 0.6;
+      p.handL = [-35 + p.hip * 0.5 + d * 12 * sw * a, -40 + Math.abs(sw) * 4 * a]; p.handR = [35 + p.hip * 0.5 - d * 12 * sw * a, -40 + Math.abs(sw) * 4 * a];
+    }
+  }
   function frame(T, now) {
     if (FEAST) { feastFrame(now); return; }
     var tc = T % CYCLE, first = tc < PROG[0].total, info = first ? PROG[0] : PROG[1], tl = first ? tc : tc - PROG[0].total;
@@ -998,6 +1164,7 @@
     FX = [];
     var p = poseAt(info, T, tl);
     p.blink = (T % 3.4) < 0.13 || (T % 5.3) < 0.1;
+    styleMoves(p);
     reactTo(p, now);
     var shootA = tl < info.snap ? 1 : ease(seg(tl, info.total - 3, info.total - 0.6));
     c.clearRect(0, 0, W, H);                              // 1. Bambus und Boden
@@ -1030,8 +1197,12 @@
     if (idx !== lastIdx) {
       // nur weiterzählen, solange er läuft und nicht gerade auf ein Antippen reagiert: so springt er nach einer Pause nie
       var dt = lastIdx >= 0 ? Math.min(3, idx - lastIdx) / FPS : 0;
-      if (FEAST) { feastT += dt; if (feastT >= FEAST.total) { FEAST = null; animT = 0; } }
-      else if (!holding) animT += dt;
+      if (FEAST) { feastT += dt; if (feastT >= FEAST.total) { animT = FEAST.resume; FEAST = null; } }
+      else if (!holding) {
+        var b0 = animT % CYCLE; animT += dt;
+        // Straßen-Outfit: einmal pro Runde geht er nach links und raucht einen Bambus
+        if (dt > 0 && !reduce && b0 < SMOKE_AT && animT % CYCLE >= SMOKE_AT && isRoad()) startFeast('smoke');
+      }
       lastIdx = idx;
       frame(reduce ? PROG[0].snap + 2.2 : animT, idx / FPS);
     }
@@ -1164,7 +1335,7 @@
       if (g.el) show(g.el, g.bare);
     },
     feast: function () { if (worker) post({ t: 'feast' }); else { startFeast(); wake(); } },
-    _feast: function (t) { FEAST = null; startFeast(); feastT = t; run(false); resize(); frame(0, 1e9); },
+    _feast: function (t, kind) { FEAST = null; startFeast(kind); feastT = t; run(false); resize(); frame(0, 1e9); },
     // Nur das Gesicht als Pixelbild (für die Symbole im Spiel). Liefert PNG als data-URL und die Größe.
     _face: function (o, fs) {
       o = o || {}; fs = fs || 0.9;

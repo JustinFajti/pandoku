@@ -136,18 +136,18 @@ function call(handler, body) {
     const back = L.fromSnapshot('x', { snap, sig: L.sign('x', snap) }); assert.equal(back.boostUntil, a.boostUntil); }
   // Panda-Style: kaufen, anziehen nur mit Gekauftem, im Snapshot erhalten
   { const u = L.newUser('Style'); u.coins = 700;
-    assert.equal(L.applyEvent(u, { t: 'look', look: 'w|crown||' }), true); assert.equal(u.look, 'w||||||||', 'Krone nicht gekauft');
+    assert.equal(L.applyEvent(u, { t: 'look', look: 'w|crown||' }), true); assert.equal(u.look, 'w||||||||||', 'Krone nicht gekauft');
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:crown' }), false, 'zu teuer');
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:cap' }), true); assert.equal(u.coins, 400);
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:cap' }), false, 'schon gekauft');
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'cos:sun' }), true);
-    assert.equal(L.applyEvent(u, { t: 'look', look: 'w|cap|sun|' }), true); assert.equal(u.look, 'w|cap:teal|sun:black||||||');
-    assert.equal(L.applyEvent(u, { t: 'look', look: 'm|sun|cap|' }), true); assert.equal(u.look, 'm||||||||', 'falscher Platz');
+    assert.equal(L.applyEvent(u, { t: 'look', look: 'w|cap|sun|' }), true); assert.equal(u.look, 'w|cap:teal|sun:black||||||||');
+    assert.equal(L.applyEvent(u, { t: 'look', look: 'm|sun|cap|' }), true); assert.equal(u.look, 'm||||||||||', 'falscher Platz');
     L.applyEvent(u, { t: 'look', look: 'w|cap|sun|' });
     const snap = L.snapshot(u); assert.equal(snap.v, 7);
-    const back = L.fromSnapshot('y', { snap, sig: L.sign('y', snap) }); assert.equal(back.look, 'w|cap:teal|sun:black||||||');
-    L.applyEvent(u, { t: 'look', look: 'w|cap:blue|sun:xx||suit:black||' }); assert.equal(u.look, 'w|cap:blue|sun:black||||||', 'Farbe frei wählbar, Sakko nicht gekauft'); assert.ok(back.cos.includes(',cap,'));
-    assert.ok(JSON.parse(L.statsOf(u)).l === 'w|cap:blue|sun:black||||||'); }
+    const back = L.fromSnapshot('y', { snap, sig: L.sign('y', snap) }); assert.equal(back.look, 'w|cap:teal|sun:black||||||||');
+    L.applyEvent(u, { t: 'look', look: 'w|cap:blue|sun:xx||suit:black||' }); assert.equal(u.look, 'w|cap:blue|sun:black||||||||', 'Farbe frei wählbar, Sakko nicht gekauft'); assert.ok(back.cos.includes(',cap,'));
+    assert.ok(JSON.parse(L.statsOf(u)).l === 'w|cap:blue|sun:black||||||||'); }
   // Austragen über die Einstellungen; ältere Kopien (vor v7) gelten als eingetragen
   { const u = L.newUser('Raus'); assert.equal(L.listed(u), false); L.applyEvent(u, { t: 'board', on: true }); assert.equal(L.listed(u), true);
     L.applyEvent(u, { t: 'board', on: false }); assert.equal(L.listed(u), false);

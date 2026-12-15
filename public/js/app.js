@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 53 wird zu 0.5.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 53;
+  // Spielversion: Build 56 wird zu 0.5.6, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 56;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -63,7 +63,7 @@
     return { id: id, name: name || 'Panda' + (1000 + Math.floor(Math.random() * 9000)), level: 1, coins: RULES.startCoins,
       jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null,
       streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0,
-      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm||||||||', lb: false };
+      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm||||||||||', lb: false };
   }
   var accounts = store.get('pandoku.accounts', []);
   var S = null;
@@ -459,7 +459,7 @@
     var row = document.createElement('div');
     row.className = 'lb-row' + (me ? ' me' : '') + (far ? ' far' : '');
     var i = document.createElement('i'); i.textContent = far ? '#' + rank : rank;
-    var av = document.createElement('img'); av.className = 'lb-av'; av.alt = ''; av.src = avatarUrl(me ? S.look : (info && info.look) || 'm||||||||');
+    var av = document.createElement('img'); av.className = 'lb-av'; av.alt = ''; av.src = avatarUrl(me ? S.look : (info && info.look) || 'm||||||||||');
     var s = document.createElement('span'); s.textContent = name;
     var b = document.createElement('b'); b.textContent = 'Level ' + level;
     row.appendChild(i); row.appendChild(av); row.appendChild(s); row.appendChild(b);
@@ -511,7 +511,7 @@
   }
 
   // Spielerprofil aus der Bestenliste: Level, Spielzeit, gelöste Level, Serie, Erfolge
-  var plStyle = 'm||||||||';
+  var plStyle = 'm||||||||||';
   $('#pl-mascot').addEventListener('click', function () { if (window.PandokuMascot) PandokuMascot.tap(); });
   new MutationObserver(function () {
     if ($('#m-player').hidden && window.PandokuMascot && PandokuMascot.unguest) { PandokuMascot.__g = true; PandokuMascot.unguest(); PandokuMascot.__g = false; }
@@ -520,7 +520,7 @@
     var d = me ? { solved: S.solved, time: S.playtime, streak: S.bestStreak, ach: E.achievementCount(S), iq: S.bestIQ }
       : { solved: t.solved || 0, time: t.time || 0, streak: t.streak || 0, ach: t.ach || 0, iq: t.iq || 0 };
     $('#pl-name').textContent = name;
-    plStyle = me ? S.look : (t && t.look) || 'm||||||||';
+    plStyle = me ? S.look : (t && t.look) || 'm||||||||||';
     $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + 'Platz ' + rank;
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
@@ -956,7 +956,7 @@
   }
 
   // ---------- Panda-Style: Aussehen, Bildchen, Anpassen mit Anprobieren ----------
-  var SLOT_NAMES = { hat: 'Kopf', eyes: 'Brille', neck: 'Hals', body: 'Oberteil', legs: 'Hose', feet: 'Schuhe', back: 'Rücken', fx: 'Effekt' };
+  var SLOT_NAMES = { hat: 'Kopf', eyes: 'Brille', neck: 'Hals', body: 'Oberteil', legs: 'Hose', feet: 'Schuhe', back: 'Rücken', fx: 'Effekt', hand: 'Hände', wrist: 'Uhr' };
   function isFaceSlot(k) { return k === 'hat' || k === 'eyes' || k === 'neck'; }
   var avCache = {};
   // Bild eines Pandas: kind 'face' (Profilbild) oder 'body' (ganzer Panda)
@@ -982,12 +982,19 @@
   var styleSent = null;
   function applyStyle() {
     if (!S) return;
-    if (styleSent !== S.look && window.PandokuMascot && PandokuMascot.setStyle) { styleSent = S.look; PandokuMascot.setStyle(S.look || 'm||||||||'); }
+    if (styleSent !== S.look && window.PandokuMascot && PandokuMascot.setStyle) { styleSent = S.look; PandokuMascot.setStyle(S.look || 'm||||||||||'); }
     var u = avatarUrl(S.look);
     ['#h-avatar', '#acc-avatar', '#hs-avatar'].forEach(function (sel) { var el = $(sel); if (el && el.getAttribute('src') !== u) el.src = u; });
   }
   // Anprobieren: pro Platz ein noch nicht gekauftes Teil ('id:farbe'). Mehrere gleichzeitig, gekauft wird alles zusammen.
   var tryOn = {}, lookTab = 'hat';
+  var OUTFITS = [
+    { name: 'Roadman', parts: { hat: 'balaclava:black', body: 'tech:black', legs: 'cargo:black', feet: 'runner:black', neck: 'bag:black', hand: 'gloves:black' } },
+    { name: 'Gentleman', parts: { hat: 'tophat:black', eyes: 'mono:orange', neck: 'bow:pink', body: 'suit:black', legs: 'suitpants:black', feet: 'dress:black' } },
+    { name: 'Engel', parts: { back: 'angel:white', fx: 'halo:orange', body: 'hoodie:white' } },
+    { name: 'Teufel', parts: { hat: 'horns:pink', back: 'dragon:pink', fx: 'fire:orange' } },
+    { name: 'Winter', parts: { hat: 'beanie:blue', neck: 'scarf:pink', body: 'puffer:blue', legs: 'jeans:blue', feet: 'boots:orange', hand: 'gloves:pink', fx: 'snow:blue' } }
+  ];
   function previewLook() { var o = lookParts(); Object.keys(tryOn).forEach(function (k) { o[k] = tryOn[k]; }); return o; }
   function cartItems() { return E.SLOTS.filter(function (k) { return tryOn[k]; }).map(function (k) { return E.COS[idOf(tryOn[k])]; }); }
   function cartTotal() { return cartItems().reduce(function (n, it) { return n + it.price; }, 0); }
@@ -998,12 +1005,19 @@
       if (!box.firstChild) {
         box.innerHTML = '<div class="look-stage"><img class="look-big av-img" alt="Dein Panda"></div>' +
           '<div class="seg seg2" role="radiogroup" aria-label="Panda"><button role="radio" data-g="m">Panda</button><button role="radio" data-g="w">Pandadame</button></div>' +
+          '<div class="outfits"><span>Outfit-Ideen</span>' + OUTFITS.map(function (of, n) { return '<button data-outfit="' + n + '">' + of.name + '</button>'; }).join('') + '</div>' +
           '<div class="slot-tabs" role="tablist">' + E.SLOTS.map(function (k) { return '<button role="tab" data-slot="' + k + '">' + SLOT_NAMES[k] + '</button>'; }).join('') + '</div>' +
           '<div class="color-row"></div><div class="item-grid"></div>' +
           '<div class="buy-bar" hidden><div class="buy-info"><b></b><span></span></div><button class="btn soft" data-act="clear">Leeren</button><button class="btn primary" data-act="buy"></button></div>';
         $$('[data-g]', box).forEach(function (b) { b.addEventListener('click', function () { var o = lookParts(); o.g = b.getAttribute('data-g'); setLook(o); renderLook(); }); });
         $$('[data-slot]', box).forEach(function (b) { b.addEventListener('click', function () { lookTab = b.getAttribute('data-slot'); renderLook(); }); });
         box.querySelector('[data-act="clear"]').addEventListener('click', function () { tryOn = {}; renderLook(); });
+        $$('[data-outfit]', box).forEach(function (b) { b.addEventListener('click', function () {
+          // ganzes Outfit: Gekauftes wird angezogen, der Rest kommt in die Anprobe
+          var of = OUTFITS[+b.getAttribute('data-outfit')], o = lookParts();
+          Object.keys(of.parts).forEach(function (k) { var v = of.parts[k]; if (E.owns(S, idOf(v))) { o[k] = v; delete tryOn[k]; } else tryOn[k] = v; });
+          setLook(o); renderLook();
+        }); });
         box.querySelector('[data-act="buy"]').addEventListener('click', askBuy);
       }
       var img = box.querySelector('.look-big'); if (img.getAttribute('src') !== pv) img.src = pv;
@@ -1136,11 +1150,11 @@
     var b = $('#b-bamboo');
     // Erst nachfragen (ein Bambus kostet 300 Coins), beim zweiten Tippen wird gefüttert
     if (!b.classList.contains('armed')) {
-      b.classList.add('armed'); $('#bamboo-txt').textContent = 'Füttern?';
-      clearTimeout(bambooArm); bambooArm = setTimeout(function () { b.classList.remove('armed'); $('#bamboo-txt').textContent = ''; }, 3200);
+      b.classList.add('armed'); $('#bamboo-txt').textContent = 'Sicher?';
+      clearTimeout(bambooArm); bambooArm = setTimeout(function () { b.classList.remove('armed'); $('#bamboo-txt').textContent = 'Füttern'; }, 3200);
       return;
     }
-    clearTimeout(bambooArm); b.classList.remove('armed'); $('#bamboo-txt').textContent = '';
+    clearTimeout(bambooArm); b.classList.remove('armed'); $('#bamboo-txt').textContent = 'Füttern';
     var at = Date.now(), had = boostLeft() > 0;
     if (!E.useBamboo(S, at)) return;
     enqueue({ t: 'use', item: 'bamboo', at: at });
