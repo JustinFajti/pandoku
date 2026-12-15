@@ -803,3 +803,13 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .cf-list svg { width: 16px; height: 16px; }
 .cf-list .total { border-top: 1px solid var(--sep); padding-top: 8px; font-size: 17px; font-weight: 800; }
 #m-confirm { z-index: 46; }
+/* Teil am ganzen Panda ansehen */
+.look-stage .look-big, .look-card.big .look-big { aspect-ratio: 132 / 118; height: 184px; }
+.ltile .peek { position: relative; display: block; line-height: 0; border-radius: 12px; }
+.ltile .peek i { position: absolute; right: -6px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; background: var(--card); box-shadow: var(--lift); display: flex; align-items: center; justify-content: center; color: var(--mute); }
+.ltile .peek i svg { width: 13px; height: 13px; }
+.peek-stage { height: 270px; }
+.peek-stage .look-big { height: 258px; }
+.pk-info { display: inline-flex; align-items: center; gap: 4px; }
+.pk-info svg { width: 15px; height: 15px; }
+#m-peek { z-index: 46; }

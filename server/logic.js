@@ -11,7 +11,7 @@ function cleanName(name) { return E.cleanName(name) || 'Panda'; }
 function newUser(name) {
   const now = Date.now();
   return { v: 1, name: cleanName(name), level: 1, coins: E.RULES.startCoins, jokers: E.RULES.startJokers, hints: E.RULES.startHints, skips: E.RULES.startSkips,
-    extra: 0, bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm||||||', lb: false, solved: 0, skipped: 0, points: 0, bestIQ: 0, created: now, updated: now, reached: now, playAt: now, ach: '', ...E.stats({}) };
+    extra: 0, bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm||||||||', lb: false, solved: 0, skipped: 0, points: 0, bestIQ: 0, created: now, updated: now, reached: now, playAt: now, ach: '', ...E.stats({}) };
 }
 // In der Bestenliste? Neue Konten erst, wenn sie sich eintragen. Ältere Konten (ohne Angabe) bleiben drin.
 const listed = (u) => u.lb !== false && u.lb !== 0;
@@ -204,11 +204,11 @@ async function canonLevel(store, level) {
 }
 const sameSol = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
 
-const statsOf = (u) => JSON.stringify({ s: u.solved || 0, t: u.playtime || 0, b: u.bestStreak || 0, a: E.achievementCount(u), iq: u.bestIQ || 0, l: u.look || 'm||||||' });
+const statsOf = (u) => JSON.stringify({ s: u.solved || 0, t: u.playtime || 0, b: u.bestStreak || 0, a: E.achievementCount(u), iq: u.bestIQ || 0, l: u.look || 'm||||||||' });
 
 const scoreOf = (u) => u.level + (1 - Math.min(u.reached || u.created, 3.9e12) / 4e12);
 const publicState = (u) => Object.assign({ ach: u.ach || '', name: u.name, level: u.level, coins: u.coins, jokers: u.jokers, hints: u.hints, skips: u.skips || 0, extra: u.extra,
-  bamboo: u.bamboo || 0, boostUntil: u.boostUntil || 0, boostFrom: u.boostFrom || 0, cos: u.cos || ',', look: u.look || 'm||||||', lb: listed(u), solved: u.solved, skipped: u.skipped, points: u.points, bestIQ: u.bestIQ }, E.stats(u));
+  bamboo: u.bamboo || 0, boostUntil: u.boostUntil || 0, boostFrom: u.boostFrom || 0, cos: u.cos || ',', look: u.look || 'm||||||||', lb: listed(u), solved: u.solved, skipped: u.skipped, points: u.points, bestIQ: u.bestIQ }, E.stats(u));
 
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;

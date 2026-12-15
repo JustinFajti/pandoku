@@ -151,10 +151,12 @@
     C('tee', 'body', 'T-Shirt', 250, 'teal'), C('hoodie', 'body', 'Hoodie', 400, 'purple'), C('winter', 'body', 'Winter-Hoodie', 500, 'blue'),
     C('vest', 'body', 'Panzerweste', 700, 'black'), C('suit', 'body', 'Sakko', 900, 'black'),
     C('jogger', 'legs', 'Jogginghose', 300, 'black'), C('jeans', 'legs', 'Jeans', 300, 'blue'), C('suitpants', 'legs', 'Anzughose', 600, 'black'),
+    C('cape', 'back', 'Umhang', 2500, 'pink'), C('angel', 'back', 'Engelsflügel', 5000, 'white'), C('jetpack', 'back', 'Jetpack', 7500, 'white'), C('dragon', 'back', 'Drachenflügel', 10000, 'purple'),
+    C('sparkle', 'fx', 'Glitzer', 3000, 'orange'), C('halo', 'fx', 'Heiligenschein', 5000, 'orange'), C('fire', 'fx', 'Feuer-Aura', 10000, 'orange'), C('legend', 'fx', 'Legenden-Aura', 100000, 'orange'),
     C('sneaker', 'feet', 'Sneaker', 300, 'white'), C('boots', 'feet', 'Stiefel', 350, 'orange'), C('dress', 'feet', 'Anzugschuhe', 500, 'black')
   ];
   var COS = {}; COSMETICS.forEach(function (x) { COS[x.id] = x; });
-  var SLOTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet'];
+  var SLOTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet', 'back', 'fx'];
   // Farben: jedes gekaufte Teil lässt sich kostenlos umfärben
   var COLORS = [{ id: 'black', name: 'Schwarz', hex: '#2D2942' }, { id: 'white', name: 'Weiß', hex: '#ECE7DF' }, { id: 'pink', name: 'Rosa', hex: '#E0577A' },
     { id: 'orange', name: 'Orange', hex: '#F0A04B' }, { id: 'green', name: 'Grün', hex: '#478F3F' }, { id: 'teal', name: 'Türkis', hex: '#4FB3A9' },

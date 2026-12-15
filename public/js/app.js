@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 52 wird zu 0.5.2, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 52;
+  // Spielversion: Build 53 wird zu 0.5.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 53;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -63,7 +63,7 @@
     return { id: id, name: name || 'Panda' + (1000 + Math.floor(Math.random() * 9000)), level: 1, coins: RULES.startCoins,
       jokers: RULES.startJokers, hints: RULES.startHints, skips: RULES.startSkips, extra: 0, points: 0, solved: 0, bestIQ: 0, queue: [], cur: null, known: false, rank: null,
       streak: 0, bestStreak: 0, cleanRun: 0, bestClean: 0, cleanTotal: 0, bosses: 0, extremeNoAid: 0, maxN: 0, playtime: 0, maxCoins: 0,
-      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm||||||', lb: false };
+      noAid: 0, hardDone: 0, hintsUsed: 0, days: 0, lastDay: 0, ach: '', achSeen: '', bamboo: 0, boostUntil: 0, boostFrom: 0, cos: ',', look: 'm||||||||', lb: false };
   }
   var accounts = store.get('pandoku.accounts', []);
   var S = null;
@@ -459,7 +459,7 @@
     var row = document.createElement('div');
     row.className = 'lb-row' + (me ? ' me' : '') + (far ? ' far' : '');
     var i = document.createElement('i'); i.textContent = far ? '#' + rank : rank;
-    var av = document.createElement('img'); av.className = 'lb-av'; av.alt = ''; av.src = avatarUrl(me ? S.look : (info && info.look) || 'm||||||');
+    var av = document.createElement('img'); av.className = 'lb-av'; av.alt = ''; av.src = avatarUrl(me ? S.look : (info && info.look) || 'm||||||||');
     var s = document.createElement('span'); s.textContent = name;
     var b = document.createElement('b'); b.textContent = 'Level ' + level;
     row.appendChild(i); row.appendChild(av); row.appendChild(s); row.appendChild(b);
@@ -511,7 +511,7 @@
   }
 
   // Spielerprofil aus der Bestenliste: Level, Spielzeit, gelöste Level, Serie, Erfolge
-  var plStyle = 'm||||||';
+  var plStyle = 'm||||||||';
   $('#pl-mascot').addEventListener('click', function () { if (window.PandokuMascot) PandokuMascot.tap(); });
   new MutationObserver(function () {
     if ($('#m-player').hidden && window.PandokuMascot && PandokuMascot.unguest) { PandokuMascot.__g = true; PandokuMascot.unguest(); PandokuMascot.__g = false; }
@@ -520,7 +520,7 @@
     var d = me ? { solved: S.solved, time: S.playtime, streak: S.bestStreak, ach: E.achievementCount(S), iq: S.bestIQ }
       : { solved: t.solved || 0, time: t.time || 0, streak: t.streak || 0, ach: t.ach || 0, iq: t.iq || 0 };
     $('#pl-name').textContent = name;
-    plStyle = me ? S.look : (t && t.look) || 'm||||||';
+    plStyle = me ? S.look : (t && t.look) || 'm||||||||';
     $('#pl-rank').textContent = (me ? 'Das bist du · ' : '') + 'Platz ' + rank;
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
@@ -956,7 +956,8 @@
   }
 
   // ---------- Panda-Style: Aussehen, Bildchen, Anpassen mit Anprobieren ----------
-  var SLOT_NAMES = { hat: 'Kopf', eyes: 'Brille', neck: 'Hals', body: 'Oberteil', legs: 'Hose', feet: 'Schuhe' };
+  var SLOT_NAMES = { hat: 'Kopf', eyes: 'Brille', neck: 'Hals', body: 'Oberteil', legs: 'Hose', feet: 'Schuhe', back: 'Rücken', fx: 'Effekt' };
+  function isFaceSlot(k) { return k === 'hat' || k === 'eyes' || k === 'neck'; }
   var avCache = {};
   // Bild eines Pandas: kind 'face' (Profilbild) oder 'body' (ganzer Panda)
   function pandaUrl(style, kind) {
@@ -981,7 +982,7 @@
   var styleSent = null;
   function applyStyle() {
     if (!S) return;
-    if (styleSent !== S.look && window.PandokuMascot && PandokuMascot.setStyle) { styleSent = S.look; PandokuMascot.setStyle(S.look || 'm||||||'); }
+    if (styleSent !== S.look && window.PandokuMascot && PandokuMascot.setStyle) { styleSent = S.look; PandokuMascot.setStyle(S.look || 'm||||||||'); }
     var u = avatarUrl(S.look);
     ['#h-avatar', '#acc-avatar', '#hs-avatar'].forEach(function (sel) { var el = $(sel); if (el && el.getAttribute('src') !== u) el.src = u; });
   }
@@ -1028,9 +1029,11 @@
       [{ id: '', name: 'Ohne' }].concat(E.COSMETICS.filter(function (c) { return c.slot === slot; })).forEach(function (c) {
         var have = !c.id || E.owns(S, c.id), trying = !!c.id && idOf(tryOn[slot]) === c.id, worn = !tryOn[slot] && idOf(L[slot]) === c.id;
         var t = document.createElement('button'); t.className = 'ltile' + (trying || worn ? ' on' : '') + (trying ? ' try' : '');
-        var th = document.createElement('img'); th.className = 'av-img'; th.alt = ''; t.appendChild(th);
+        var pk = document.createElement('span'); pk.className = 'peek'; pk.setAttribute('role', 'button'); pk.setAttribute('aria-label', c.name + ' am ganzen Panda ansehen');
+        var th = document.createElement('img'); th.className = 'av-img'; th.alt = ''; pk.appendChild(th); pk.insertAdjacentHTML('beforeend', '<i>' + icon('i-eye') + '</i>'); t.appendChild(pk);
+        if (c.id) pk.addEventListener('click', function (e) { e.stopPropagation(); openPeek(c, slot, have, trying || worn, function () { t.click(); }); });
         var one = { g: L.g }; if (c.id) one[slot] = c.id + ':' + (curId === c.id ? colOf(cur) : c.col);
-        queuePreview(th, lookStr(one), slot === 'body' || slot === 'legs' || slot === 'feet' ? 'body' : 'face');
+        queuePreview(th, lookStr(one), isFaceSlot(slot) ? 'face' : 'body');
         var nm = document.createElement('b'); nm.textContent = c.name; t.appendChild(nm);
         var st = document.createElement('small');
         if (trying) st.textContent = 'Anprobiert · ' + fmt(c.price);
@@ -1054,6 +1057,16 @@
         var bb = bar.querySelector('[data-act="buy"]'); bb.textContent = 'Kaufen'; bb.disabled = S.coins < total;
       }
     });
+  }
+  // Kleines Fenster: das Teil am ganzen Panda ansehen, dann direkt zurück oder anprobieren
+  var peekDo = null;
+  function openPeek(c, slot, have, active, act) {
+    var o = previewLook(); o[slot] = c.id + ':' + (idOf(o[slot]) === c.id ? colOf(o[slot]) : c.col);
+    $('#pk-img').src = pandaUrl(lookStr(o), 'body');
+    $('#pk-name').textContent = c.name;
+    $('#pk-info').innerHTML = have ? 'Gekauft' : icon('i-coin') + fmt(c.price);
+    var b = $('#pk-do'); b.hidden = !!active; b.textContent = have ? 'Anziehen' : 'Anprobieren';
+    peekDo = act; openModal('m-peek');
   }
   function openStyle() { tryOn = {}; lookTab = 'hat'; openModal('m-style'); renderLook(); $('#m-style .sheet').scrollTop = 0; }
   // Kaufen: erst nachfragen, mit Liste und Summe
@@ -1910,7 +1923,10 @@
     list.forEach(function (r) {
       var m = r.target;
       if (!m.hidden) return;
-      $$('.modal[data-resume="' + m.id + '"]').forEach(function (u) { u.removeAttribute('data-resume'); u.hidden = false; });
+      if (!m.id || !m.classList.contains('modal')) return;
+      var back = $$('.modal[data-resume="' + m.id + '"]');
+      back.forEach(function (u) { u.removeAttribute('data-resume'); u.hidden = false; });
+      if (back.length) renderLook();
     });
   }).observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
   // Nach unten wischen schließt ein Sheet; Griff oben zeigt, dass das geht
@@ -1956,6 +1972,7 @@
   $$('#shop-tabs button').forEach(function (b) { b.addEventListener('click', function () { setShopTab(b.getAttribute('data-tab')); }); });
   $('#b-home-style').addEventListener('click', openStyle);
   $('#cf-yes').addEventListener('click', buyCart);
+  $('#pk-do').addEventListener('click', function () { $('#m-peek').hidden = true; if (peekDo) peekDo(); peekDo = null; });
   // Lange auf den Panda drücken: „Dein Panda“ öffnet sich (ein kurzes Antippen bleibt Antippen)
   (function () {
     var t = 0, x0 = 0, y0 = 0, m = $('#mascot');

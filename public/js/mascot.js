@@ -197,7 +197,8 @@
     teal: { d: '#2D857C', m: '#4FB3A9', l: '#93D9D1' }, green: { d: '#2F6B34', m: '#478F3F', l: '#9AD67C' }, blue: { d: '#22408A', m: '#3F6FD8', l: '#9DBBF2' },
     black: { d: '#1E1A2E', m: '#2D2942', l: '#5D5978' }, white: { d: '#AFABBB', m: '#ECE7DF', l: '#FFFDF6' }
   };
-  var PARTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet'], SLEEVED = { hoodie: 1, winter: 1, suit: 1 };
+  var PARTS = ['hat', 'eyes', 'neck', 'body', 'legs', 'feet', 'back', 'fx'], AT = 0,   // AT: Zeit für bewegte Teile (Flügel, Flammen …)
+    HAT_TOP = { tophat: -68, crown: -57, beanie: -50, catphones: -56, straw: -46, cap: -42, phones: -47, headset: -47 }, SLEEVED = { hoodie: 1, winter: 1, suit: 1 };
   function parseStyle(str) {
     var a = String(str || '').split('|'), o = { g: a[0] === 'w' ? 'w' : 'm', c: {} };
     PARTS.forEach(function (k, i) { var v = String(a[i + 1] || '').split(':'); o[k] = v[0] || ''; o.c[k] = COLS[v[1]] || COLS.black; o.c[k].id = v[1] || 'black'; });
@@ -375,6 +376,83 @@
       c.fillStyle = WH; c.fillRect(hip + 11, bcy - 9, 7, 3);
     }
   }
+  function star4(x, y, r, col) { shape(function () { c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); }, col); }
+  // Rücken (Flügel, Umhang, Jetpack) und Effekte hinter dem Panda. Alles bewegt sich mit AT.
+  function drawBehind(hip, shx, shy, brx, bcy) {
+    var kind = STYLE.back, C = STYLE.c.back, sd, i;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (STYLE.fx === 'legend') {                           // Legenden-Aura: Strahlen, die sich langsam drehen und pulsieren
+      var F = STYLE.c.fx, pul = 1 + Math.sin(AT * 2.4) * 0.07;
+      for (i = 0; i < 12; i++) {
+        var a = AT * 0.35 + i * 0.5236, r = (i % 2 ? 66 : 86) * pul;
+        c.globalAlpha = i % 2 ? 0.45 : 0.7;
+        shape(function () { c.moveTo(hip, -56); c.lineTo(hip + Math.cos(a - 0.13) * r, -56 + Math.sin(a - 0.13) * r); c.lineTo(hip + Math.cos(a + 0.13) * r, -56 + Math.sin(a + 0.13) * r); c.closePath(); }, i % 2 ? F.m : F.l);
+      }
+      c.globalAlpha = 0.55; fillEll(hip, -56, 46 * pul, 46 * pul, F.l); c.globalAlpha = 1;
+    }
+    if (STYLE.fx === 'fire') {                             // Feuer-Aura: Flammen züngeln hinter dem Panda hoch
+      var G = STYLE.c.fx;
+      for (i = -4; i <= 4; i++) {
+        var fx0 = hip + i * 15, h = 66 + Math.sin(AT * 9 + i * 1.9) * 13 - Math.abs(i) * 5, sw = Math.sin(AT * 7 + i) * 5;
+        shape(function () { c.moveTo(fx0 - 12, 2); c.quadraticCurveTo(fx0 - 13, -h * 0.5, fx0 + sw, -h - 36); c.quadraticCurveTo(fx0 + 13, -h * 0.5, fx0 + 12, 2); c.closePath(); }, G.d);
+        shape(function () { c.moveTo(fx0 - 8, 2); c.quadraticCurveTo(fx0 - 9, -h * 0.45, fx0 + sw * 0.7, -h - 22); c.quadraticCurveTo(fx0 + 9, -h * 0.45, fx0 + 8, 2); c.closePath(); }, G.m);
+        shape(function () { c.moveTo(fx0 - 4, 2); c.quadraticCurveTo(fx0 - 5, -h * 0.3, fx0 + sw * 0.4, -h * 0.9); c.quadraticCurveTo(fx0 + 5, -h * 0.3, fx0 + 4, 2); c.closePath(); }, G.l);
+      }
+    }
+    if (kind === 'angel' || kind === 'dragon') {           // Flügel schlagen
+      var flap = Math.sin(AT * 5.2) * 0.3;
+      for (sd = -1; sd <= 1; sd += 2) {
+        c.save(); c.translate(hip * 0.6 + sd * 17, shy + 17); c.scale(sd * 1.18, 1.18); c.rotate(-0.1 - flap);
+        if (kind === 'angel') {
+          shape(function () { c.moveTo(0, 0); c.quadraticCurveTo(18, -50, 62, -46); c.quadraticCurveTo(56, -32, 50, -28); c.quadraticCurveTo(52, -16, 40, -12); c.quadraticCurveTo(40, 0, 26, 2); c.quadraticCurveTo(22, 12, 4, 12); c.closePath(); }, C.l, INK, 2.4);
+          c.strokeStyle = C.d; c.lineWidth = 1.8; c.beginPath(); c.moveTo(14, -18); c.quadraticCurveTo(30, -34, 50, -36); c.moveTo(14, -8); c.quadraticCurveTo(28, -20, 42, -20); c.moveTo(12, 2); c.quadraticCurveTo(20, -6, 28, -6); c.stroke();
+        } else {
+          shape(function () { c.moveTo(0, 0); c.lineTo(20, -48); c.lineTo(64, -40); c.quadraticCurveTo(52, -28, 56, -10); c.quadraticCurveTo(42, -20, 38, 0); c.quadraticCurveTo(26, -10, 18, 10); c.closePath(); }, C.m, INK, 2.4);
+          c.strokeStyle = C.d; c.lineWidth = 2.4; c.beginPath(); c.moveTo(20, -48); c.lineTo(56, -10); c.moveTo(20, -48); c.lineTo(38, 0); c.moveTo(20, -48); c.lineTo(18, 10); c.stroke();
+          fillEll(20, -48, 3, 3, C.l);
+        }
+        c.restore();
+      }
+    } else if (kind === 'cape') {                          // Umhang weht
+      var w1 = Math.sin(AT * 3.1) * 5, w2 = Math.sin(AT * 3.1 + 1.6) * 5;
+      shape(function () {
+        c.moveTo(hip * 0.6 - shx, shy + 2); c.lineTo(hip * 0.6 + shx, shy + 2); c.lineTo(brx + 15 + w1, -8);
+        c.quadraticCurveTo(brx * 0.4 + w2, -1 + w2 * 0.5, 0, -6); c.quadraticCurveTo(-brx * 0.4 + w1, -11 - w1 * 0.5, -brx - 15 + w2, -8); c.closePath();
+      }, C.m, INK, 2.4);
+      c.strokeStyle = C.d; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-brx - 4, bcy); c.lineTo(-brx - 9 + w2, -14); c.moveTo(brx + 4, bcy); c.lineTo(brx + 9 + w1, -14); c.stroke();
+    } else if (kind === 'jetpack') {                       // Jetpack mit flackernden Flammen
+      for (sd = -1; sd <= 1; sd += 2) {
+        var jx = hip + sd * (brx + 2), fl = 14 + Math.abs(Math.sin(AT * 17 + sd)) * 12;
+        shape(function () { c.moveTo(jx - 6, bcy + 20); c.quadraticCurveTo(jx, bcy + 20 + fl * 1.6, jx + 6, bcy + 20); c.closePath(); }, '#F0A04B');
+        shape(function () { c.moveTo(jx - 3, bcy + 20); c.quadraticCurveTo(jx, bcy + 20 + fl, jx + 3, bcy + 20); c.closePath(); }, '#F9CD92');
+        shape(function () { c.roundRect ? c.roundRect(jx - 9, bcy - 24, 18, 44, 8) : c.rect(jx - 9, bcy - 24, 18, 44); }, C.m, INK, 2.4);
+        c.fillStyle = C.d; c.fillRect(jx - 9, bcy + 8, 18, 4); fillEll(jx - sd * 2, bcy - 14, 3, 6, C.l);
+      }
+    }
+  }
+  // Effekte vor dem Panda: Heiligenschein, Glitzer, Sterne der Legenden-Aura
+  function drawFront(hip, hdx, hdy, hs) {
+    var kind = STYLE.fx, C = STYLE.c.fx, i;
+    if (!kind) return;
+    if (kind === 'halo') {
+      var top = (HAT_TOP[STYLE.hat] || -36) - 12, hy = hdy + top * hs + Math.sin(AT * 2.6) * 2.2;
+      c.lineWidth = 7; c.strokeStyle = C.d; ell(hdx, hy, 21, 5.6); c.stroke();
+      c.lineWidth = 3.6; c.strokeStyle = C.m; c.stroke();
+      c.lineWidth = 1.6; c.strokeStyle = C.l; c.beginPath(); c.ellipse(hdx, hy, 21, 5.6, 0, 3.5, 5.4); c.stroke();
+    } else if (kind === 'sparkle') {
+      for (i = 0; i < 7; i++) {
+        var ph = (AT * 0.45 + i / 7) % 1, a = i * 2.4 + 0.6, r = 44 + (i % 3) * 9;
+        star4(hip + Math.cos(a) * r, -58 + Math.sin(a) * (r - 4) - ph * 10, (2.5 + (i % 3) * 1.6) * Math.sin(Math.PI * ph) * 1.6, i % 2 ? C.l : C.m);
+      }
+    } else if (kind === 'legend') {
+      for (i = 0; i < 8; i++) {
+        var an = AT * 1.1 + i * 0.7854, tw = 1 + Math.sin(AT * 6 + i * 2) * 0.35;
+        if (Math.sin(an) < -0.2) continue;                 // hinten herum: verdeckt
+        star4(hip + Math.cos(an) * 56, -56 + Math.sin(an) * 18 - Math.cos(an * 2) * 4, 6.5 * tw, i % 2 ? C.l : C.m);
+      }
+      star4(hdx, hdy - 52 * hs + Math.sin(AT * 3) * 2, 8 + Math.sin(AT * 5) * 1.5, C.l);
+    }
+  }
   function drawShoe(kind, C, x, y, rx, ry, sd) {
     var WH = '#FFFDF6';
     if (kind === 'boots') { y -= 2; ry += 3; rx += 1; }
@@ -499,6 +577,7 @@
     var hpx = B3(13, 18, 12, s, k), hpy = B3(-28, -16, -14, s, k) + drop * 0.6;
     var ftx = B3(15, 33, 15, s, k), fty = B3(-6, -11, -7, s, k), frx = B3(13, 14, 12, s, k), fry = B3(8, 13, 9, s, k);
     var hdy = B3(-100, -86, -42, s, k) + drop + p.headDy - p.breath * 0.4, hdx = hip * 0.35, hs = L(1, 0.85, k), padA = s * (1 - k);
+    if (STYLE.back || STYLE.fx) drawBehind(hip, shx, shy, brx, bcy);
     function legs() {
       for (var sd = -1; sd <= 1; sd += 2) {
         var f = sd < 0 ? p.footL : p.footR, fx2 = sd * ftx + f[0], fy2 = fty + f[1], hx2 = hip * 0.7 + sd * hpx;
@@ -536,6 +615,7 @@
     drawHead(p, hdx, hdy, hs);
     if (p.armFrontL) arm(-1, SL, p.handL, null);
     if (p.armFrontR) arm(1, SR, p.handR, p.shoot);
+    drawFront(hip, hdx, hdy, hs);
     c.restore();
   }
   // Wie weit muss die Kugel beim Rollen angehoben werden, damit Kopf, Ohren und Füße nicht im Boden stecken?
@@ -889,7 +969,7 @@
     vctx.restore();
   }
   function feastFrame(now) {
-    var ft = feastT, info = FEAST;
+    var ft = feastT, info = FEAST; AT = ft;
     FX = [];
     var p = poseAt(info, ft, ft);
     p.blink = (ft % 3.4) < 0.13;
@@ -914,6 +994,7 @@
   function frame(T, now) {
     if (FEAST) { feastFrame(now); return; }
     var tc = T % CYCLE, first = tc < PROG[0].total, info = first ? PROG[0] : PROG[1], tl = first ? tc : tc - PROG[0].total;
+    AT = T;
     FX = [];
     var p = poseAt(info, T, tl);
     p.blink = (T % 3.4) < 0.13 || (T % 5.3) < 0.1;
@@ -1108,10 +1189,10 @@
     _body: function (style) {
       setup(); c.setTransform(HW / W, 0, 0, HW / W, 0, 0); c.clearRect(0, 0, W, H);
       var keep = STYLE, kb = BARE; STYLE = parseStyle(style); BARE = true;
-      var p = basePose(0); p.breath = 0; p.x = W / 2; resolve(p);
+      var p = basePose(0); p.breath = 0; p.x = W / 2; resolve(p); AT = 0.45;
       drawPanda(p); STYLE = keep; BARE = kb;
       grab(false, 0, 0); lctx.putImageData(out, 0, 0);
-      var bw = 76, bh = 108, bx = Math.round(W / 2 * PXS - bw / 2), by = Math.round(GROUND * PXS) - bh + 6, cv = mk(bw, bh);
+      var bw = 132, bh = 118, bx = Math.round(W / 2 * PXS - bw / 2), by = Math.round(GROUND * PXS) - bh + 6, cv = mk(bw, bh);
       cv.getContext('2d').drawImage(low, bx, by, bw, bh, 0, 0, bw, bh);
       return { url: cv.toDataURL('image/png') };
     },
