@@ -936,7 +936,9 @@
   // Straßen-Outfit: Bambus schnappen, mit dem Feuerzeug anzünden, ein paar Züge nehmen (Rauchwolken), wegschnippen
   function smokeSteps(add) {
     var LIT = function (b) { var h = L2([30, -44], [14, -60], b), ang = L(-0.9, -0.4, b); return { h: h, ang: ang, tip: [h[0] + 24 * Math.cos(ang), h[1] + 24 * Math.sin(ang)] }; };
-    function hold(p, s) { p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.handR = s.h; p.shoot = { len: 24, ang: s.ang }; }
+    // Der Bambus wird als Effekt ÜBER Panda und Kleidung gezeichnet (nicht im Arm): sonst verdecken ihn Ärmel und die andere Hand
+    function stick(h, ang) { var w = wp(h[0], h[1]); fx({ k: 'stick', x: w[0], y: w[1], ang: ang, len: 24 * SC, lw: 6.4 }); }
+    function hold(p, s) { p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.handR = s.h; stick(s.h, s.ang); }
     add(1.6, function (p, u, t) {                          // anzünden
       var s = LIT(ease(seg(u, 0, 0.25))), reach = ease(seg(u, 0.15, 0.4)) * (1 - ease(seg(u, 0.85, 1)));
       hold(p, s); p.look = 0.5; p.lookY = -0.2; p.mouth = 'flat';
@@ -957,14 +959,33 @@
         if (age > 0 && age < 2.3) for (i = 0; i < 3; i++) fx({ k: 'smoke', x: mo[0] - 12 - age * (20 + i * 6), y: mo[1] - 4 - age * (22 + i * 10) + Math.sin(age * 4 + i) * 3, r: 6 + age * 9 + i * 2, a: 1 - age / 2.3 });
       }
     });
-    add(0.9, function (p, u) {                             // wegschnippen
-      var wind = ease(seg(u, 0, 0.35)), go = ease(seg(u, 0.35, 0.6));
-      p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.mouth = 'grin'; p.look = 0.8;
-      p.handR = L2(L2([30, -44], [18, -36], wind), [46, -80], go);
-      if (u < 0.45) p.shoot = { len: 24, ang: -0.9 - wind * 0.6 };
-      else { var v = (u - 0.45) / 0.55, h0 = wp(46, -80); fx({ k: 'stick', x: h0[0] + v * 120, y: h0[1] - 70 * v + 170 * v * v, ang: -0.8 + v * 10, a: 1 - v * v * v }); }
+    // Der weggeschnippte Bambus landet im Gras, brennt dort ab und zerfällt zu Asche. age = Sekunden seit der Landung.
+    var LAND = wp(-80, 1.5);
+    function burn(age) {
+      if (age < 0 || age > 2.7) return;
+      var left = 1 - seg(age, 0, 1.3), len = 24 * SC * left, i;
+      if (left > 0.04) {
+        fx({ k: 'stick', x: LAND[0] - 12, y: LAND[1], ang: 0.06, len: len, lw: 6.4, bare: true });
+        fx({ k: 'ember', x: LAND[0] - 12 + len, y: LAND[1] + 0.5, r: 3.4 + Math.sin(age * 23) * 0.8 });
+        fx({ k: 'flame', x: LAND[0] - 12 + len, y: LAND[1] - 2, h: 9 + Math.sin(age * 31) * 3 });
+      }
+      var fade = 1 - seg(age, 1.7, 2.7);
+      fx({ k: 'ash', x: LAND[0] + 4, y: LAND[1] + 1.5, r: 15 * seg(age, 0.1, 1.3), a: fade });
+      for (i = 0; i < 3; i++) { var q = (age * 0.7 + i / 3) % 1; fx({ k: 'smoke', x: LAND[0] - 8 + len + Math.sin(q * 6 + i) * 4, y: LAND[1] - 6 - q * 34, r: 2.4 + q * 4, a: (1 - q) * 0.7 * fade * (left > 0.04 ? 1 : 0.6) }); }
+    }
+    add(0.9, function (p, u) {                             // wegschnippen: im Bogen ins Gras
+      var wind = ease(seg(u, 0, 0.3)), go = ease(seg(u, 0.3, 0.5));
+      p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.mouth = 'grin'; p.look = -0.8;
+      p.handR = L2(L2([30, -44], [40, -50], wind), [-8, -84], go);
+      if (u < 0.4) stick(p.handR, -0.9 - wind * 0.9);
+      else if (u < 0.82) {
+        var v = (u - 0.4) / 0.42, h0 = wp(-8, -84), sx = L(h0[0], LAND[0], v), sy = L(h0[1], LAND[1], v) - Math.sin(Math.PI * v) * 46, an = -2.2 - v * 9.4;
+        fx({ k: 'stick', x: sx, y: sy, ang: an, len: 24 * SC, lw: 6.4, bare: true });
+        fx({ k: 'ember', x: sx + Math.cos(an) * 24 * SC, y: sy + Math.sin(an) * 24 * SC, r: 2.6 });
+      } else burn((u - 0.82) * 0.9);
     });
-    add(0.9, function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; p.headDy = Math.abs(Math.sin(t * 7)) * 2.2; });
+    add(1.5, function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; p.look = -0.6; p.headDy = Math.abs(Math.sin(t * 7)) * 2.2 * (1 - u); burn(0.16 + t); });
+    return burn;
   }
   function feastProgram(x0, s0, kind) {
     var st = [], sum = 0, info = {}, m0 = 2 * AX - x0, back = 2 * AX - X_MID;
@@ -974,8 +995,8 @@
       add(0.6, function (p, u) { p.x = X_SIT; p.sit = ease(u); p.look = 0.8; });
       info.snap = sum + 1.4 * 0.6;
       add(1.4, S_GRAB);
-      smokeSteps(add);
-      add(0.8, stand(X_SIT));
+      var burn = smokeSteps(add), st0 = stand(X_SIT);
+      add(0.8, function (p, u, t) { st0(p, u, t); burn(1.66 + t); });
       add(Math.max(0.9, Math.abs(back - X_SIT) / 80), walk(X_SIT, back));
       info.steps = st; info.total = sum;
       return info;
@@ -1046,7 +1067,9 @@
       } else if (f.k === 'leaf') { leaf(f.x, f.y, f.r, 12, 3.2, G2, G3);
       } else if (f.k === 'smoke') { fillEll(f.x, f.y, f.r, f.r * 0.86, '#D2CED3'); fillEll(f.x - f.r * 0.25, f.y - f.r * 0.25, f.r * 0.55, f.r * 0.5, '#ECE7DF');
       } else if (f.k === 'ember') { fillEll(f.x, f.y, f.r, f.r, '#F0A04B'); fillEll(f.x, f.y, f.r * 0.5, f.r * 0.5, '#F9CD92');
-      } else if (f.k === 'stick') { shootShape(f.x, f.y, f.ang, 22, 5);
+      } else if (f.k === 'stick') { if (f.bare) { var bx = Math.cos(f.ang), by = Math.sin(f.ang); c.lineCap = 'round'; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x + bx * f.len, f.y + by * f.len); c.strokeStyle = G3; c.lineWidth = f.lw + 2; c.stroke(); c.strokeStyle = G1; c.lineWidth = f.lw; c.stroke(); } else shootShape(f.x, f.y, f.ang, f.len || 22, f.lw || 5);
+      } else if (f.k === 'flame') { shape(function () { c.moveTo(f.x - 4, f.y); c.quadraticCurveTo(f.x, f.y - f.h * 2, f.x + 4, f.y); c.closePath(); }, '#F0A04B'); shape(function () { c.moveTo(f.x - 2, f.y); c.quadraticCurveTo(f.x, f.y - f.h, f.x + 2, f.y); c.closePath(); }, '#F9CD92');
+      } else if (f.k === 'ash') { if (f.r > 0.6) { fillEll(f.x, f.y, f.r, f.r * 0.3, '#86829B'); fillEll(f.x - f.r * 0.2, f.y - f.r * 0.08, f.r * 0.6, f.r * 0.2, '#AFABBB'); fillEll(f.x + f.r * 0.5, f.y - 1, 1.4, 1, '#5D5978'); fillEll(f.x - f.r * 0.6, f.y, 1.2, 0.9, '#5D5978'); }
       } else if (f.k === 'lighter') {
         c.fillStyle = INK; c.fillRect(f.x - 3.8, f.y - 1, 7.6, 12); c.fillStyle = '#C9456A'; c.fillRect(f.x - 2.6, f.y + 0.2, 5.2, 9.6); c.fillStyle = '#AFABBB'; c.fillRect(f.x - 2.6, f.y + 0.2, 5.2, 2.4);
         if (f.on) { shape(function () { c.moveTo(f.x - 3, f.y - 1); c.quadraticCurveTo(f.x, f.y - 15 - f.fl, f.x + 3, f.y - 1); c.closePath(); }, '#F0A04B'); shape(function () { c.moveTo(f.x - 1.5, f.y - 1); c.quadraticCurveTo(f.x, f.y - 8, f.x + 1.5, f.y - 1); c.closePath(); }, '#F9CD92'); }
