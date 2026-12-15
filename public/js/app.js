@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
-  // Spielversion: Build 30 wird zu 0.3.0, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 30;
+  // Spielversion: Build 35 wird zu 0.3.5, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
+  var BUILD = 35;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -253,7 +253,6 @@
   }
   function renderTime() {
     var t = fmtTime(S.playtime);
-    $('#h-time-text').textContent = t + ' gespielt';
     var a = $('#acc-stats');
     if (a) a.innerHTML = '<span>Spielzeit <b>' + t + '</b></span><span>Serie <b>' + (S.streak || 0) + '</b></span><span>Erfolge <b>' + E.achievementCount(S) + ' / ' + E.ACHIEVEMENTS.length + '</b></span>';
   }
@@ -278,6 +277,7 @@
       net.online = true;
       if (r.status === 503) { net.store = false; renderBoard(); return; }
       if (r.status === 409) { await sleep(900); continue; }
+      if (r.status === 410) { accountGone(id); return; }
       if (r.status !== 200) return;
       net.store = true; S.known = true; S.rank = r.json.rank;
       if (r.json.snap && r.json.sig) { S.snap = r.json.snap; S.sig = r.json.sig; }
@@ -286,6 +286,21 @@
       save();
     }
     await loadBoard();
+  }
+  // Der Server sagt: dieses Konto wurde gelöscht. Dann verschwindet es auch hier, und man wird abgemeldet.
+  function accountGone(id) {
+    try { localStorage.removeItem('pandoku.s.' + id); } catch (e) { /* egal */ }
+    delete memStore['pandoku.s.' + id];
+    accounts = accounts.filter(function (a) { return a.id !== id; });
+    store.set('pandoku.accounts', accounts);
+    if (S.id !== id) { renderAll(); return; }
+    var last = accounts.length === 0;
+    activate(last ? newId() : accounts[0].id);
+    board = null; G.level = 0; settingsFrom = 's-home';
+    closeModals(); show('s-home');
+    toast('Dieses Konto wurde gelöscht.');
+    if (last) { consent = null; store.set('pandoku.consent', null); openWelcome('first'); return; }
+    renderAll(); sync();
   }
   function adopt(st) {
     var jumped = st.level !== S.level;
@@ -408,7 +423,7 @@
     var cells = [['Level', fmt(level)], ['Spielzeit', fmtTime(d.time)], ['Geschaffte Level', fmt(d.solved)], ['Beste Serie', fmt(d.streak)],
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
     $('#pl-stats').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
-    $('#m-player').hidden = false;
+    openModal('m-player');
   }
   // Statistik: was man bisher alles gemacht hat
   function renderStats() {
@@ -458,7 +473,7 @@
     $('#ao-coins').textContent = (a.claimed ? '' : '+') + fmt(a.coins) + ' Coins';
     $('#ao-bar').style.width = Math.round(100 * a.have / a.goal) + '%';
     $('#ao-status').textContent = a.claimed ? 'Geschafft! Die ' + fmt(a.coins) + ' Coins hast du bekommen.' : 'Fortschritt: ' + achProg(a) + '. ' + a.text;
-    $('#m-ach-one').hidden = false;
+    openModal('m-ach-one');
   }
   $('#b-ach-one-x').addEventListener('click', function () { $('#m-ach-one').hidden = true; });
   $('#b-player-x').addEventListener('click', function () { $('#m-player').hidden = true; });
@@ -690,6 +705,7 @@
     $('#b-login').disabled = false;
     if (!r) { msg.textContent = 'Keine Verbindung. Zum Anmelden brauchst du Internet.'; return; }
     if (r.status === 503) { msg.textContent = 'Der Online-Speicher ist noch nicht eingerichtet. Ohne ihn lassen sich Konten nicht übertragen.'; return; }
+    if (r.status === 410) { msg.textContent = 'Dieses Konto wurde gelöscht.'; return; }
     if (r.status === 404) { msg.textContent = 'Diese User-ID gibt es nicht, oder sie war über 30 Tage nicht aktiv. Öffne das Spiel einmal auf dem Gerät, auf dem du sie zuletzt genutzt hast.'; return; }
     if (r.status !== 200) { msg.textContent = 'Das hat gerade nicht geklappt. Versuch es gleich nochmal.'; return; }
     save();
@@ -754,6 +770,7 @@
     $('#adm-sub').textContent = 'Geschafft: ' + fmt(u.solved) + ' Level · Spielzeit ' + fmtTime(u.playtime) + ' · Erfolge ' + E.achievementCount(u) + ' / ' + E.ACHIEVEMENTS.length;
     $('#adm-name').value = u.name; $('#adm-level').value = u.level; $('#adm-coins').value = u.coins;
     $('#adm-jokers').value = u.jokers; $('#adm-hints').value = u.hints; $('#adm-skips').value = u.skips;
+    $('#adm-extra').value = u.extra || 0; $('#adm-minutes').value = Math.round((u.playtime || 0) / 60);
     $('#adm-msg').textContent = '';
   }
   $('#adm-search').addEventListener('input', admRender);
@@ -761,12 +778,13 @@
   $('#b-admin-x').addEventListener('click', function () { $('#m-admin').hidden = true; adm.code = ''; adm.users = []; });
   $('#adm-name').addEventListener('input', function () { this.classList.remove('bad'); });
   $('#adm-save').addEventListener('click', async function () {
-    var f = { name: $('#adm-name').value, level: $('#adm-level').value, coins: $('#adm-coins').value, jokers: $('#adm-jokers').value, hints: $('#adm-hints').value, skips: $('#adm-skips').value };
+    var f = { name: $('#adm-name').value, level: $('#adm-level').value, coins: $('#adm-coins').value, jokers: $('#adm-jokers').value, hints: $('#adm-hints').value,
+      skips: $('#adm-skips').value, extra: $('#adm-extra').value, minutes: $('#adm-minutes').value };
     $('#adm-msg').textContent = 'Speichere …';
     var r = await post('/api/admin', { code: adm.code, action: 'update', pub: adm.pub, fields: f });
     if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Speichern hat nicht geklappt.'; return; }
     if (!r.json.ok) { $('#adm-msg').textContent = 'Diesen Namen hat schon jemand anderes.'; $('#adm-name').classList.add('bad'); return; }
-    $('#adm-msg').textContent = 'Gespeichert. Der Spieler sieht es beim nächsten Abgleich.';
+    $('#adm-msg').textContent = 'Gespeichert. Das Gerät des Spielers übernimmt es beim nächsten Abgleich, spätestens beim nächsten Öffnen.';
     $('#adm-title').textContent = r.json.user.name;
   });
   $('#adm-del').addEventListener('click', async function () {
@@ -1345,7 +1363,15 @@
   // ---------- Tippen und Wischen auf dem Feld ----------
   var drag = null, pendingTap = null, DOUBLE_MS = 260;
   // ---------- Zoom: große Felder vergrößern, Ränder bleiben blass sichtbar ----------
-  var ZOOM_FROM = 9, Z = { z: 1, pts: {}, pinch: null, told: false };
+  var ZOOM_FROM = 9, Z = { z: 1, pts: {}, pinch: null, told: false, move: false, moveTimer: 0 };
+  // Verschieben ist nur kurz frei: direkt nach dem Zoomen oder nach Tippen auf ✥. 1,5 Sekunden ohne Bewegung, dann wieder X wischen.
+  function setMove(on) {
+    clearTimeout(Z.moveTimer);
+    Z.move = !!on && G.zoom;
+    $('#b-pan').classList.toggle('on', Z.move); $('#b-pan').setAttribute('aria-pressed', String(Z.move));
+    wrapEl.classList.toggle('moving', Z.move);
+    if (Z.move) Z.moveTimer = setTimeout(function () { setMove(false); }, 1500);
+  }
   function zoomMax() { var w = Math.max(100, wrapEl.clientWidth - 16); return Math.max(1.6, 56 * (G.n || 10) / w); }
   function zoomFade() {
     var on = G.zoom, w = wrapEl, f = function (more) { return on && more ? 0.32 : 1; };
@@ -1353,12 +1379,12 @@
     w.style.setProperty('--ft', f(w.scrollTop > 2)); w.style.setProperty('--fb', f(w.scrollTop < w.scrollHeight - w.clientHeight - 2));
   }
   function zoomButtons() {
-    $('#b-zoom-out').hidden = !G.zoom;
+    $('#b-zoom-out').hidden = !G.zoom; $('#b-pan').hidden = !G.zoom;
     $('#b-zoom').disabled = G.zoom && Z.z >= zoomMax() - 0.01;
     $('#b-zoom').classList.toggle('on', G.zoom);
   }
   function resetZoom() {
-    G.zoom = false; Z.z = 1; Z.pinch = null; Z.pts = {};
+    G.zoom = false; Z.z = 1; Z.pinch = null; Z.pts = {}; setMove(false);
     wrapEl.classList.remove('zoomed'); boardEl.style.width = ''; wrapEl.style.height = '';
     wrapEl.scrollLeft = 0; wrapEl.scrollTop = 0; zoomFade(); zoomButtons();
   }
@@ -1376,7 +1402,7 @@
     wrapEl.scrollLeft = px * boardEl.offsetWidth - fx; wrapEl.scrollTop = py * boardEl.offsetHeight - fy;
     zoomFade(); zoomButtons();
   }
-  function zoomHelp() { if (!Z.told) { Z.told = true; toast('Ziehen verschiebt das Feld. Mit zwei Fingern zoomen. Tippen setzt X, doppelt tippen einen Panda.'); } }
+  function zoomHelp() { if (!Z.told) { Z.told = true; toast('Kurz nach dem Zoomen verschiebst du das Feld. Danach wischst du wieder X. Mit zwei Fingern geht beides immer.'); } }
   // Feld so verschieben, dass ein bestimmtes Feld in der Mitte ist
   function zoomTo(i) {
     if (!G.zoom || !G.cells[i]) return;
@@ -1387,9 +1413,14 @@
   }
   window.addEventListener('resize', function () { if (G.zoom) resetZoom(); });
   function cellAt(x, y) {
-    var el = document.elementFromPoint(x, y);
-    if (!el || !el.classList || !el.classList.contains('cell')) return -1;
-    return Number(el.getAttribute('data-i'));
+    // trifft der Finger die schmale Lücke zwischen zwei Feldern, zählt das nächste Feld
+    var offs = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [3, 3], [-3, -3], [3, -3], [-3, 3]];
+    for (var k = 0; k < offs.length; k++) {
+      var el = document.elementFromPoint(x + offs[k][0], y + offs[k][1]);
+      if (el && el.closest) el = el.closest('.cell');
+      if (el && el.parentNode === boardEl) return Number(el.getAttribute('data-i'));
+    }
+    return -1;
   }
   // Einzelner Tipp: X an oder aus, erst wenn kein zweiter Tipp folgt.
   // Daumen hoch, wenn ein X gut durchdacht war. Höchstens alle 25 Sekunden und 4-mal pro Level.
@@ -1465,12 +1496,12 @@
       if (drag && !drag.zoom && drag.moved && drag.batch.cells.length) G.undo.push(drag.batch);
       drag = null;
       if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
-      var pi = pinchInfo(); Z.pinch = { d: pi.d, z: G.zoom ? Z.z : 1 };
+      var pi = pinchInfo(); Z.pinch = { d: pi.d, z: G.zoom ? Z.z : 1, x: pi.x, y: pi.y };
       zoomHelp(); renderGame(); persistCur();
       return;
     }
     var i = cellAt(e.clientX, e.clientY);
-    if (G.zoom) { e.preventDefault(); drag = { zoom: true, start: i, x: e.clientX, y: e.clientY, sl: wrapEl.scrollLeft, st: wrapEl.scrollTop, moved: false }; return; }
+    if (G.zoom && Z.move) { e.preventDefault(); drag = { zoom: true, start: i, x: e.clientX, y: e.clientY, sl: wrapEl.scrollLeft, st: wrapEl.scrollTop, moved: false }; return; }
     if (i < 0) return;
     if (pendingTap && pendingTap.i !== i) flushTap();
     e.preventDefault();
@@ -1485,11 +1516,19 @@
   }
   boardEl.addEventListener('pointermove', function (e) {
     if (Z.pts[e.pointerId]) Z.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-    if (Z.pinch) { if (Object.keys(Z.pts).length >= 2) { var pi = pinchInfo(); setZoom(Z.pinch.z * pi.d / Z.pinch.d, pi.x, pi.y); } return; }
+    if (Z.pinch) {
+      if (Object.keys(Z.pts).length >= 2) {
+        var pi = pinchInfo();
+        setZoom(Z.pinch.z * pi.d / Z.pinch.d, pi.x, pi.y);
+        if (G.zoom) { wrapEl.scrollLeft -= pi.x - Z.pinch.x; wrapEl.scrollTop -= pi.y - Z.pinch.y; zoomFade(); }   // mit zwei Fingern auch verschieben
+        Z.pinch.x = pi.x; Z.pinch.y = pi.y;
+      }
+      return;
+    }
     if (drag && drag.zoom) {                             // vergrößert: Ziehen verschiebt das Feld
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && dx * dx + dy * dy > 64) drag.moved = true;
-      if (drag.moved) { wrapEl.scrollLeft = drag.sl - dx; wrapEl.scrollTop = drag.st - dy; zoomFade(); }
+      if (drag.moved) { wrapEl.scrollLeft = drag.sl - dx; wrapEl.scrollTop = drag.st - dy; zoomFade(); setMove(true); }
       return;
     }
     if (!drag) return;
@@ -1502,6 +1541,12 @@
       if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
       swipeOnto(drag.start);
       renderGame();
+    }
+    if (G.zoom) {
+      var wr = wrapEl.getBoundingClientRect(), edge = 28, sx = 0, sy = 0;
+      if (e.clientX < wr.left + edge) sx = -8; else if (e.clientX > wr.right - edge) sx = 8;
+      if (e.clientY < wr.top + edge) sy = -8; else if (e.clientY > wr.bottom - edge) sy = 8;
+      if (sx || sy) { wrapEl.scrollLeft += sx; wrapEl.scrollTop += sy; zoomFade(); }
     }
     if (j < 0 || j === drag.last) return;
     drag.last = j;
@@ -1528,7 +1573,7 @@
   }
   function pointerEnd(e, cancelled) {
     delete Z.pts[e.pointerId];
-    if (Z.pinch) { if (Object.keys(Z.pts).length < 2) { Z.pinch = null; drag = null; } return; }
+    if (Z.pinch) { if (Object.keys(Z.pts).length < 2) { Z.pinch = null; drag = null; if (G.zoom) setMove(true); } return; }
     endDrag(e, cancelled);
   }
   boardEl.addEventListener('pointerup', function (e) { pointerEnd(e, false); });
@@ -1536,8 +1581,51 @@
   boardEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ---------- Fenster und Knöpfe ----------
-  function openModal(id) { $('#' + id).hidden = false; }
-  function closeModals() { $$('.modal').forEach(function (m) { if (m.id !== 'm-welcome') m.hidden = true; }); }
+  // Nur ein Sheet gleichzeitig (sheets.md): ein offenes Sheet wird kurz ausgeblendet und kommt zurück, wenn das neue zugeht
+  function openModal(id) {
+    var m = $('#' + id);
+    $$('.modal').forEach(function (o) { if (o !== m && !o.hidden && o.id !== 'm-welcome') { o.setAttribute('data-resume', id); o.hidden = true; } });
+    m.hidden = false;
+  }
+  function closeModals() { $$('.modal').forEach(function (m) { m.removeAttribute('data-resume'); if (m.id !== 'm-welcome') m.hidden = true; }); }
+  new MutationObserver(function (list) {
+    list.forEach(function (r) {
+      var m = r.target;
+      if (!m.hidden) return;
+      $$('.modal[data-resume="' + m.id + '"]').forEach(function (u) { u.removeAttribute('data-resume'); u.hidden = false; });
+    });
+  }).observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+  // Nach unten wischen schließt ein Sheet; Griff oben zeigt, dass das geht
+  var NO_SWIPE = { 'm-welcome': 1, 'm-fail': 1 };
+  $$('.modal').forEach(function (m) {
+    if (NO_SWIPE[m.id]) return;
+    var sh = m.querySelector('.sheet');
+    if (!sh) return;
+    var g = document.createElement('span'); g.className = 'grabber'; g.setAttribute('aria-hidden', 'true'); sh.insertBefore(g, sh.firstChild);
+    var y0 = null, dy = 0;
+    sh.addEventListener('touchstart', function (e) {
+      if (sh.scrollTop > 0 || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .demo, .pv-list canvas'))) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dy = 0;
+    }, { passive: true });
+    sh.addEventListener('touchmove', function (e) {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      if (dy > 0 && sh.scrollTop <= 0) { sh.classList.add('dragging'); sh.style.transform = 'translateY(' + dy + 'px)'; }
+    }, { passive: true });
+    sh.addEventListener('touchend', function () {
+      if (y0 === null) return;
+      y0 = null; sh.classList.remove('dragging'); sh.classList.add('settle');
+      if (dy > 110) {
+        sh.style.transform = 'translateY(100%)';
+        setTimeout(function () {
+          sh.classList.remove('settle'); sh.style.transform = '';
+          if (m.id === 'm-win') { goHome(); return; }
+          if (m.id === 'm-admin') { adm.code = ''; adm.users = []; }
+          m.hidden = true;
+        }, 200);
+      } else { sh.style.transform = ''; setTimeout(function () { sh.classList.remove('settle'); }, 230); }
+    });
+  });
   $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { var m = b.closest('.modal'); if (m) m.hidden = true; else closeModals(); }); });
   $$('.modal').forEach(function (m) {
     m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'm-win' && m.id !== 'm-fail' && m.id !== 'm-welcome') m.hidden = true; });
@@ -1568,7 +1656,6 @@
   $('#b-game-ach').addEventListener('click', function () { flushTap(); renderAch(); openModal('m-ach'); $('#m-ach .sheet').scrollTop = 0; });
   $('#b-preview').addEventListener('click', openPreview);
   $('#b-stats').addEventListener('click', openStats);
-  $('#h-time').addEventListener('click', openStats);
   $('#b-pv-show').addEventListener('click', pvShow);
   $('#pv-level').addEventListener('keydown', function (e) { if (e.key === 'Enter') pvShow(); });
   if (window.PandokuMascot) window.PandokuMascot.mount($('#mascot-canvas'));
@@ -1595,8 +1682,9 @@
   $$('#m-skip [data-close]').forEach(function (b) { b.addEventListener('click', function () { if (G.lives <= 0 && !G.won) $('#m-fail').hidden = false; }); });
   $('#b-win-x').addEventListener('click', function () { goHome(); });
   $('#b-help').addEventListener('click', function () { openModal('m-help'); });
-  $('#b-zoom').addEventListener('click', function () { zoomHelp(); setZoom(G.zoom ? Z.z * 1.6 : 2); });
-  $('#b-zoom-out').addEventListener('click', function () { setZoom(Z.z / 1.6); });
+  $('#b-zoom').addEventListener('click', function () { zoomHelp(); setZoom(G.zoom ? Z.z * 1.6 : 2); setMove(true); });
+  $('#b-zoom-out').addEventListener('click', function () { setZoom(Z.z / 1.6); setMove(true); });
+  $('#b-pan').addEventListener('click', function () { setMove(!Z.move); });
   $('#t-joker').addEventListener('click', useJoker);
   $('#t-hint').addEventListener('click', useHint);
   $('#t-skip').addEventListener('click', askSkip);
@@ -1612,6 +1700,7 @@
     var r = await post('/api/name', { id: id, name: v });
     if (!r) return { ok: false, msg: 'Keine Verbindung. Ein neuer Name lässt sich nur online prüfen.' };
     if (r.status === 503) return { ok: true, name: v };          // ohne Online-Speicher gibt es nichts zu prüfen
+    if (r.status === 410) { accountGone(id); return { ok: false, msg: 'Dieses Konto wurde gelöscht.' }; }
     if (r.status !== 200) return { ok: false, msg: 'Das hat nicht geklappt. Versuch es gleich nochmal.' };
     if (r.json.ok) return { ok: true, name: r.json.name || v };
     if (r.json.error === 'name_taken') return { ok: false, msg: 'Den Namen „' + v + '“ hat schon jemand anderes. Such dir bitte einen anderen aus.' };

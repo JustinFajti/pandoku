@@ -35,6 +35,7 @@ async function saveUser(pub, u) {
 }
 async function removeAll(pub) {
   await L.releaseName(store, pub);
+  await store.exec([['HSET', 'deleted', pub, String(Date.now())]]);   // Geräte mit alter Kopie werden abgemeldet
   await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub], ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
 }
 
@@ -76,7 +77,9 @@ module.exports = async function handler(req, res) {
         }
       }
       if (f.level != null) { u.level = int(f.level, 1, 999999); u.reached = Date.now(); }
-      ['coins', 'jokers', 'hints', 'skips', 'extra'].forEach((k) => { if (f[k] != null) u[k] = int(f[k], 0, 99999999); });
+      ['coins', 'jokers', 'hints', 'skips', 'extra'].forEach((k) => { if (f[k] != null && f[k] !== '') u[k] = int(f[k], 0, 99999999); });
+      if (f.minutes != null && f.minutes !== '') { u.playtime = int(f.minutes, 0, 9999999) * 60; u.playAt = Date.now(); }
+      u.rev = (u.rev || 0) + 1;   // Geräte übernehmen den geänderten Stand beim nächsten Abgleich
       await saveUser(pub, u);
       return L.send(res, 200, { ok: true, user: L.publicState(u) });
     }
@@ -89,7 +92,7 @@ module.exports = async function handler(req, res) {
       const [key, seenAt] = await store.exec([['HGET', 'nameof', pub], ['ZSCORE', 'seen', pub]]);
       await saveUser(np, u);
       const cmds = [['ZADD', 'seen', String(Number(seenAt) || Date.now()), np], ['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub],
-        ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['HDEL', 'nameof', pub]];
+        ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['HDEL', 'nameof', pub], ['HSET', 'deleted', pub, String(Date.now())]];
       if (key) cmds.push(['HSET', 'nameidx', key, np], ['HSET', 'nameof', np, key]);
       await store.exec(cmds);
       return L.send(res, 200, { ok: true, id, pub: np });

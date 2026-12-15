@@ -68,13 +68,13 @@ function call(handler, body) {
   // Konto löschen: weg vom Server und aus der Bestenliste
   const del = require('../api/delete.js');
   r = await call(del, { id: B }); assert.equal(r.json.deleted, true);
-  r = await call(sync, { id: B, events: [] }); assert.equal(r.code, 404);
+  r = await call(sync, { id: B, create: true, name: 'Mara', events: [] }); assert.equal(r.code, 410, 'selbst gelöscht bleibt gelöscht');
   r = await call(board, {}); assert.equal(r.json.total, 1); assert.ok(!r.json.top.some((t) => t.name === 'Mara'));
   r = await call(sync, { id: A, events: [] });
   // Name ändern: sofort in der Bestenliste; der alte Name wird frei, Maras Name nach dem Löschen auch
   await call(sync, { id: A, events: [{ t: 'name', name: 'Justin F' }] });
   r = await call(board, {}); assert.equal(r.json.top[0].name, 'Justin F');
-  r = await call(nameApi, { id: B, name: 'Justin' }); assert.equal(r.json.ok, true, 'alter Name ist frei');
+  r = await call(nameApi, { id: 'PANDA-RRRR-SSSS-TTTT', name: 'Justin' }); assert.equal(r.json.ok, true, 'alter Name ist frei');
   r = await call(nameApi, { id: 'PANDA-GGGG-HHHH-JJJJ', name: 'mara' }); assert.equal(r.json.ok, true, 'gelöschtes Konto gibt Namen frei');
   // 30 Tage inaktiv: vom Server weg, mit unterschriebener Kopie vom Gerät wieder da
   const snapRes = await call(sync, { id: A, events: [] });
@@ -86,7 +86,7 @@ function call(handler, body) {
   r = await call(sync, { id: A, events: [] }); assert.equal(r.code, 404);
   const fake = { snap: Object.assign({}, restore.snap, { level: 9999 }), sig: restore.sig };
   r = await call(sync, { id: A, create: true, name: 'X', restore: fake, events: [] }); assert.equal(r.json.state.level, 1, 'gefälschte Kopie wird nicht angenommen');
-  await call(del, { id: A });
+  await store.exec([['DEL', 'u:' + L.pubOf(A)], ['ZREM', 'lb', L.pubOf(A)], ['ZREM', 'seen', L.pubOf(A)]]);   // wie nach 30 Tagen weg (nicht gelöscht)
   r = await call(sync, { id: A, create: true, name: 'X', restore, events: [] });
   assert.equal(r.json.restored, true); assert.equal(r.json.state.level, lvl); assert.equal(r.json.state.name, 'Justin F');
   // Admin: falscher Code abgelehnt; Liste, Bearbeiten, neue User-ID, Löschen
@@ -97,13 +97,15 @@ function call(handler, body) {
   r = await call(admin, { code: 'admin-test-test', action: 'list' }); assert.equal(r.code, 200);
   const lost = r.json.users.find((u) => u.name === 'Vergessen'); assert.ok(lost && !JSON.stringify(r.json).includes('PANDA-'));
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Justin F', coins: 999 } }); assert.equal(r.json.ok, false, 'vergebener Name');
-  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Wieder', coins: 999, level: 12 } }); assert.equal(r.json.user.coins, 999); assert.equal(r.json.user.level, 12);
+  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Wieder', coins: 999, level: 12, jokers: 7, minutes: 90 } }); assert.equal(r.json.user.coins, 999); assert.equal(r.json.user.level, 12); assert.equal(r.json.user.playtime, 5400);
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'rekey', pub: lost.pub }); const nid = r.json.id; assert.ok(/^PANDA-/.test(nid));
-  r = await call(sync, { id: nid, events: [] }); assert.equal(r.json.state.name, 'Wieder'); assert.equal(r.json.state.level, 12);
-  r = await call(sync, { id: 'PANDA-KKKK-LLLL-MMMM', events: [] }); assert.equal(r.code, 404, 'alte ID gilt nicht mehr');
+  r = await call(sync, { id: nid, events: [] }); assert.equal(r.json.state.name, 'Wieder'); assert.equal(r.json.state.level, 12); assert.equal(r.json.state.jokers, 7);
+  r = await call(sync, { id: 'PANDA-KKKK-LLLL-MMMM', create: true, name: 'Alt', events: [] }); assert.equal(r.code, 410, 'alte ID gilt nicht mehr');
   r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, false, 'Name gehört der neuen ID');
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'delete', pub: L.pubOf(nid) }); assert.equal(r.json.ok, true);
-  r = await call(sync, { id: nid, events: [] }); assert.equal(r.code, 404, 'gelöscht');
+  r = await call(sync, { id: nid, events: [] }); assert.equal(r.code, 410, 'gelöscht');
+  r = await call(sync, { id: nid, create: true, name: 'Zurück', events: [] }); assert.equal(r.code, 410, 'gelöscht bleibt gelöscht, auch mit create');
+  r = await call(board, {}); assert.ok(!r.json.top.some((t) => t.name === 'Zurück' || t.name === 'Wieder'), 'nicht wieder in der Bestenliste');
   r = await call(nameApi, { id: 'PANDA-NNNN-PPPP-QQQQ', name: 'Wieder' }); assert.equal(r.json.ok, true, 'Name nach Löschen frei');
   delete process.env.PANDOKU_ADMIN_CODE;
   console.log('API-Tests bestanden (inklusive Admin).');

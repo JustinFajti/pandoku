@@ -65,6 +65,7 @@
     <symbol id="i-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5.500 8h13l1 12.500h-15z"/><path d="M9 8a3 3 0 0 1 6 0"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .300 1.800l.100.100a2 2 0 1 1-2.800 2.800l-.100-.100a1.700 1.700 0 0 0-1.800-.300 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.100a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.300l-.100.100a2 2 0 1 1-2.800-2.800l.100-.100a1.700 1.700 0 0 0 .300-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.100a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.300-1.800l-.100-.100a2 2 0 1 1 2.800-2.800l.100.100a1.700 1.700 0 0 0 1.800.300H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.100a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.300l.100-.100a2 2 0 1 1 2.800 2.800l-.100.100a1.700 1.700 0 0 0-.300 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.100a1.700 1.700 0 0 0-1.500 1z"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.500A2.500 2.500 0 0 1 7.500 4H15"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8v9M12 2.8 9.5 5.3M12 2.8l2.5 2.5M12 21.2v-9M12 21.2l-2.5-2.5M12 21.2l2.5-2.5M2.8 12h9M2.8 12l2.5-2.5M2.8 12l2.5 2.5M21.2 12h-9M21.2 12l-2.5-2.5M21.2 12l-2.5 2.5"/></symbol>
     <symbol id="i-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></symbol>
     <symbol id="i-zoom" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 7.800v5.400M7.800 10.500h5.400"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.500"/><path d="M9.300 9.300a2.800 2.800 0 1 1 3.900 2.600c-.800.400-1.200 1-1.200 1.900"/><circle cx="12" cy="17.200" r=".6" fill="currentColor"/></symbol>
@@ -79,7 +80,7 @@
       <button class="avatar" id="b-profile" aria-label="Profil und Einstellungen">
         <svg><use href="#i-panda"/></svg><span id="h-name">Panda</span>
       </button>
-      <button class="pill coins" id="b-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span><i class="plus" aria-hidden="true">+</i></button>
+      <button class="pill coins" id="b-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></button>
       <div class="top-right">
         <button class="round" id="b-ach" aria-label="Erfolge"><svg class="ic22"><use href="#i-trophy"/></svg></button>
         <button class="round" id="b-settings" aria-label="Einstellungen"><svg class="ic22"><use href="#i-gear"/></svg></button>
@@ -95,9 +96,8 @@
     </div>
 
     <div class="home-meta">
-      <button class="meta-chip btn-chip" id="h-time"><svg class="ic16"><use href="#i-clock"/></svg><span id="h-time-text">0 Min gespielt</span></button>
+      <button class="meta-chip btn-chip wide" id="b-home-shop"><svg class="ic16"><use href="#i-bag"/></svg><span>Shop</span></button>
       <button class="meta-chip btn-chip" id="b-stats"><svg class="ic16"><use href="#i-chart"/></svg><span>Statistik</span></button>
-      <button class="meta-chip btn-chip" id="b-home-shop"><svg class="ic16"><use href="#i-bag"/></svg><span>Shop</span></button>
       <button class="meta-chip btn-chip" id="b-preview"><svg class="ic16"><use href="#i-eye"/></svg><span>Level-Vorschau</span></button>
     </div>
     <div class="home-actions">
@@ -120,7 +120,7 @@
     <div class="statusbar">
       <div class="side zoomctl"><button class="mini" id="b-zoom" aria-label="Hineinzoomen" hidden><svg class="ic18"><use href="#i-zoom"/></svg></button><button class="mini" id="b-zoom-out" aria-label="Herauszoomen" hidden><svg class="ic18"><use href="#i-zoom-out"/></svg></button></div>
       <div class="lives" id="g-lives" role="img" aria-label="Leben"></div>
-      <div class="side right"></div>
+      <div class="side right"><button class="mini" id="b-pan" aria-label="Feld verschieben" aria-pressed="false" hidden><svg class="ic18"><use href="#i-hand"/></svg></button></div>
     </div>
 
     <div class="rules" id="g-rules" aria-label="Regeln, antippen für eine Erklärung">
@@ -139,7 +139,7 @@
     <div class="tier" id="g-tier">Leicht · IQ 60</div>
     </div>
 
-    <div class="purse"><button class="pill coins" id="b-game-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span><i class="plus" aria-hidden="true">+</i></button></div>
+    <div class="purse"><button class="pill coins" id="b-game-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></button></div>
 
     <div class="tools">
       <button id="t-joker"><svg><use href="#i-wink"/></svg><span>Joker</span><em id="n-joker">3</em></button>
@@ -320,6 +320,8 @@
         <label>Joker<input id="adm-jokers" type="number" inputmode="numeric" min="0"></label>
         <label>Tipps<input id="adm-hints" type="number" inputmode="numeric" min="0"></label>
         <label>Skips<input id="adm-skips" type="number" inputmode="numeric" min="0"></label>
+        <label>Extra-Leben<input id="adm-extra" type="number" inputmode="numeric" min="0"></label>
+        <label>Spielzeit (Minuten)<input id="adm-minutes" type="number" inputmode="numeric" min="0"></label>
       </div>
       <p class="hint" id="adm-msg"></p>
       <button class="btn primary big" id="adm-save">Speichern</button>

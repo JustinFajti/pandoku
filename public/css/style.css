@@ -582,3 +582,49 @@ input.bad { border-color: #E3242B; background: #FDECEC; box-shadow: 0 0 0 3px rg
 .home-top .avatar.two span { white-space: normal; word-break: break-all; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-overflow: clip; text-align: left; }
 .home-top .avatar span { flex: 1 1 auto; text-align: left; }
 @media (max-width: 380px) { .home-top .avatar.tight { gap: 5px; padding-left: 4px; padding-right: 7px; } .home-top .avatar.tight svg { width: 30px; height: 30px; } }
+.home-meta .meta-chip.wide { grid-column: 1 / -1; }
+
+/* ================= Apple-HIG-Durchgang (v34) ================= */
+/* Kontrast (accessibility.md › Vision): Text auf Farbe mindestens 3:1 (groß/fett) bzw. 4.5:1 (klein) */
+:root { --points: #C8630A; }
+.cta.orange { background: #D46A06; box-shadow: 0 10px 24px -10px rgba(212, 106, 6, .75); }      /* weiß 3.58:1, nur großer fetter Text */
+.cta.blue { background: #4E62D6; box-shadow: 0 10px 24px -10px rgba(78, 98, 214, .75); }        /* weiß 5.20:1, auch für die kleine Unterzeile */
+.hint-apply { background: #D46A06; }
+.streak-splash b { color: #D46A06; }
+.demo-cap.bad { color: #C0252B; }
+/* Tippflächen (buttons.md › Best practices): mindestens 44 × 44 pt */
+.mini { width: 44px; height: 44px; }
+.x-btn { width: 44px; height: 44px; }
+.rule-tabs button { height: 40px; }
+.pv .btn { height: 40px; padding: 0 14px; }
+.lb-row { min-height: 44px; }
+.linkish { min-height: 44px; display: inline-flex; align-items: center; }
+.ach { min-height: 56px; }
+/* Mindestschrift (typography.md › Ensuring legibility): nie unter 11 pt */
+@media (max-height: 720px) { .rules { font-size: 11px; } }
+/* Tastatur: sichtbarer Fokus */
+:focus-visible { outline: 3px solid #5B3FD9; outline-offset: 2px; }
+.cell:focus-visible { outline-offset: -3px; }
+/* Bewegung ist optional (motion.md › Best practices): bei „Bewegung reduzieren“ fast keine Animationen */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+  #confetti { display: none; }
+}
+/* Mehr Kontrast (accessibility.md › Vision: höheres Kontrastschema bei „Kontrast erhöhen“) */
+@media (prefers-contrast: more) {
+  :root { --mute: #3F3852; --line: #A79C8C; }
+  .meta-chip, .card, .stat-grid div, .ach, .pv, .rules div, .tools button, .pill { box-shadow: 0 0 0 1.5px #8C8296; }
+  .cta.orange { background: #B35704; }
+  .cta.blue { background: #3D50C0; }
+}
+/* Sheets (sheets.md › Mobile): Griff oben, nach unten wischen schließt */
+.sheet .grabber { position: absolute; top: 7px; left: 50%; transform: translateX(-50%); width: 38px; height: 5px; border-radius: 3px; background: rgba(43, 35, 64, .22); z-index: 4; pointer-events: none; }
+.sheet.dark .grabber { background: rgba(255, 255, 255, .35); }
+.sheet.dragging { transition: none !important; }
+.sheet.settle { transition: transform .22s ease-out; }
+.ach-one .sheet-head { position: static; background: transparent; margin: -10px -6px -30px; padding: 0; justify-content: flex-end; }
+/* Zoom: Verschieben-Knopf rechts, leuchtet solange Verschieben frei ist */
+.statusbar .side { width: 96px; gap: 6px; }
+.mini.on { background: #5B3FD9; color: #fff; }
+.board-wrap.zoomed.moving { box-shadow: 0 0 0 3px rgba(91, 63, 217, .45), var(--lift); }
+@media (max-width: 360px) { .statusbar .side { width: 88px; } .statusbar .mini { width: 40px; height: 40px; } }

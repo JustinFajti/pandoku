@@ -10,6 +10,8 @@ module.exports = async function handler(req, res) {
   const body = await L.readBody(req);
   if (!L.validId(body.id)) return L.send(res, 400, { error: 'bad_id' });
   const pub = L.pubOf(body.id), key = 'u:' + pub, lock = 'lock:' + pub;
+  // Gelöschte Konten bleiben gelöscht: auch ein Gerät mit alter Kopie darf sie nicht wieder anlegen
+  try { const [gone] = await store.exec([['HGET', 'deleted', pub]]); if (gone) return L.send(res, 410, { error: 'deleted' }); } catch (e) { /* weiter */ }
   const events = (Array.isArray(body.events) ? body.events.slice(0, 40) : []).filter((ev) => ev && typeof ev === 'object');
   // Geschaffte Level mit dem einen, für alle gleichen Level vergleichen (vor der Sperre, große Level brauchen kurz)
   for (const ev of events) {

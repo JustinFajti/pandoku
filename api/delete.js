@@ -11,6 +11,7 @@ module.exports = async function handler(req, res) {
   const pub = L.pubOf(body.id);
   try {
     await L.releaseName(store, pub);
+    await store.exec([['HSET', 'deleted', pub, String(Date.now())]]);   // merken: dieses Konto kommt nicht wieder
     const [deleted] = await store.exec([['DEL', 'u:' + pub], ['ZREM', 'lb', pub], ['HDEL', 'names', pub], ['HDEL', 'stats', pub], ['ZREM', 'seen', pub], ['DEL', 'lock:' + pub]]);
     return L.send(res, 200, { ok: true, deleted: Number(deleted) > 0 });
   } catch (err) {

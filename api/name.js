@@ -12,7 +12,10 @@ module.exports = async function handler(req, res) {
   const name = E.cleanName(body.name);
   if (Array.from(name).length < 2) return L.send(res, 200, { ok: false, error: 'too_short' });
   try {
-    const pub = L.pubOf(body.id), ok = await L.claimName(store, pub, name);
+    const pub = L.pubOf(body.id);
+    const [gone] = await store.exec([['HGET', 'deleted', pub]]);
+    if (gone) return L.send(res, 410, { error: 'deleted' });
+    const ok = await L.claimName(store, pub, name);
     // Reservierung ohne Konto verfällt nach 30 Tagen wie ein inaktives Konto
     if (ok) { const [has] = await store.exec([['ZSCORE', 'seen', pub]]); if (has == null) await store.exec([['ZADD', 'seen', String(Date.now()), pub]]); }
     return L.send(res, 200, ok ? { ok: true, name } : { ok: false, error: 'name_taken', name });
