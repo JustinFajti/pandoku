@@ -615,70 +615,85 @@
   }
 
   // ---------- Tippen und Wischen auf dem Feld ----------
-  var drag = null, lastTap = null, DOUBLE_MS = 320;
+  var drag = null, pendingTap = null, DOUBLE_MS = 260;
   function cellAt(x, y) {
     var el = document.elementFromPoint(x, y);
     if (!el || !el.classList || !el.classList.contains('cell')) return -1;
     return Number(el.getAttribute('data-i'));
   }
-  // Ein Tipp ohne Wischen: X an oder aus. Zwei Tipps kurz hintereinander auf dasselbe Feld: Panda.
-  function finishTap(i, undoLen) {
-    var now = Date.now();
-    if (lastTap && lastTap.i === i && now - lastTap.t < DOUBLE_MS) {
-      var before = lastTap.undoLen;
-      lastTap = null;
+  // Einzelner Tipp: X an oder aus, erst wenn kein zweiter Tipp folgt.
+  function toggleX(i) {
+    if (G.won || !G.n) return;
+    var st = stateOf(i), b = { cells: [], was: [] };
+    if (st === '') { setManual(i, 1, b); sounds.x(); }
+    else if (st === 'm') setManual(i, 0, b);
+    if (b.cells.length) G.undo.push(b);
+    renderGame(); persistCur();
+  }
+  function flushTap() {
+    if (!pendingTap) return;
+    var t = pendingTap; pendingTap = null;
+    clearTimeout(t.timer);
+    toggleX(t.i);
+  }
+  // Zwei Tipps kurz hintereinander auf dasselbe Feld: direkt ein Panda, ohne X dazwischen.
+  function onTap(i) {
+    if (pendingTap && pendingTap.i === i) {
+      clearTimeout(pendingTap.timer); pendingTap = null;
       if (G.queenAt[i] || G.wrong[i]) return;
-      G.undo.length = Math.min(G.undo.length, before);
       G.manual[i] = 0;
       tryPanda(i);
       return;
     }
-    lastTap = { i: i, t: now, undoLen: undoLen };
-    persistCur();
+    flushTap();
+    if (G.queenAt[i] || G.wrong[i]) return;
+    pendingTap = { i: i, timer: setTimeout(flushTap, DOUBLE_MS) };
   }
   boardEl.addEventListener('pointerdown', function (e) {
     if (G.loading || G.won || !G.n) return;
     var i = cellAt(e.clientX, e.clientY);
     if (i < 0) return;
-    if (G.zoom) { drag = { zoom: true, start: i, x: e.clientX, y: e.clientY, undoLen: G.undo.length }; return; }
+    if (pendingTap && pendingTap.i !== i) flushTap();
+    if (G.zoom) { drag = { zoom: true, start: i, x: e.clientX, y: e.clientY }; return; }
     e.preventDefault();
     clearHint();
     try { boardEl.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
     var st = stateOf(i);
-    drag = { start: i, last: i, moved: false, undoLen: G.undo.length,
-      mode: st === '' ? 'mark' : st === 'm' ? 'pending' : 'none', batch: { cells: [], was: [] } };
-    if (drag.mode === 'mark') { setManual(i, 1, drag.batch); sounds.x(); renderGame(); }
+    drag = { start: i, last: i, moved: false, mode: st === 'm' ? 'erase' : 'mark', batch: { cells: [], was: [] } };
   });
+  function swipeOnto(j) {
+    var st = stateOf(j);
+    if (drag.mode === 'mark' && st === '') { setManual(j, 1, drag.batch); sounds.x(); }
+    else if (drag.mode === 'erase' && st === 'm') setManual(j, 0, drag.batch);
+  }
   boardEl.addEventListener('pointermove', function (e) {
     if (!drag || drag.zoom) return;
     var j = cellAt(e.clientX, e.clientY);
     if (j < 0 || j === drag.last) return;
-    drag.moved = true; drag.last = j; lastTap = null;
-    if (drag.mode === 'pending') { drag.mode = 'erase'; setManual(drag.start, 0, drag.batch); }
-    if (drag.mode === 'none') drag.mode = 'mark';
-    if (drag.mode === 'mark' && stateOf(j) === '') { setManual(j, 1, drag.batch); sounds.x(); }
-    else if (drag.mode === 'erase' && stateOf(j) === 'm') setManual(j, 0, drag.batch);
+    if (!drag.moved) {
+      drag.moved = true;
+      if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
+      swipeOnto(drag.start);
+    }
+    drag.last = j;
+    swipeOnto(j);
     renderGame();
   });
   function endDrag(e, cancelled) {
     var d = drag; drag = null;
     if (!d || G.won) return;
     if (d.zoom) {
-      if (cancelled || Math.abs(e.clientX - d.x) > 10 || Math.abs(e.clientY - d.y) > 10) { lastTap = null; return; }
+      if (cancelled || Math.abs(e.clientX - d.x) > 10 || Math.abs(e.clientY - d.y) > 10) return;
       clearHint();
-      var st = stateOf(d.start), b = { cells: [], was: [] };
-      if (st === '') { setManual(d.start, 1, b); sounds.x(); }
-      else if (st === 'm') setManual(d.start, 0, b);
-      if (b.cells.length) G.undo.push(b);
-      renderGame();
-      finishTap(d.start, d.undoLen);
+      onTap(d.start);
       return;
     }
-    if (!cancelled && !d.moved && d.mode === 'pending') setManual(d.start, 0, d.batch);
-    if (d.batch.cells.length) G.undo.push(d.batch);
-    renderGame();
-    if (cancelled || d.moved) { lastTap = null; persistCur(); return; }
-    finishTap(d.start, d.undoLen);
+    if (d.moved) {
+      if (d.batch.cells.length) G.undo.push(d.batch);
+      renderGame(); persistCur();
+      return;
+    }
+    if (!cancelled) onTap(d.start);
   }
   boardEl.addEventListener('pointerup', function (e) { endDrag(e, false); });
   boardEl.addEventListener('pointercancel', function (e) { endDrag(e, true); });
@@ -691,7 +706,7 @@
   $$('.modal').forEach(function (m) {
     m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'm-win' && m.id !== 'm-fail') m.hidden = true; });
   });
-  function goHome() { persistCur(); closeModals(); show('s-home'); renderAll(); sync(); }
+  function goHome() { flushTap(); persistCur(); closeModals(); show('s-home'); renderAll(); sync(); }
   $('#b-start').addEventListener('click', startGame);
   $('#b-home').addEventListener('click', goHome);
   $('#b-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
