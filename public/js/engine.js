@@ -94,15 +94,16 @@
       level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq,
       strength: tier === 'L' || tier === 'M' ? 1 : tier === 'S' ? 2 : 3,
       pay: TIER_PAY[tier] * (boss ? 2 : 1),
-      skipCost: 150
+      skipCost: 500
     };
   }
 
   // ---------- Regeln für Coins ----------
-  // Ausgewogen: Ein gutes Level bringt etwa 30 bis 45 Coins. Ein Joker (200) kostet damit rund 5 Level.
+  // Ausgewogen: Ein gutes Level bringt etwa 25 bis 45 Coins. Tipp (80) ≈ 2 Level, Joker (200) ≈ 5 Level,
+  // Extra-Leben (150) ≈ 4 Level, Skip (500) ≈ 12 Level. Ein Skip bringt selbst keine Coins: Durchspielen lohnt sich immer mehr.
   var RULES = {
     startCoins: 0, startJokers: 3, startHints: 3, startSkips: 1, lives: 3,
-    prices: { joker: 200, hint: 80, skip: 150, life: 120, pack: 850 },
+    prices: { joker: 200, hint: 80, skip: 500, life: 150, pack: 850 },
     bonusClean: 10, bonusNoAid: 5, lifePenalty: 4, minReward: 3,
     streakStep: 2, streakMax: 10, nameMax: 10
   };

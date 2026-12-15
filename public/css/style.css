@@ -93,7 +93,7 @@ input:focus { border-color: var(--accent); }
 .statusbar .side { width: 44px; display: flex; }
 .statusbar .side.right { justify-content: flex-end; }
 .lives { display: flex; gap: 6px; background: var(--card); border-radius: 999px; padding: 6px 16px; flex: none; }
-.lives svg { width: 26px; height: 26px; }
+.lives svg { width: 21px; height: 28px; }
 .rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; line-height: 1.25; }
 .rules div { background: var(--card); border-radius: 10px; padding: 7px; display: flex; align-items: center; gap: 6px; }
 .rules svg { width: 28px; height: 28px; overflow: visible; }
@@ -115,21 +115,21 @@ input:focus { border-color: var(--accent); }
 .cell { aspect-ratio: 1 / 1; border: none; padding: 0; margin: 0; border-radius: var(--rad, 8px); display: flex; align-items: center; justify-content: center; position: relative; color: rgba(43, 35, 64, .55); }
 .cell.darkc { color: rgba(255, 255, 255, .8); }
 .cell svg { width: 86%; height: 86%; pointer-events: none; }
-.cell.x svg, .cell svg.out { width: 44%; height: 44%; color: #fff; filter: drop-shadow(0 1px 1.5px rgba(43, 35, 64, .45)); }
-.cell.x svg { animation: xin .2s cubic-bezier(.2, 1.5, .4, 1); }
+.cell.x svg, .cell svg.out { width: 66%; height: 66%; color: #fff; --xo: rgba(43, 35, 64, .38); }
+.cell.x svg { animation: xin .22s steps(4, end); }
 .cell svg.out { animation: xout .25s ease-in forwards; }
 .cell.q svg { animation: pop .28s cubic-bezier(.2, 1.6, .4, 1); }
-.cell.bad svg { width: 78%; height: 78%; color: #E3242B; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
+.cell.bad svg { width: 70%; height: 70%; color: #E3242B; --xo: #FFFFFF; }
 .cell.glow { animation: shine .5s ease-out; }
 .conflict { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; }
 .conflict line { stroke-linecap: round; }
 .conflict .glow { stroke: rgba(227, 36, 43, .45); stroke-width: 8; filter: blur(2.5px); }
 .conflict .over { stroke: #E3242B; stroke-width: 3.5; stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw .3s ease-out forwards; }
-.conflict .mark { color: #E3242B; filter: drop-shadow(0 1px 1.5px rgba(43, 35, 64, .45)); }
+.conflict .mark { color: #E3242B; --xo: #FFFFFF; }
 .conflict .mark { transform-box: fill-box; transform-origin: center; animation: pop .3s .2s cubic-bezier(.2, 1.6, .4, 1) both; }
 .cell.zone { z-index: 2; box-shadow: inset 0 0 0 2.5px #FFE58A, 0 0 9px 2px rgba(255, 210, 80, .85); }
 .ghost.shock svg { animation: pop .25s cubic-bezier(.2, 1.6, .4, 1); }
-.cell.bad2 svg { width: 78%; height: 78%; color: #F26B1D; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
+.cell.bad2 svg { width: 70%; height: 70%; color: #F26B1D; --xo: #FFFFFF; }
 .rules div.alert { background: #FBD3D3; box-shadow: inset 0 0 0 2px #F3A5A5; animation: shake .35s; }
 .rules div { transition: background .2s; }
 .cell.nope { animation: shake .35s; z-index: 3; }
@@ -225,7 +225,7 @@ input:focus { border-color: var(--accent); }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes cfade { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes xin { from { transform: scale(.3) rotate(-60deg); opacity: 0; } to { transform: scale(1) rotate(0deg); opacity: 1; } }
+@keyframes xin { from { transform: scale(.35); opacity: .2; } to { transform: scale(1); opacity: 1; } }
 @keyframes xout { from { transform: scale(1); opacity: 1; } to { transform: scale(.7); opacity: 0; } }
 @keyframes pulse { from { filter: brightness(1); transform: scale(1); } to { filter: brightness(1.25); transform: scale(1.08); } }
 @keyframes bob { from { transform: translateY(-4px) rotate(-6deg); } to { transform: translateY(4px) rotate(6deg); } }
@@ -416,3 +416,26 @@ button, a.round, .legal-links a { transition: transform .16s cubic-bezier(.3, 1.
   .top-right { gap: 6px; }
   .home-top .round { width: 40px; height: 40px; }
 }
+
+/* Leben als Bambushalme; ein verlorener knickt um und wird blass */
+.lives { gap: 8px; align-items: flex-end; }
+.lives svg.lost { animation: snap .6s steps(6, end); transform-origin: 50% 100%; }
+@keyframes snap { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg) translateY(1px); } 60% { transform: rotate(10deg); } 100% { transform: rotate(0); } }
+@media (max-height: 720px) { .lives svg { width: 17px; height: 23px; } }
+.cell .ghost svg { --xo: rgba(43, 35, 64, .4); }
+
+/* ---------- Regel-Erklärung mit Animation ---------- */
+.rules div[data-rule] { cursor: pointer; }
+.rules div[data-rule]:active { transform: scale(.97); }
+.rule-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #EEE8DE; border-radius: 12px; padding: 3px; }
+.rule-tabs button { border: none; background: none; height: 34px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; color: var(--mute); }
+.rule-tabs button.on { background: #fff; color: var(--ink); box-shadow: var(--lift); }
+#rule-text { margin: 0; font-size: 15px; line-height: 1.45; }
+.demo { position: relative; align-self: center; width: min(100%, 300px); background: #fff; border-radius: 18px; padding: 8px; box-shadow: var(--lift); }
+.demo-board { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.demo-board .cell { cursor: default; transition: filter .25s; }
+.demo-board.focus .cell:not(.lit) { filter: brightness(.55) saturate(.6); }
+.demo-board .cell.lit { z-index: 2; box-shadow: inset 0 0 0 2.5px #FFE58A, 0 0 9px 2px rgba(255, 210, 80, .85); }
+.demo-board .cell .ghost svg { width: 86%; height: 86%; }
+.demo-cap { margin: 0; min-height: 2.9em; text-align: center; font-weight: 700; font-size: 15px; line-height: 1.4; transition: opacity .2s; }
+.demo-cap.bad { color: #D42A31; }

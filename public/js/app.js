@@ -450,6 +450,95 @@
     list.insertBefore(card, list.firstChild);
   }
 
+  // ---------- Regeln erklärt: groß, kurz und mit kleiner Animation ----------
+  var DEMO_REG = [0, 0, 1, 1, 1, 0, 0, 1, 2, 2, 3, 0, 0, 2, 2, 3, 3, 4, 4, 2, 3, 3, 4, 4, 4];
+  var DEMO_COL = ['#6BA4E0', '#E07A9B', '#4FB3A9', '#F0A04B', '#C9A27E'];
+  var RULE_INFO = [
+    { title: '1 Panda pro Farbe', text: 'Jede Farbe bekommt genau einen Panda. Sitzt einer drin, ist die Farbe voll: Alle anderen Felder dieser Farbe bekommen ein X.' },
+    { title: '1 Panda pro Zeile und Spalte', text: 'In jeder Zeile und in jeder Spalte sitzt genau ein Panda. Sein Platz sperrt also die ganze Zeile und die ganze Spalte.' },
+    { title: 'Pandas berühren sich nicht', text: 'Pandas brauchen Platz. Kein Panda darf einen anderen berühren, auch nicht schräg an der Ecke. Die 8 Felder rundherum bleiben frei.' }
+  ];
+  // Was die Animation pro Regel zeigt. Felder als Zeile * 5 + Spalte.
+  function demoPlan(r) {
+    var regionOf = function (R) { var o = []; for (var k = 0; k < 25; k++) if (DEMO_REG[k] === R) o.push(k); return o; };
+    if (r === 0) return { q: 0, bad: 12, lit: regionOf(0), xs: [1, 5, 6, 11, 12],
+      c1: 'Das ist die blaue Farbe. Ein Panda kommt hinein.', c2: 'Ein zweiter Panda in derselben Farbe? Geht nicht!', c3: 'Darum bekommt der Rest der Farbe ein X.' };
+    if (r === 1) {
+      var line = [10, 11, 12, 14, 3, 8, 18, 23];
+      line.sort(function (a, b) { var d = function (k) { return Math.abs(((k / 5) | 0) - 2) + Math.abs(k % 5 - 3); }; return d(a) - d(b); });
+      return { q: 13, bad: 10, lit: line.concat([13]), xs: line,
+        c1: 'Ein Panda sitzt in der 3. Zeile und der 4. Spalte.', c2: 'Noch einer in derselben Zeile? Geht nicht!', c3: 'Darum bekommen seine Zeile und seine Spalte ein X.' };
+    }
+    var ring = [6, 7, 8, 13, 18, 17, 16, 11];
+    return { q: 12, bad: 18, lit: ring.concat([12]), xs: ring,
+      c1: 'Ein Panda sitzt in der Mitte.', c2: 'Schräg daneben? Das ist auch Berühren. Geht nicht!', c3: 'Darum bekommen alle 8 Felder drumherum ein X.' };
+  }
+  var demo = { rule: 0, timers: [] };
+  function demoStop() { demo.timers.forEach(clearTimeout); demo.timers = []; }
+  function demoAt(ms, fn) { demo.timers.push(setTimeout(fn, ms)); }
+  function demoRun() {
+    demoStop();
+    var r = demo.rule, plan = demoPlan(r), board = $('#rule-board'), cap = $('#rule-cap'), html = '', k;
+    for (k = 0; k < 25; k++) html += '<div class="cell" style="background:' + DEMO_COL[DEMO_REG[k]] + '"></div>';
+    board.innerHTML = html; board.className = 'demo-board';
+    var C = Array.prototype.slice.call(board.children);
+    var say = function (t, bad) { cap.textContent = t; cap.classList.toggle('bad', !!bad); };
+    say('\u00a0'); var t = 450;
+    demoAt(t, function () {
+      board.classList.add('focus');
+      if (r === 0) plan.lit.forEach(function (j) { C[j].classList.add('lit'); });
+      say(plan.c1);
+    });
+    t += r === 0 ? 1100 : 350;
+    demoAt(t, function () { C[plan.q].classList.add('q', 'lit'); C[plan.q].innerHTML = pandaSvg(plan.q); sounds.place(); });
+    t += 1400;
+    demoAt(t, function () {                                  // zweiter Panda: beide erschrecken, roter Strich mit X
+      var a = C[plan.bad], b = C[plan.q];
+      a.classList.add('lit', 'nope'); a.innerHTML = '<span class="ghost panda">' + icon('i-shock') + '</span>'; b.innerHTML = icon('i-shock');
+      var x1 = a.offsetLeft + a.offsetWidth / 2, y1 = a.offsetTop + a.offsetHeight / 2, x2 = b.offsetLeft + b.offsetWidth / 2, y2 = b.offsetTop + b.offsetHeight / 2;
+      var len = Math.ceil(Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))) + 2, xs = a.offsetWidth * 0.44, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'conflict');
+      svg.innerHTML = '<line class="glow" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>' +
+        '<line class="over" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" style="--len:' + len + '"/>' +
+        '<use class="mark" href="#i-x" x="' + (mx - xs / 2) + '" y="' + (my - xs / 2) + '" width="' + xs + '" height="' + xs + '"/>';
+      board.appendChild(svg);
+      say(plan.c2, true); sounds.bad();
+    });
+    t += 2000;
+    demoAt(t, function () {
+      var sv = board.querySelector('.conflict'); if (sv) sv.remove();
+      C[plan.bad].innerHTML = ''; C[plan.bad].classList.remove('nope', 'lit');
+      C[plan.q].innerHTML = pandaSvg(plan.q);
+      plan.lit.forEach(function (j) { C[j].classList.add('lit'); });
+      say(plan.c3);
+    });
+    t += 550;
+    plan.xs.forEach(function (j, n) {
+      demoAt(t + n * 140, function () { C[j].classList.add('x'); C[j].innerHTML = icon('i-x'); if (n % 2 === 0) sounds.x(); });
+    });
+    t += plan.xs.length * 140 + 2300;
+    demoAt(t, function () { board.classList.remove('focus'); plan.lit.forEach(function (j) { C[j].classList.remove('lit'); }); });
+    t += 1300;
+    demoAt(t, demoRun);                                      // und von vorn
+  }
+  function openRule(r) {
+    demo.rule = r;
+    $('#rule-title').textContent = RULE_INFO[r].title;
+    $('#rule-text').textContent = RULE_INFO[r].text;
+    $$('.rule-tabs button').forEach(function (b) { var on = Number(b.getAttribute('data-r')) === r; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    openModal('m-rule');
+    demoRun();
+  }
+  $$('#g-rules [data-rule]').forEach(function (el) {
+    var go = function () { if (!G.busy) openRule(Number(el.getAttribute('data-rule'))); };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  $$('.rule-tabs button').forEach(function (b) { b.addEventListener('click', function () { openRule(Number(b.getAttribute('data-r'))); }); });
+  // Die Animation hört auf, sobald das Fenster zu ist
+  new MutationObserver(function () { if ($('#m-rule').hidden) demoStop(); }).observe($('#m-rule'), { attributes: true, attributeFilter: ['hidden'] });
+
   // ---------- Anzeige: Einstellungen und Konten ----------
   function renderSettings() {
     $('#acc-title').textContent = S.name + ' · Level ' + S.level;
@@ -520,8 +609,8 @@
   var SHOP = [
     { item: 'joker', name: 'Joker', desc: 'Setzt einen richtigen Panda aufs Feld.', icon: 'i-wink', tint: '#EDE7FB' },
     { item: 'hint', name: 'Tipp', desc: 'Zeigt den nächsten logischen Schritt mit Erklärung.', icon: 'i-bulb', tint: '#FDF1D3' },
-    { item: 'skip', name: 'Skip', desc: 'Überspringt ein Level ohne Coins abzuziehen.', icon: 'i-skip', tint: '#FDE7CF' },
-    { item: 'life', name: 'Extra-Leben', desc: 'Rettet dich einmal, wenn alle Leben weg sind.', icon: 'i-heart-plus', tint: '#FBE1E8' },
+    { item: 'skip', name: 'Skip', desc: 'Überspringt ein Level. Für das übersprungene Level gibt es keine Coins.', icon: 'i-skip', tint: '#FDE7CF' },
+    { item: 'life', name: 'Extra-Leben', desc: 'Rettet dich einmal, wenn alle Leben weg sind.', icon: 'i-bamboo-plus', tint: '#E3F3DA' },
     { item: 'pack', name: 'Joker-Paket', desc: 'Fünf Joker mit Rabatt.', icon: 'i-wink', tint: '#DDF0EE', badge: '×5' }
   ];
   function renderShop() {
@@ -680,8 +769,10 @@
     if (heads.getAttribute('data-html') !== html) { heads.innerHTML = html; heads.setAttribute('data-html', html); }
     heads.setAttribute('aria-label', G.queens.length + ' von ' + n + ' Farben fertig');
     var lives = '';
-    for (i = 0; i < RULES.lives; i++) lives += icon(i < G.lives ? 'i-heart' : 'i-heart-off');
-    $('#g-lives').innerHTML = lives;
+    var lostNow = G.shownLives != null && G.lives < G.shownLives ? G.lives : -1;
+    G.shownLives = G.lives;
+    for (i = 0; i < RULES.lives; i++) lives += '<svg' + (i === lostNow ? ' class="lost"' : '') + '><use href="#' + (i < G.lives ? 'i-bamboo' : 'i-bamboo-off') + '"/></svg>';
+    if ($('#g-lives').getAttribute('data-l') !== lives) { $('#g-lives').innerHTML = lives; $('#g-lives').setAttribute('data-l', lives); }
     $('#g-lives').setAttribute('aria-label', G.lives + ' Leben übrig');
     var ptsEl = $('#g-points'), ptsTxt = fmt(G.pts);
     if (ptsEl.textContent !== ptsTxt) {
@@ -1001,7 +1092,7 @@
     if (S.skips > 0) {
       $('#skip-text').textContent = (S.skips === 1 ? 'Du setzt deinen letzten Skip ein.' : 'Du setzt einen deiner ' + S.skips + ' Skips ein.') + ' Für dieses Level gibt es keine Coins.';
     } else if (S.coins >= price) {
-      $('#skip-text').textContent = 'Du hast keinen Skip mehr. Er kostet ' + price + ' Coins, danach hast du ' + fmt(S.coins - price) + '.';
+      $('#skip-text').textContent = 'Du hast keinen Skip mehr. Er kostet ' + fmt(price) + ' Coins, danach hast du ' + fmt(S.coins - price) + '. Für dieses Level gibt es keine Coins.';
     } else {
       toast('Dafür fehlen dir ' + fmt(price - S.coins) + ' Coins.');
       return false;
