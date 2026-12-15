@@ -163,6 +163,10 @@
   function toast(text, combo) {
     var el = $('#toast');
     el.textContent = text; el.className = 'toast' + (combo ? ' combo' : ''); el.hidden = false;
+    // im Spiel unter den Regeln einblenden, damit Bambus und Punkte nie verdeckt sind
+    var game = $('#s-game'), rules = $('#g-rules');
+    var modal = $$('.modal').some(function (m) { return !m.hidden; });
+    el.style.top = game && !game.hidden && rules && !modal ? Math.round(rules.getBoundingClientRect().bottom + 8) + 'px' : '';
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.hidden = true; }, combo ? 800 : 2200);
   }
@@ -305,7 +309,23 @@
   function show(id) {
     $$('.screen').forEach(function (s) { s.hidden = s.id !== id; });
     window.scrollTo(0, 0);
+    fitScreens();
   }
+  // Nichts darf über den Bildschirm hinausragen: Spielfeld bzw. Panda werden notfalls etwas kleiner
+  function fitScreens() {
+    var g = $('#s-game'), h = $('#s-home');
+    if (g && !g.hidden && !G.zoom) {
+      wrapEl.style.maxWidth = '';
+      var over = g.scrollHeight - g.clientHeight;
+      if (over > 0) wrapEl.style.maxWidth = Math.max(200, wrapEl.offsetWidth - over - 2) + 'px';
+    }
+    if (h && !h.hidden) {
+      var m = $('#mascot'); m.style.maxWidth = '';
+      var o2 = h.scrollHeight - h.clientHeight;
+      if (o2 > 0) m.style.maxWidth = Math.max(150, m.offsetWidth - o2 * 1.55 - 2) + 'px';
+    }
+  }
+  window.addEventListener('resize', function () { fitScreens(); });
   function renderAll() {
     var pre = !consented();
     document.body.classList.toggle('preconsent', pre);
@@ -735,7 +755,7 @@
       G.loading = false;
       $('#g-loading').hidden = true;
       boardEl.style.height = '';
-      recompute(); renderGame();
+      recompute(); renderGame(); fitScreens();
       if (!test) getLevel(level + 1);   // nächstes Level schon im Hintergrund bauen
     });
   }
@@ -969,7 +989,7 @@
     cellEl.classList.remove('glow'); void cellEl.offsetWidth; cellEl.classList.add('glow');
     setTimeout(function () { cellEl.classList.remove('glow'); }, 600);
     sparkle(cellEl);
-    if (G.queens.length === G.n) { G.won = true; setTimeout(win, 420); }
+    if (G.queens.length === G.n) { G.won = true; fillRestX(); }
   }
   // Alle Pandas schauen kurz traurig (der im Weg stehende bleibt erschrocken).
   var sadTimer = 0;
@@ -1019,6 +1039,22 @@
     (G.givens || []).forEach(function (q) { G.queenAt[q] = 1; G.queens.push(q); });
     clearHint(); recompute(); renderGame(); persistCur(); closeModals();
   }
+  // Letzter Panda gesetzt: alle noch leeren Felder bekommen nacheinander ein X (von der Mitte nach außen), dann kommt „Geschafft“
+  function fillRestX() {
+    var n = G.n, game = G, last = G.queens[G.queens.length - 1], lr = (last / n) | 0, lc = last % n, todo = [];
+    for (var k = 0; k < n * n; k++) if (!G.queenAt[k] && !G.manual[k] && !G.wrong[k]) todo.push(k);
+    todo.sort(function (a, b) { return (Math.abs(((a / n) | 0) - lr) + Math.abs(a % n - lc)) - (Math.abs(((b / n) | 0) - lr) + Math.abs(b % n - lc)); });
+    var steps = Math.min(12, todo.length), per = steps ? Math.ceil(todo.length / steps) : 0, step = 0;
+    function next() {
+      if (G !== game) return;
+      if (step >= steps) { setTimeout(function () { if (G === game) win(); }, 380); return; }
+      todo.slice(step * per, (step + 1) * per).forEach(function (k) { G.manual[k] = 1; });
+      step++; renderGame();
+      if (step % 2) sounds.x();
+      setTimeout(next, 45);
+    }
+    setTimeout(next, 260);
+  }
   function win() {
     var sp = G.sp;
     if (G.test) {
@@ -1035,7 +1071,9 @@
     S.level = G.level + 1; S.cur = null;
     save(); syncSoon();
     var next = E.spec(S.level);
-    $('#w-sub').textContent = 'Level ' + G.level + ' · ' + (sp.boss ? 'Boss · ' : '') + sp.tierName + ' · IQ ' + sp.iq;
+    $('#w-level').textContent = 'Level ' + fmt(G.level);
+    $('#w-tier').textContent = (sp.boss ? 'Boss · ' : '') + sp.tierName; $('#w-tier').className = 'win-tier t-' + sp.tier;
+    $('#w-iq').textContent = 'IQ ' + sp.iq;
     var stars = G.mistakes === 0 ? 3 : G.mistakes <= 2 ? 2 : 1, sh = '';
     for (var i = 0; i < stars; i++) sh += icon('i-star');
     $('#w-stars').innerHTML = sh;
@@ -1046,7 +1084,7 @@
     if (rw.streak) lines += '<div><span>Serie: ' + S.streak + ' Level in Folge</span><b>+' + rw.streak + '</b></div>';
     lines += '<div class="total"><span>Coins</span><b>+' + rw.total + '</b></div>';
     $('#w-sums').innerHTML = lines;
-    $('#b-next').textContent = 'Weiter zu Level ' + next.level + ' · ' + (next.boss ? 'Boss' : next.tierName);
+    $('#b-next').textContent = 'Weiter zu Level ' + fmt(next.level);
     sounds.win(); vibe([30, 40, 30, 40, 80]); confetti();
     renderAll();
     openModal('m-win');
@@ -1284,7 +1322,7 @@
     e.preventDefault();
     clearHint();
     var st = stateOf(i);
-    drag = { start: i, last: i, moved: false, mode: st === 'm' ? 'erase' : 'mark', batch: { cells: [], was: [] } };
+    drag = { start: i, last: i, moved: false, x0: e.clientX, y0: e.clientY, mode: st === 'm' ? 'erase' : 'mark', batch: { cells: [], was: [] } };
   });
   function swipeOnto(j) {
     var st = stateOf(j);
@@ -1302,12 +1340,16 @@
     }
     if (!drag) return;
     var j = cellAt(e.clientX, e.clientY);
-    if (j < 0 || j === drag.last) return;
     if (!drag.moved) {
+      // Finger bewegt sich deutlich weg (auch aus dem Feld hinaus): sofort als Wischen zählen
+      var mx = e.clientX - (drag.x0 || e.clientX), my = e.clientY - (drag.y0 || e.clientY);
+      if (j === drag.start || (j < 0 && mx * mx + my * my < 144)) return;
       drag.moved = true;
       if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
       swipeOnto(drag.start);
+      renderGame();
     }
+    if (j < 0 || j === drag.last) return;
     drag.last = j;
     swipeOnto(j);
     renderGame();
@@ -1342,7 +1384,7 @@
   // ---------- Fenster und Knöpfe ----------
   function openModal(id) { $('#' + id).hidden = false; }
   function closeModals() { $$('.modal').forEach(function (m) { if (m.id !== 'm-welcome') m.hidden = true; }); }
-  $$('[data-close]').forEach(function (b) { b.addEventListener('click', closeModals); });
+  $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { var m = b.closest('.modal'); if (m) m.hidden = true; else closeModals(); }); });
   $$('.modal').forEach(function (m) {
     m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'm-win' && m.id !== 'm-fail' && m.id !== 'm-welcome') m.hidden = true; });
   });
@@ -1351,6 +1393,8 @@
   $('#b-home').addEventListener('click', goHome);
   $('#b-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
   $('#b-win-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
+  $('#b-home-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });
+  $('#b-game-shop').addEventListener('click', function () { flushTap(); renderShop(); openModal('m-shop'); });
   var settingsFrom = 's-home';
   function openSettings(from) {
     settingsFrom = from;

@@ -511,3 +511,25 @@ svg { image-rendering: pixelated; }
   78% { opacity: 1; transform: translate(-50%, -116%); } 100% { opacity: 0; transform: translate(-50%, -135%); } }
 @keyframes thumb-wave { 50% { transform: rotate(-14deg); } }
 .cell.saved { z-index: 2; box-shadow: inset 0 0 0 2.5px #fff, 0 0 10px 2px rgba(124, 195, 122, .9); transition: box-shadow .2s; }
+
+/* ---------- Kein Scrollen auf Start und Spielfeld: alles passt aufs Handy ---------- */
+html, body { overflow: hidden; height: 100%; }
+#app { height: 100%; min-height: 0; }
+.screen { height: 100dvh; min-height: 0; overflow: hidden; }
+#s-home, #s-game { touch-action: manipulation; overscroll-behavior: none; }
+#s-settings { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.stage { min-height: 0; }
+/* Coins-Knopf: kleines Plus zeigt, dass es dort zum Shop geht */
+.pill.coins { position: relative; cursor: pointer; }
+.pill.coins .plus { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 50%; background: #F0962A; color: #fff;
+  font-style: normal; font-weight: 900; font-size: 14px; line-height: 18px; text-align: center; box-shadow: 0 2px 5px -1px rgba(240, 150, 42, .7); }
+.preconsent .pill.coins .plus { display: none; }
+.purse .pill.coins { border: none; font: inherit; font-weight: 700; color: inherit; }
+/* „Geschafft“: Level groß, darunter Zeichen, Schwierigkeit und IQ */
+.win-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 2px; }
+.win-level { font-family: var(--display); font-size: 40px; font-weight: 900; letter-spacing: -.8px; line-height: 1.05; }
+.win-icon { width: 46px; height: 46px; margin: 2px 0; }
+.win-tier { font-size: 14px; font-weight: 800; color: var(--ink); padding: 4px 14px; border-radius: 999px; }
+.win-iq { font-size: 15px; font-weight: 700; opacity: .85; }
+.sheet.dark .win-title { font-size: 26px; margin: 0; }
+.board-wrap { margin-left: auto; margin-right: auto; width: 100%; }

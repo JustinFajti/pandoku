@@ -77,7 +77,7 @@
       <button class="avatar" id="b-profile" aria-label="Profil und Einstellungen">
         <svg><use href="#i-panda"/></svg><span id="h-name">Panda</span>
       </button>
-      <button class="pill coins" id="b-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></button>
+      <button class="pill coins" id="b-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span><i class="plus" aria-hidden="true">+</i></button>
       <div class="top-right">
         <button class="round" id="b-ach" aria-label="Erfolge"><svg class="ic22"><use href="#i-trophy"/></svg></button>
         <button class="round" id="b-settings" aria-label="Einstellungen"><svg class="ic22"><use href="#i-gear"/></svg></button>
@@ -94,6 +94,7 @@
 
     <div class="home-meta">
       <span class="meta-chip" id="h-time"><svg class="ic16"><use href="#i-clock"/></svg><span id="h-time-text">0 Min gespielt</span></span>
+      <button class="meta-chip btn-chip" id="b-home-shop"><svg class="ic16"><use href="#i-bag"/></svg><span>Shop</span></button>
       <button class="meta-chip btn-chip" id="b-preview"><svg class="ic16"><use href="#i-eye"/></svg><span>Level-Vorschau</span></button>
     </div>
     <div class="home-actions">
@@ -134,7 +135,7 @@
     <div class="tier" id="g-tier">Leicht · IQ 60</div>
     </div>
 
-    <div class="purse"><div class="pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div></div>
+    <div class="purse"><button class="pill coins" id="b-game-shop" aria-label="Coins und Shop"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span><i class="plus" aria-hidden="true">+</i></button></div>
 
     <div class="tools">
       <button id="t-joker"><svg><use href="#i-wink"/></svg><span>Joker</span><em id="n-joker">3</em></button>
@@ -210,9 +211,14 @@
 <div class="modal" id="m-win" hidden>
   <div class="sheet dark">
     <button class="x-btn x-float" id="b-win-x" aria-label="Zurück zum Start"><svg><use href="#i-close"/></svg></button>
-    <small id="w-sub">Level 1 · Leicht · IQ 60</small>
-    <div class="row center gap12"><svg class="ic52"><use href="#i-panda"/></svg><h1>Geschafft!</h1></div>
+    <div class="win-head">
+      <b class="win-level" id="w-level">Level 1</b>
+      <svg class="ic52 win-icon" aria-hidden="true"><use href="#i-wink"/></svg>
+      <span class="win-tier" id="w-tier">Leicht</span>
+      <span class="win-iq" id="w-iq">IQ 60</span>
+    </div>
     <div class="row center gap5" id="w-stars"></div>
+    <h1 class="win-title">Geschafft!</h1>
     <div class="sums" id="w-sums"></div>
     <button class="btn gold big" id="b-next">Weiter</button>
     <button class="btn ghost" id="b-win-shop">Zum Shop</button>
