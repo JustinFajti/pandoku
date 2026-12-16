@@ -1223,6 +1223,8 @@
   }
   // Welcher Stil überwiegt? Danach richten sich Begrüßung, Geste und was beim Doppeltippen aufsteigt.
   function vibe() { return isRoad() ? 'road' : isFancy() ? 'fancy' : FLYER[STYLE.back] ? 'fly' : isCute() ? 'cute' : ''; }
+  // Der Panda eines anderen Spielers stellt sich vor, passend zu seinem Outfit
+  var IAM = { road: ['Was geht, ich bin ', '.'], fancy: ['Guten Tag, ich bin ', '.'], fly: ['Hey, ich bin ', '!'], cute: ['Hihi, ich bin ', '!'], '': ['Hallo, ich bin ', '!'] }, intro = false;
   var HELLO = { road: ['Was geht, ', '?', 'Was geht?'], fancy: ['Guten Tag, ', '.', 'Guten Tag.'], fly: ['Flieg mit, ', '!', 'Flieg mit!'], cute: ['Hihi, ', '!', 'Hihi!'], '': ['Hallo, ', '!', 'Hallo!'] };
   function reactTo(p, now) {
     holding = false;
@@ -1275,7 +1277,7 @@
   function drawBubble() {
     var b = bubble; bubble = null;
     if (!b || b.a <= 0.02) return;
-    var k = view.width / W, px = view.width / LW, hl = HELLO[vibe()], text = userName ? hl[0] + userName + hl[1] : hl[2];
+    var k = view.width / W, px = view.width / LW, hl = HELLO[vibe()], im = IAM[vibe()], text = userName ? (intro ? im[0] + userName + im[1] : hl[0] + userName + hl[1]) : hl[2];
     vctx.save();
     vctx.globalAlpha = b.a;
     var fs = Math.round(14 * k);
@@ -1468,7 +1470,7 @@
       else if (d.t === 'size') { cssW = d.w || cssW; dpr = d.dpr || dpr; lastIdx = -1; wake(); }
       else if (d.t === 'run') { want = !!d.on; run(want); }
       else if (d.t === 'dark') { DARK = !!d.on; lastIdx = -1; wake(); }
-      else if (d.t === 'name') userName = String(d.name || '').slice(0, 12);
+      else if (d.t === 'name') { userName = String(d.name || '').slice(0, 12); intro = !!d.intro; }
       else if (d.t === 'reduce') reduce = !!d.on;
       else if (d.t === 'tap') { tapped(now()); wake(); }
       else if (d.t === 'clock') { animT = +d.v || 0; lastIdx = -1; }
@@ -1556,15 +1558,15 @@
       hook(); show(canvas, bare);
     },
     setDark: function (d) { DARK = !!d; lastIdx = -1; if (worker) post({ t: 'dark', on: DARK }); else wake(); },
-    setName: function (n) { if (guestPrev && n) { guestPrev.name = String(n).slice(0, 12); return; } userName = String(n || '').slice(0, 12); if (worker) post({ t: 'name', name: userName }); },
+    setName: function (n, who) { if (guestPrev && n && !who) { guestPrev.name = String(n).slice(0, 12); return; } userName = String(n || '').slice(0, 12); intro = !!who; if (worker) post({ t: 'name', name: userName, intro: intro }); },
     tap: function () { if (worker) post({ t: 'tap' }); else { tapped(now()); wake(); } },
     usesWorker: function () { return !!worker; },
     setStyle: function (v) { if (guestPrev && !this.__g) { guestPrev.style = v || 'm|||'; return; } styleStr = v || 'm|||'; STYLE = parseStyle(v); lastIdx = -1; if (worker) post({ t: 'style', v: v }); else wake(); },
     // Panda eines anderen Spielers zeigen (z. B. im Profil aus der Bestenliste). Danach kommt der eigene genau so zurück, wie er war.
-    guest: function (canvas, style) {
+    guest: function (canvas, style, who) {
       if (!canvas) return;
       if (!guestPrev) guestPrev = { el: active, bare: activeBare, style: styleStr, t: animT, name: userName };
-      this.setStyle(style); this.setName(''); hook(); show(canvas, true);
+      this.setStyle(style); this.setName(who || '', !!who); hook(); show(canvas, true);   // mit Namen stellt er sich beim Doppeltipp vor
     },
     unguest: function () {
       if (!guestPrev) return;

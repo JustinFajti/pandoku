@@ -82,6 +82,11 @@ module.exports = async function handler(req, res) {
       }
       if (f.level != null) { u.level = int(f.level, 1, 999999); u.reached = Date.now(); }
       ['coins', 'jokers', 'hints', 'skips', 'extra', 'bamboo'].forEach((k) => { if (f[k] != null && f[k] !== '') u[k] = int(f[k], 0, 99999999); });
+      // alles, was im Spielerprofil der Bestenliste steht, lässt sich hier richtigstellen
+      if (f.solved != null && f.solved !== '') u.solved = int(f.solved, 0, 999999);
+      if (f.bestStreak != null && f.bestStreak !== '') u.bestStreak = int(f.bestStreak, 0, 999999);
+      if (f.bestIQ != null && f.bestIQ !== '') u.bestIQ = int(f.bestIQ, 0, 999);
+      if ((u.streak || 0) > (u.bestStreak || 0)) u.streak = u.bestStreak || 0;   // die laufende Serie kann nie länger sein als die beste
       if (f.minutes != null && f.minutes !== '') { u.playtime = int(f.minutes, 0, 9999999) * 60; u.playAt = Date.now(); }
       u.rev = (u.rev || 0) + 1;   // Geräte übernehmen den geänderten Stand beim nächsten Abgleich
       await saveUser(pub, u);

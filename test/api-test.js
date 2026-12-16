@@ -102,7 +102,8 @@ function call(handler, body) {
   r = await call(admin, { code: 'admin-test-test', action: 'list' }); assert.equal(r.code, 200);
   const lost = r.json.users.find((u) => u.name === 'Vergessen'); assert.ok(lost && !JSON.stringify(r.json).includes('PANDA-'));
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Justin F', coins: 999 } }); assert.equal(r.json.ok, false, 'vergebener Name');
-  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Wieder', coins: 999, level: 12, jokers: 7, minutes: 90 } }); assert.equal(r.json.user.coins, 999); assert.equal(r.json.user.level, 12); assert.equal(r.json.user.playtime, 5400);
+  r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'update', pub: lost.pub, fields: { name: 'Wieder', coins: 999, level: 12, jokers: 7, minutes: 90, solved: 11, bestStreak: 9, bestIQ: 150 } });
+  assert.equal(r.json.user.solved, 11); assert.equal(r.json.user.bestStreak, 9); assert.equal(r.json.user.bestIQ, 150); assert.equal(r.json.user.coins, 999); assert.equal(r.json.user.level, 12); assert.equal(r.json.user.playtime, 5400);
   const check = require('../api/check.js');
   r = await call(check, { id: 'PANDA-KKKK-LLLL-MMMM' }); assert.equal(r.code, 200); assert.equal(r.json.rev, 1, 'Admin-Änderung sofort sichtbar');
   r = await call(admin, { code: 'ADMIN-TEST-TEST', action: 'rekey', pub: lost.pub }); const nid = r.json.id; assert.ok(/^PANDA-/.test(nid));

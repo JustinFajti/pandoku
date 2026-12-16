@@ -3,7 +3,7 @@
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
   // Spielversion: Build 73 wird zu 0.7.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 77;
+  var BUILD = 79;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -531,7 +531,7 @@
       ['Erfolge', d.ach + ' / ' + E.ACHIEVEMENTS.length], ['Bester IQ', d.iq ? String(d.iq) : '–']];
     $('#pl-stats').innerHTML = cells.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
     openModal('m-player');
-    if (window.PandokuMascot && PandokuMascot.guest) { PandokuMascot.__g = true; PandokuMascot.guest($('#pl-mascot'), plStyle); PandokuMascot.__g = false; }
+    if (window.PandokuMascot && PandokuMascot.guest) { PandokuMascot.__g = true; PandokuMascot.guest($('#pl-mascot'), plStyle, me ? '' : name); PandokuMascot.__g = false; }
   }
   // ---------- Geschenke ----------
   var giveTo = null, gvTab = 'perks', giftQueue = [], giftBusy = false;
@@ -545,7 +545,7 @@
   function gvHas(id) { return !!giveTo && ((giveTo.has || []).indexOf(id) >= 0 || (giveTo.sent || []).indexOf(id) >= 0); }
   function gvShow() {
     if (!giveTo || $('#m-give').hidden || !window.PandokuMascot || !PandokuMascot.guest) return;
-    PandokuMascot.__g = true; PandokuMascot.guest($('#gv-canvas'), gvLook()); PandokuMascot.setStyle(gvLook()); PandokuMascot.__g = false;
+    PandokuMascot.__g = true; PandokuMascot.guest($('#gv-canvas'), gvLook(), giveTo.name); PandokuMascot.setStyle(gvLook()); PandokuMascot.__g = false;
     var names = Object.keys(gvTry).map(function (k) { var c = E.COS[gvTry[k].split(':')[0]]; return c ? c.name : ''; }).filter(Boolean);
     $('#gv-try').hidden = !names.length; $('#gv-try').textContent = names.length ? 'Anprobe: ' + names.join(', ') : '';
   }
@@ -1082,6 +1082,7 @@
     $('#adm-name').value = u.name; $('#adm-level').value = u.level; $('#adm-coins').value = u.coins;
     $('#adm-jokers').value = u.jokers; $('#adm-hints').value = u.hints; $('#adm-skips').value = u.skips;
     $('#adm-extra').value = u.extra || 0; $('#adm-bamboo').value = u.bamboo || 0; $('#adm-minutes').value = Math.round((u.playtime || 0) / 60);
+    $('#adm-solved').value = u.solved || 0; $('#adm-streak').value = u.bestStreak || 0; $('#adm-iq').value = u.bestIQ || 0;
     $('#adm-msg').textContent = '';
   }
   $('#adm-search').addEventListener('input', admRender);
@@ -1090,7 +1091,8 @@
   $('#adm-name').addEventListener('input', function () { this.classList.remove('bad'); });
   $('#adm-save').addEventListener('click', async function () {
     var f = { name: $('#adm-name').value, level: $('#adm-level').value, coins: $('#adm-coins').value, jokers: $('#adm-jokers').value, hints: $('#adm-hints').value,
-      skips: $('#adm-skips').value, extra: $('#adm-extra').value, bamboo: $('#adm-bamboo').value, minutes: $('#adm-minutes').value };
+      skips: $('#adm-skips').value, extra: $('#adm-extra').value, bamboo: $('#adm-bamboo').value, minutes: $('#adm-minutes').value,
+      solved: $('#adm-solved').value, bestStreak: $('#adm-streak').value, bestIQ: $('#adm-iq').value };
     $('#adm-msg').textContent = 'Speichere …';
     var r = await post('/api/admin', { code: adm.code, action: 'update', pub: adm.pub, fields: f });
     if (!r || r.status !== 200) { $('#adm-msg').textContent = 'Speichern hat nicht geklappt.'; return; }
