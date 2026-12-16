@@ -1072,7 +1072,9 @@
     return burn;
   }
   function feastProgram(x0, s0, kind, plan) {
-    var st = [], sum = 0, info = {}, m0 = 2 * AX - x0, back = 2 * AX - X_MID;
+    // In der kleinen Ansicht (BARE) steht nur rechts Bambus: dann spielt jede Szene dort, sonst käme der Bambus aus dem Nichts
+    var flip = BARE; if (flip && kind === 'snackL') kind = 'snackR';
+    var st = [], sum = 0, info = { right: flip }, m0 = flip ? x0 : 2 * AX - x0, back = flip ? X_MID : 2 * AX - X_MID;
     function add(d, fn) { st.push({ d: d, fn: fn, at: sum }); sum += d; }
     if (kind === 'snackL' || kind === 'snackR') {            // Heißhunger: ohne Rolle hinlaufen, Trieb schnappen, wegfuttern
       var R = kind === 'snackR', from = R ? x0 : m0, home = R ? X_MID : back;
@@ -1225,6 +1227,16 @@
   function vibe() { return isRoad() ? 'road' : isFancy() ? 'fancy' : FLYER[STYLE.back] ? 'fly' : isCute() ? 'cute' : ''; }
   // Der Panda eines anderen Spielers stellt sich vor, passend zu seinem Outfit
   var IAM = { road: ['Was geht, ich bin ', '.'], fancy: ['Guten Tag, ich bin ', '.'], fly: ['Hey, ich bin ', '!'], cute: ['Hihi, ich bin ', '!'], '': ['Hallo, ich bin ', '!'] }, intro = false;
+  // Rote Augen gehören zum eigenen Panda. Zeigt die Fläche den Panda eines anderen Spielers, fängt der mit klaren Augen an;
+  // die eigenen roten Augen laufen im Hintergrund weiter ab und sind danach wieder da.
+  var OWN_RED = { lvl: 0, until: 0 };
+  function setIntro(v) {
+    v = !!v; if (v === intro) return;
+    if (v) { OWN_RED = { lvl: RED_LEVEL, until: RED_UNTIL }; RED_LEVEL = 0; RED_UNTIL = 0; }
+    else { RED_LEVEL = OWN_RED.until > now() ? OWN_RED.lvl : 0; RED_UNTIL = OWN_RED.until; }
+    intro = v; hungry = 0;
+  }
+  function ownRed() { return intro ? OWN_RED : { lvl: RED_LEVEL, until: RED_UNTIL }; }
   var HELLO = { road: ['Was geht, ', '?', 'Was geht?'], fancy: ['Guten Tag, ', '.', 'Guten Tag.'], fly: ['Flieg mit, ', '!', 'Flieg mit!'], cute: ['Hihi, ', '!', 'Hihi!'], '': ['Hallo, ', '!', 'Hallo!'] };
   function reactTo(p, now) {
     holding = false;
@@ -1457,6 +1469,7 @@
   function useView(cv, bare) {
     var keep = running; run(false);
     setup(); view = cv; vctx = cv.getContext('2d'); BARE = !!bare; lastIdx = -1;
+    if (BARE && FEAST && !FEAST.right) FEAST = null;       // eine Szene am linken Bambus endet, wenn es hier links keinen gibt
     if (keep) run(true);
   }
 
@@ -1470,7 +1483,7 @@
       else if (d.t === 'size') { cssW = d.w || cssW; dpr = d.dpr || dpr; lastIdx = -1; wake(); }
       else if (d.t === 'run') { want = !!d.on; run(want); }
       else if (d.t === 'dark') { DARK = !!d.on; lastIdx = -1; wake(); }
-      else if (d.t === 'name') { userName = String(d.name || '').slice(0, 12); intro = !!d.intro; }
+      else if (d.t === 'name') { userName = String(d.name || '').slice(0, 12); setIntro(d.intro); }
       else if (d.t === 'reduce') reduce = !!d.on;
       else if (d.t === 'tap') { tapped(now()); wake(); }
       else if (d.t === 'clock') { animT = +d.v || 0; lastIdx = -1; }
@@ -1478,7 +1491,7 @@
       else if (d.t === 'feast') { startFeast(); wake(); }
       else if (d.t === 'style') { STYLE = parseStyle(d.v); lastIdx = -1; wake(); }
     };
-    setInterval(function () { if (running) self.postMessage({ t: 'clock', v: animT, lvl: RED_LEVEL, left: Math.max(0, RED_UNTIL - now()) }); }, 1000);
+    setInterval(function () { if (running) { var or = ownRed(); self.postMessage({ t: 'clock', v: animT, lvl: or.until > now() ? or.lvl : 0, left: Math.max(0, or.until - now()) }); } }, 1000);
     return;
   }
 
@@ -1489,7 +1502,7 @@
   var redSave = { lvl: 0, until: 0 };
   try { var rs0 = JSON.parse(localStorage.getItem(CLOCK_KEY) || '{}'); if (rs0.until > Date.now() && rs0.lvl > 0) { redSave = { lvl: rs0.lvl, until: rs0.until }; RED_LEVEL = rs0.lvl; RED_UNTIL = now() + (rs0.until - Date.now()) / 1000; } } catch (e) { /* egal */ }
   function saveClock(v) {
-    if (!worker) redSave = { lvl: RED_LEVEL, until: Date.now() + Math.max(0, RED_UNTIL - now()) * 1000 };
+    if (!worker) { var or = ownRed(); redSave = { lvl: or.until > now() ? or.lvl : 0, until: Date.now() + Math.max(0, or.until - now()) * 1000 }; }
     if (v === lastClock) return; lastClock = v;
     try { localStorage.setItem(CLOCK_KEY, JSON.stringify({ t: Math.round(v * 100) / 100, lvl: redSave.lvl, until: Math.round(redSave.until) })); } catch (e) { /* egal */ }
   }
@@ -1558,7 +1571,7 @@
       hook(); show(canvas, bare);
     },
     setDark: function (d) { DARK = !!d; lastIdx = -1; if (worker) post({ t: 'dark', on: DARK }); else wake(); },
-    setName: function (n, who) { if (guestPrev && n && !who) { guestPrev.name = String(n).slice(0, 12); return; } userName = String(n || '').slice(0, 12); intro = !!who; if (worker) post({ t: 'name', name: userName, intro: intro }); },
+    setName: function (n, who) { if (guestPrev && n && !who) { guestPrev.name = String(n).slice(0, 12); return; } userName = String(n || '').slice(0, 12); setIntro(who); if (worker) post({ t: 'name', name: userName, intro: intro }); },
     tap: function () { if (worker) post({ t: 'tap' }); else { tapped(now()); wake(); } },
     usesWorker: function () { return !!worker; },
     setStyle: function (v) { if (guestPrev && !this.__g) { guestPrev.style = v || 'm|||'; return; } styleStr = v || 'm|||'; STYLE = parseStyle(v); lastIdx = -1; if (worker) post({ t: 'style', v: v }); else wake(); },
