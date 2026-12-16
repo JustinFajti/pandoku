@@ -15,7 +15,7 @@
       ]
     },
     {
-      "source": "/(js|css)/(.*)",
+      "source": "/(js|css|music)/(.*)",
       "has": [
         {
           "type": "query",

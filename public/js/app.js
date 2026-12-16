@@ -3,7 +3,7 @@
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
   // Spielversion: Build 73 wird zu 0.7.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 83;
+  var BUILD = 84;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -177,7 +177,23 @@
     function genre() { return M.TRACKS[prefs.genre] ? prefs.genre : 'calm'; }
     function index() { var n = M.TRACKS[genre()].length, i = (prefs.tracks || {})[genre()] || 0; return ((i % n) + n) % n; }
     function keep(g, i) { prefs.genre = g; prefs.tracks = prefs.tracks || {}; prefs.tracks[g] = i; store.set('pandoku.prefs', prefs); if (change) change(); }
-    function play() { if (eng && timer) { eng.load(genre(), index()); eng.schedule(audio.currentTime + 0.4); } }
+    function gain() { var v = prefs.vol == null ? 0.7 : prefs.vol; return v * v * 2; }     // Regler 70 % = bisherige Lautstärke, ganz oben doppelt so laut
+    // Eigene Aufnahme: einmal laden und entpacken, dann spielt sie der Ton-Kern. Klappt das nicht (kein Netz), geht es zum nächsten Lied.
+    var token = 0, bufs = {};
+    function playFile(tr) {
+      var mine = ++token, next = function () { if (mine === token && timer) { keep(genre(), (index() + 1) % M.TRACKS[genre()].length); play(); } };
+      eng.mute();
+      if (bufs[tr.f]) { eng.playBuffer(bufs[tr.f], tr.loops); return; }
+      fetch('/music/' + tr.f + '.mp3?v=m1').then(function (r) { if (!r.ok) throw new Error('fehlt'); return r.arrayBuffer(); })
+        .then(function (ab) { return new Promise(function (ok, no) { audio.decodeAudioData(ab, ok, no); }); })
+        .then(function (buf) { bufs = {}; bufs[tr.f] = buf; if (mine === token && timer) eng.playBuffer(buf, tr.loops); })
+        .catch(next);
+    }
+    function play() {
+      if (!eng || !timer) return;
+      var tr = M.TRACKS[genre()][index()]; token++; eng.setVolume(gain());
+      if (tr.f) playFile(tr); else { eng.load(genre(), index()); eng.schedule(audio.currentTime + 0.4); }
+    }
     function start() {
       if (timer || !prefs.music || document.hidden) return;
       try {
@@ -186,11 +202,12 @@
         timer = setInterval(function () { eng.schedule(audio.currentTime + 0.4); }, 100); play();
       } catch (e) { clearInterval(timer); timer = 0; }
     }
-    function stop() { clearInterval(timer); timer = 0; if (eng) try { eng.mute(); } catch (e) { /* egal */ } }
+    function stop() { clearInterval(timer); timer = 0; token++; if (eng) try { eng.mute(); } catch (e) { /* egal */ } }
     return {
       start: start, stop: stop, sync: function () { if (prefs.music) start(); else stop(); },
       genres: M.GENRES,
-      info: function () { var g = genre(), l = M.TRACKS[g]; return { genre: g, genreName: M.GENRES.filter(function (x) { return x.id === g; })[0].name, track: l[index()].n, index: index(), count: l.length }; },
+      info: function () { var g = genre(), l = M.TRACKS[g]; return { genre: g, genreName: M.GENRES.filter(function (x) { return x.id === g; })[0].name, track: l[index()].n, own: !!l[index()].f, index: index(), count: l.length }; },
+      volume: function (v) { if (v != null) { prefs.vol = Math.max(0, Math.min(1, v)); store.set('pandoku.prefs', prefs); if (eng) eng.setVolume(gain()); } return prefs.vol == null ? 0.7 : prefs.vol; },
       skip: function (by) { var n = M.TRACKS[genre()].length; keep(genre(), (index() + by + n) % n); play(); },
       setGenre: function (g) { if (!M.TRACKS[g] || g === genre()) return; keep(g, (prefs.tracks || {})[g] || 0); play(); },
       set onchange(f) { change = f; }
@@ -998,7 +1015,8 @@
     $('#sw-vibe').setAttribute('aria-checked', String(!!prefs.vibe));
     $('#sw-music').setAttribute('aria-checked', String(!!prefs.music));
     var mi = music.info();
-    $('#mu-genre').textContent = mi.genreName + ' · Lied ' + (mi.index + 1) + ' von ' + mi.count; $('#mu-track').textContent = mi.track;
+    $('#mu-genre').textContent = mi.genreName + ' · ' + (mi.index + 1) + ' von ' + mi.count + (mi.own ? ' · Aufnahme' : '');
+    if (document.activeElement !== $('#mu-vol')) $('#mu-vol').value = Math.round(music.volume() * 100); $('#mu-track').textContent = mi.track;
     $('#mu-box').classList.toggle('off', !prefs.music);
     $$('#mu-genres button').forEach(function (b) { var on = b.getAttribute('data-genre') === mi.genre; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     $('#sw-board').setAttribute('aria-checked', String(inBoard()));
@@ -2510,6 +2528,7 @@
   $$('#mu-genres button').forEach(function (b) { b.addEventListener('click', function () { musicOn(); music.setGenre(b.getAttribute('data-genre')); renderSettings(); }); });
   $('#mu-prev').addEventListener('click', function () { musicOn(); music.skip(-1); renderSettings(); });
   $('#mu-next').addEventListener('click', function () { musicOn(); music.skip(1); renderSettings(); });
+  $('#mu-vol').addEventListener('input', function () { music.volume(this.value / 100); });
   music.onchange = function () { if (!$('#m-settings').hidden) renderSettings(); };
   $$('#seg-theme button').forEach(function (b) {
     b.addEventListener('click', function () { prefs.theme = b.getAttribute('data-theme'); store.set('pandoku.prefs', prefs); applyTheme(); renderSettings(); });

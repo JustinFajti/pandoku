@@ -920,3 +920,11 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .win-again svg { width: 26px; height: 26px; }
 @media (prefers-reduced-motion: reduce) { .win-rays, .win-hero img { animation: none; } }
 .win-again { height: 58px; align-self: center; aspect-ratio: auto; }
+
+/* Musik: Lautstärke und sieben Genres (vier oben, drei unten) */
+.mu-vol { display: flex; align-items: center; gap: 10px; margin: 0 4px 12px; color: var(--mute); }
+.mu-vol svg { width: 22px; height: 22px; flex: none; }
+.mu-vol input { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); touch-action: pan-y; }
+.mu-genres { grid-template-columns: repeat(12, 1fr); }
+.mu-genres button, .mu-genres button:nth-child(n+4) { grid-column: span 3; padding: 0 4px; font-size: 13.5px; }
+.mu-genres button:nth-child(n+5) { grid-column: span 4; }
