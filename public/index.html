@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=81">
+<link rel="stylesheet" href="/css/style.css?v=82">
 </head>
 <body>
 
@@ -329,9 +329,17 @@
 <div class="modal" id="m-settings" hidden>
   <div class="sheet has-head panel">
     <div class="sheet-head"><h2>Einstellungen</h2><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="card slim mu-card">
+      <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
+      <div class="mu-box" id="mu-box">
+        <button class="mu-skip" id="mu-prev" aria-label="Vorheriges Lied"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.4v14H6zM20 5.6v12.8a.8.8 0 0 1-1.25.66L9.6 12.66a.8.8 0 0 1 0-1.32l9.15-6.4A.8.8 0 0 1 20 5.6z"/></svg></button>
+        <div class="mu-now" aria-live="polite"><small id="mu-genre"></small><b id="mu-track"></b></div>
+        <button class="mu-skip" id="mu-next" aria-label="Nächstes Lied"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM4 5.6v12.8a.8.8 0 0 0 1.25.66l9.15-6.4a.8.8 0 0 0 0-1.32L5.25 4.94A.8.8 0 0 0 4 5.6z"/></svg></button>
+      </div>
+      <div class="slot-tabs mu-genres" id="mu-genres" aria-label="Genre"></div>
+    </div>
     <div class="card slim">
       <div class="row between line"><span>Soundeffekte</span><button class="switch" id="sw-sound" role="switch" aria-label="Soundeffekte"><i></i></button></div>
-      <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
       <div class="row between line"><span>Vibration</span><button class="switch" id="sw-vibe" role="switch" aria-label="Vibration"><i></i></button></div>
       <div class="row between line"><span>Bestenliste<small class="line-sub">Name, Level und Panda für alle sichtbar</small></span><button class="switch" id="sw-board" role="switch" aria-label="In der Bestenliste zeigen"><i></i></button></div>
       <div class="line theme-line"><span>Darstellung</span>
@@ -525,8 +533,9 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=81"></script>
-<script src="/js/mascot.js?v=81"></script>
-<script src="/js/app.js?v=81"></script>
+<script src="/js/engine.js?v=82"></script>
+<script src="/js/mascot.js?v=82"></script>
+<script src="/js/music.js?v=82"></script>
+<script src="/js/app.js?v=82"></script>
 </body>
 </html>

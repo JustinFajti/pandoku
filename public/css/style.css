@@ -883,3 +883,18 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 #gv-list .item .btn { touch-action: manipulation; }
 /* Platz für die Leiste bleibt reserviert: so verrutscht beim ersten Tipp nichts und der Doppeltipp trifft denselben Knopf */
 #m-give .buy-bar[hidden] { display: flex; visibility: hidden; pointer-events: none; }
+
+/* Einstellungen: Musik ganz oben – Genre, Lied, vor und zurück */
+.mu-card { padding-bottom: 12px; }
+.mu-box { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding: 8px; border-radius: 18px; background: var(--fill); }
+.mu-box.off { opacity: .55; }
+.mu-now { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; gap: 1px; }
+.mu-now small { color: var(--mute); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-now b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-skip { flex: none; width: 48px; height: 48px; border: none; border-radius: 50%; background: var(--card); color: var(--ink); display: grid; place-items: center; touch-action: manipulation; }
+.mu-skip svg { width: 22px; height: 22px; }
+.mu-skip:active { transform: scale(.94); }
+.mu-genres { margin: 0; padding: 0; }
+.mu-genres { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; overflow: visible; }
+.mu-genres button { grid-column: span 2; padding: 0 6px; }
+.mu-genres button:nth-child(n+4) { grid-column: span 3; }

@@ -3,7 +3,7 @@
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
   // Spielversion: Build 73 wird zu 0.7.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 81;
+  var BUILD = 82;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -115,24 +115,46 @@
   })();
 
   // ---------- Ton, Vibration, Meldungen ----------
-  var audio = null;
+  var audio = null, sfxBus = null;
+  function audioOn() {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    if (!sfxBus) {                                         // alle Effekte laufen über einen Begrenzer: viele gleichzeitig übersteuern nicht mehr
+      var lim = audio.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.12;
+      sfxBus = audio.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(lim); lim.connect(audio.destination);
+    }
+    return audio;
+  }
+  // Ein weicher Ton: kurz einblenden (sonst knackt es), dann ausklingen
   function beep(freq, dur, type, vol, delay) {
     if (!prefs.sound) return;
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      var t = audio.currentTime + (delay || 0), o = audio.createOscillator(), g = audio.createGain();
+      var a = audioOn(), t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
       o.type = type || 'sine'; o.frequency.value = freq;
-      g.gain.setValueAtTime(vol || 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol || 0.08, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.02);
     } catch (e) { /* kein Ton möglich */ }
   }
+  // Schnell hintereinander: nicht jedes Mal derselbe Ton („tück tück tück“), sondern eine leise Tonleiter nach oben.
+  // Zu dicht aufeinander (unter 45 ms) wird ausgelassen, damit sich nichts überlagert.
+  var RUN = [1, 1.122, 1.26, 1.498, 1.682, 2, 2.245, 2.52], runs = {};
+  function run(key, gap) {
+    var now = Date.now(), r = runs[key] || (runs[key] = { t: 0, n: 0 });
+    if (now - r.t < 45) return -1;
+    r.n = now - r.t < (gap || 420) ? Math.min(r.n + 1, RUN.length - 1) : 0; r.t = now;
+    return r.n;
+  }
   var sounds = {
-    x: function () { beep(520, 0.05, 'triangle', 0.04); },
-    place: function () { beep(660, 0.09, 'sine', 0.09); beep(990, 0.12, 'sine', 0.07, 0.07); },
-    bad: function () { beep(160, 0.22, 'sawtooth', 0.07); },
-    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.18, 'sine', 0.09, i * 0.11); }); },
-    nope: function () { beep(300, 0.08, 'triangle', 0.07); beep(220, 0.12, 'triangle', 0.07, 0.09); },
-    buy: function () { beep(880, 0.08, 'square', 0.04); beep(1320, 0.1, 'square', 0.04, 0.08); }
+    x: function () { var n = run('x'); if (n < 0) return; beep(520 * RUN[n], 0.05, 'sine', n ? 0.03 : 0.04); },
+    place: function () {
+      var n = run('place'); if (n < 0) return;
+      if (n) { beep(660 * RUN[n], 0.1, 'sine', 0.06); return; }             // in einer Serie nur ein klarer Ton je Tipp
+      beep(660, 0.1, 'sine', 0.08); beep(990, 0.14, 'sine', 0.05, 0.07);
+    },
+    bad: function () { if (run('bad') < 0) return; beep(196, 0.2, 'triangle', 0.09); beep(147, 0.26, 'triangle', 0.07, 0.08); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.22, 'sine', 0.08, i * 0.11); }); },
+    nope: function () { if (run('nope') < 0) return; beep(300, 0.08, 'triangle', 0.06); beep(220, 0.12, 'triangle', 0.06, 0.09); },
+    buy: function () { var n = run('buy', 600); if (n < 0) return; beep(880 * RUN[n], 0.1, 'triangle', 0.06); beep(1320 * RUN[n], 0.16, 'sine', 0.05, 0.08); }
   };
   var hapticLabel = null;
   function iosTick() {
@@ -147,38 +169,30 @@
     hapticLabel.click();
   }
   // Kurzes Rütteln: Android über navigator.vibrate, iPhone über das Schalter-Feedback von Safari.
-  // Hintergrundmusik: ruhige Pentatonik, wird im Browser erzeugt (keine Datei, nichts aus dem Netz).
+  // Hintergrundmusik: fünf Genres, wird im Browser erzeugt (js/music.js). Hier nur Auswahl, Takt-Uhr und Merken.
   var music = (function () {
-    var timer = 0, next = 0, step = 0, note = 4, master = null;
-    var SCALE = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3, 784.0];
-    var BASS = [130.8, 110.0, 98.0, 87.3];
-    function tone(freq, t, dur, vol, type) {
-      var o = audio.createOscillator(), g = audio.createGain();
-      o.type = type; o.frequency.value = freq;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
-    }
-    function schedule() {
-      while (next < audio.currentTime + 0.6) {
-        if (step % 8 === 0) tone(BASS[(step / 8) % 4], next, 2.6, 0.05, 'sine');
-        if (Math.random() < 0.72) {
-          note = Math.max(0, Math.min(SCALE.length - 1, note + [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)]));
-          tone(SCALE[note], next, 1.1, 0.035, 'triangle');
-        }
-        next += 0.42; step++;
-      }
-    }
+    var M = window.PandokuMusic, timer = 0, eng = null, change = null;
+    function genre() { return M.TRACKS[prefs.genre] ? prefs.genre : 'calm'; }
+    function index() { var n = M.TRACKS[genre()].length, i = (prefs.tracks || {})[genre()] || 0; return ((i % n) + n) % n; }
+    function keep(g, i) { prefs.genre = g; prefs.tracks = prefs.tracks || {}; prefs.tracks[g] = i; store.set('pandoku.prefs', prefs); if (change) change(); }
+    function play() { if (eng && timer) { eng.load(genre(), index()); eng.schedule(audio.currentTime + 0.4); } }
     function start() {
       if (timer || !prefs.music || document.hidden) return;
       try {
-        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-        if (audio.state === 'suspended') audio.resume();
-        if (!master) { master = audio.createGain(); master.gain.value = 0.8; master.connect(audio.destination); }
-        next = audio.currentTime + 0.1; timer = setInterval(schedule, 200); schedule();
-      } catch (e) { timer = 0; }
+        audioOn();
+        if (!eng) { eng = M.create(audio, audio.destination); eng.onend = function () { keep(genre(), (index() + 1) % M.TRACKS[genre()].length); play(); }; }
+        timer = setInterval(function () { eng.schedule(audio.currentTime + 0.4); }, 100); play();
+      } catch (e) { clearInterval(timer); timer = 0; }
     }
-    function stop() { clearInterval(timer); timer = 0; }
-    return { start: start, stop: stop, sync: function () { if (prefs.music) start(); else stop(); } };
+    function stop() { clearInterval(timer); timer = 0; if (eng) try { eng.mute(); } catch (e) { /* egal */ } }
+    return {
+      start: start, stop: stop, sync: function () { if (prefs.music) start(); else stop(); },
+      genres: M.GENRES,
+      info: function () { var g = genre(), l = M.TRACKS[g]; return { genre: g, genreName: M.GENRES.filter(function (x) { return x.id === g; })[0].name, track: l[index()].n, index: index(), count: l.length }; },
+      skip: function (by) { var n = M.TRACKS[genre()].length; keep(genre(), (index() + by + n) % n); play(); },
+      setGenre: function (g) { if (!M.TRACKS[g] || g === genre()) return; keep(g, (prefs.tracks || {})[g] || 0); play(); },
+      set onchange(f) { change = f; }
+    };
   })();
   function vibe(p) {
     if (!prefs.vibe) return;
@@ -981,6 +995,10 @@
     $('#sw-sound').setAttribute('aria-checked', String(!!prefs.sound));
     $('#sw-vibe').setAttribute('aria-checked', String(!!prefs.vibe));
     $('#sw-music').setAttribute('aria-checked', String(!!prefs.music));
+    var mi = music.info();
+    $('#mu-genre').textContent = mi.genreName + ' · Lied ' + (mi.index + 1) + ' von ' + mi.count; $('#mu-track').textContent = mi.track;
+    $('#mu-box').classList.toggle('off', !prefs.music);
+    $$('#mu-genres button').forEach(function (b) { var on = b.getAttribute('data-genre') === mi.genre; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     $('#sw-board').setAttribute('aria-checked', String(inBoard()));
     $$('#seg-theme button').forEach(function (b) { var on = b.getAttribute('data-theme') === prefs.theme; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     renderSyncState();
@@ -2429,7 +2447,14 @@
   $('#sw-sound').addEventListener('click', function () { toggle('sound', this); });
   $('#sw-board').addEventListener('click', function () { setBoard(!inBoard()); });
   $('#sw-vibe').addEventListener('click', function () { toggle('vibe', this); });
-  $('#sw-music').addEventListener('click', function () { toggle('music', this); });
+  $('#sw-music').addEventListener('click', function () { toggle('music', this); renderSettings(); });
+  // Musik: Genre wählen, Lieder vor und zurück. Wer bei ausgeschalteter Musik etwas wählt, schaltet sie damit ein
+  function musicOn() { if (!prefs.music) { prefs.music = true; store.set('pandoku.prefs', prefs); } music.sync(); }
+  $('#mu-genres').innerHTML = music.genres.map(function (g) { return '<button data-genre="' + g.id + '">' + g.name + '</button>'; }).join('');
+  $$('#mu-genres button').forEach(function (b) { b.addEventListener('click', function () { musicOn(); music.setGenre(b.getAttribute('data-genre')); renderSettings(); }); });
+  $('#mu-prev').addEventListener('click', function () { musicOn(); music.skip(-1); renderSettings(); });
+  $('#mu-next').addEventListener('click', function () { musicOn(); music.skip(1); renderSettings(); });
+  music.onchange = function () { if (!$('#m-settings').hidden) renderSettings(); };
   $$('#seg-theme button').forEach(function (b) {
     b.addEventListener('click', function () { prefs.theme = b.getAttribute('data-theme'); store.set('pandoku.prefs', prefs); applyTheme(); renderSettings(); });
   });
