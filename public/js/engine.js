@@ -77,8 +77,38 @@
     if (level % 10 === 0) return 'E';
     return decadePattern(Math.floor((level - 1) / 10)).charAt((level - 1) % 10);
   }
+  // ---------- Zeitspiel: eigener Modus mit eigenen, kleinen Leveln ----------
+  // Einmal alle 24 Stunden so viele Level wie möglich in 2, 5 oder 10 Minuten. Coins je Level plus Boni ab bestimmten Zahlen.
+  // Die Level haben eigene Nummern weit hinter den normalen: TIMED.base + Tag · 200 + Platz. Alle spielen am selben Tag dieselben.
+  var TIMED = {
+    base: 50000000, perLevel: 20, penalty: 10, clean: 0.2, cooldown: 24 * 3600 * 1000, minPer: 3,
+    modes: {
+      2: { sec: 120, bonus: [[3, 40], [5, 80], [7, 150]] },
+      5: { sec: 300, bonus: [[6, 80], [10, 160], [14, 300]] },
+      10: { sec: 600, bonus: [[10, 120], [18, 250], [25, 500]] }
+    }
+  };
+  function timedDay(at) { return Math.floor(at / 86400000); }
+  function timedId(day, k) { return TIMED.base + (day % 20000) * 200 + Math.max(0, Math.min(199, k | 0)); }
+  // erst 5×5 zum Warmwerden, dann 6×6, später 7×7 – alles ohne Raten lösbar
+  function timedSize(k) { return k < 3 ? 5 : k < 9 ? 6 : 7; }
+  function timedReward(mode, count, mistakes) {
+    var m = TIMED.modes[mode], out = { base: 0, bonus: 0, clean: 0, total: 0, steps: [] };
+    if (!m) return out;
+    count = Math.max(0, Math.min(199, count | 0));
+    out.base = count * TIMED.perLevel;
+    m.bonus.forEach(function (b) { var hit = count >= b[0]; out.steps.push({ at: b[0], coins: b[1], hit: hit }); if (hit) out.bonus += b[1]; });
+    if (count > 0 && !(mistakes | 0)) out.clean = Math.round((out.base + out.bonus) * TIMED.clean);
+    out.total = out.base + out.bonus + out.clean;
+    return out;
+  }
+
   function spec(level) {
     level = Math.max(1, Math.floor(level));
+    if (level >= TIMED.base) {
+      var tn = timedSize((level - TIMED.base) % 200);
+      return { level: level, tier: 'L', tierName: 'Zeitspiel', boss: false, n: tn, iq: 50 + tn * 6, givens: 0, lives: 3, strength: 1, pay: 0, skipCost: 500, timed: true };
+    }
     var st = STAGES[STAGES.length - 1];
     for (var i = 0; i < STAGES.length; i++) if (level <= STAGES[i].to) { st = STAGES[i]; break; }
     var p = Math.min(1, (level - st.from) / (st.to - st.from));
@@ -1019,6 +1049,7 @@
     streakBonus: streakBonus, progress: progress, claimAchievements: claimAchievements, touchDay: touchDay, breakStreak: breakStreak, stats: stats, STAT_KEYS: STAT_KEYS,
     ACHIEVEMENTS: ACHIEVEMENTS, achievements: achievements, achievementCount: achievementCount, cleanName: cleanName, nameKey: nameKey,
     spec: spec, reward: reward, solutionFor: solutionFor, isSolution: isSolution,
+    TIMED: TIMED, timedDay: timedDay, timedId: timedId, timedReward: timedReward,
     useBamboo: useBamboo, boostOn: boostOn, COSMETICS: COSMETICS, COS: COS, SLOTS: SLOTS, COLORS: COLORS, owns: owns, cleanStyle: cleanStyle, buyCosmetic: buyCosmetic, OUTFITS: OUTFITS, OUTFIT: OUTFIT, outfitDeal: outfitDeal, buyOutfit: buyOutfit, generate: generate, fingerprint: fingerprint, smartX: smartX, hint: hint, rate: rate, countSolutions: countSolutions
   };
 });

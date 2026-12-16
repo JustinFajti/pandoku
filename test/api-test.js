@@ -194,5 +194,26 @@ function call(handler, body) {
   { const u = L.newUser('Paket'); u.coins = 450; const h0 = u.hints;
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'hintpack' }), true); assert.equal(u.hints, h0 + 5); assert.equal(u.coins, 50);
     assert.equal(L.applyEvent(u, { t: 'buy', item: 'hintpack' }), false, 'zu wenig Coins'); }
+  // Zeitspiel: starten, zu viel melden wird gekappt, Auszahlung, 24 Stunden Sperre
+  { const timed = require('../api/timed.js'), T1 = 'PANDA-TIME-AAAA-0001', realNow = Date.now; let r, t = realNow();
+    r = await call(sync, { id: T1, create: true, name: 'Zeiti', consent: true, events: [] }); assert.equal(r.json.timed.left, 0); const c0 = r.json.state.coins;
+    r = await call(timed, { id: T1, action: 'finish', count: 5 }); assert.equal(r.json.error, 'none', 'ohne Start keine Auszahlung');
+    r = await call(timed, { id: T1, action: 'start', mode: 7 }); assert.equal(r.json.error, 'bad_mode');
+    try {
+      Date.now = () => t;
+      r = await call(timed, { id: T1, action: 'start', mode: 2 }); assert.equal(r.json.ok, true); assert.equal(r.json.sec, 120); assert.equal(r.json.day, E.timedDay(t));
+      r = await call(timed, { id: T1, action: 'start', mode: 5 }); assert.equal(r.json.error, 'wait', 'nur ein Lauf in 24 Stunden');
+      t += 30000;   // nach 30 Sekunden 50 Level melden: höchstens 10 sind möglich
+      r = await call(timed, { id: T1, action: 'finish', count: 50, mistakes: 1 }); assert.equal(r.json.ok, true); assert.equal(r.json.count, 10);
+      const rw = E.timedReward(2, 10, 1); assert.equal(r.json.reward.total, rw.total); assert.equal(r.json.coins, c0 + rw.total); assert.equal(r.json.record, true);
+      r = await call(timed, { id: T1, action: 'finish', count: 5 }); assert.equal(r.json.error, 'none', 'nicht zweimal auszahlen');
+      t += 23 * 3600 * 1000; r = await call(timed, { id: T1, action: 'start', mode: 2 }); assert.equal(r.json.error, 'wait');
+      t += 3600 * 1000; r = await call(timed, { id: T1, action: 'start', mode: 10 }); assert.equal(r.json.ok, true, 'nach 24 Stunden wieder');
+      t += 700 * 1000; r = await call(timed, { id: T1, action: 'finish', count: 12, mistakes: 0 }); assert.equal(r.json.count, 12);
+      assert.equal(r.json.reward.total, E.timedReward(10, 12, 0).total); assert.ok(r.json.reward.clean > 0, 'fehlerfrei gibt Bonus');
+      r = await call(sync, { id: T1, events: [] }); assert.equal(r.json.timed.best['2'], 10); assert.ok(r.json.timed.left > 0);
+    } finally { Date.now = realNow; }
+    assert.equal(E.spec(E.timedId(5, 0)).n, 5); assert.equal(E.spec(E.timedId(5, 4)).n, 6); assert.equal(E.spec(E.timedId(5, 20)).n, 7);
+    const d = E.generate(E.timedId(E.timedDay(realNow()), 2)); assert.equal(d.n, 5); assert.equal(d.givens.length, 0); }
   console.log('API-Tests bestanden (inklusive Admin).');
 })().catch((e) => { console.error('FEHLER', e); process.exit(1); });

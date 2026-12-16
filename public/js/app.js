@@ -3,7 +3,7 @@
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
   // Spielversion: Build 73 wird zu 0.7.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 86;
+  var BUILD = 87;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -359,6 +359,7 @@
       net.store = true; S.known = true; S.rank = r.json.rank;
       if (r.json.fc) S.fc = r.json.fc;
       if (r.json.gifts) gotGifts(r.json.gifts);
+      if (r.json.timed) timedAdopt(r.json.timed);
       if (r.json.snap && r.json.sig) { S.snap = r.json.snap; S.sig = r.json.sig; }
       S.queue.splice(0, sent.length);
       if (S.queue.length === 0) { adopt(r.json.state); save(); break; }
@@ -1520,6 +1521,7 @@
     test = typeof test === 'number';
     show('s-game');
     closeModals();
+    $('#s-game').classList.remove('timed');
     G = { level: level, test: test, account: S.id, sp: sp, n: 0, won: false, loading: true, hint: null, zoom: false, undo: [], combo: 0, lastPlace: 0 };
     $('#g-level').textContent = level;
     $('#g-points').textContent = '0';
@@ -1867,7 +1869,7 @@
     cellEl.classList.remove('glow'); void cellEl.offsetWidth; cellEl.classList.add('glow');
     setTimeout(function () { cellEl.classList.remove('glow'); }, 600);
     sparkle(cellEl);
-    if (G.queens.length === G.n) { G.won = true; fillRestX(); }
+    if (G.queens.length === G.n) { G.won = true; if (G.timed) timedSolved(); else fillRestX(); }
   }
   // Alle Pandas schauen kurz traurig (der im Weg stehende bleibt erschrocken).
   var sadTimer = 0;
@@ -1895,6 +1897,7 @@
     afterMistake();
   }
   function afterMistake() {
+    if (G.timed) { timedMistake(); return; }
     if (G.lives <= 0) {
       // Keine Leben mehr: der Spieler entscheidet selbst – Extra-Leben einsetzen, eins kaufen, neu anfangen oder überspringen
       persistCur();
@@ -2382,7 +2385,127 @@
   $$('.modal').forEach(function (m) {
     m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'm-win' && m.id !== 'm-fail' && m.id !== 'm-welcome') m.hidden = true; });
   });
-  function goHome() { flushTap(); persistCur(); closeModals(); show('s-home'); renderAll(); sync(); }
+  // ---------- Zeitspiel: einmal alle 24 Stunden so viele kleine Level wie möglich in 2, 5 oder 10 Minuten ----------
+  // S.trun = laufender Lauf { mode, day, end (Geräte-Uhr), count, mistakes }, S.tReady = ab wann der nächste Lauf geht, S.tBest = Bestwerte
+  var TIMED = E.TIMED, tTick = 0, tBusy = false;
+  function clock(ms) { var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function timedLeft() { return S.trun && !S.trun.done ? S.trun.end - Date.now() : 0; }
+  function timedAdopt(info) {
+    if (!info) return;
+    S.tReady = Date.now() + (info.left || 0); S.tBest = info.best || {};
+    if (!info.run && S.trun && !S.trun.done && !tBusy && timedLeft() <= 0) S.trun = null;   // der Server kennt keinen offenen Lauf mehr
+    renderTimed();
+  }
+  function renderTimed() {
+    var sub = $('#timed-sub'), wait = (S.tReady || 0) - Date.now(), run = timedLeft() > 0;
+    if (!sub) return;
+    sub.textContent = run ? 'läuft noch ' + clock(timedLeft()) + ' · weiterspielen' : S.trun ? 'wird abgerechnet …' : wait > 0 ? 'wieder in ' + clock(wait) : 'bereit · 2, 5 oder 10 Minuten';
+    $('#b-timed').classList.toggle('waiting', !run && !S.trun && wait > 0);
+    if (!$('#m-timed').hidden) {
+      $('#tm-wait').hidden = !(wait > 0); $('#tm-wait').textContent = 'Du hast heute schon gespielt. Nächster Lauf in ' + clock(wait) + '.';
+      $$('#tm-modes button').forEach(function (b) { b.disabled = wait > 0 || tBusy; });
+    }
+  }
+  setInterval(function () { if (!document.hidden && (!$('#s-home').hidden || !$('#m-timed').hidden)) renderTimed(); }, 1000);
+  function openTimed() {
+    if (!consented()) { guardConsent(); return; }
+    if (timedLeft() > 0) { timedLevel(); return; }
+    if (S.trun) { timedEnd(); return; }
+    $('#tm-modes').innerHTML = Object.keys(TIMED.modes).map(function (m) {
+      var md = TIMED.modes[m], best = (S.tBest || {})[m] | 0, top = md.bonus[md.bonus.length - 1];
+      return '<button class="tm-mode" data-mode="' + m + '"><b>' + m + ' Min</b><span>' + icon('i-coin') + TIMED.perLevel + ' je Level</span>' +
+        '<small>Boni ab ' + md.bonus.map(function (b) { return b[0]; }).join(', ') + ' Leveln · bis +' + fmt(md.bonus.reduce(function (a, b) { return a + b[1]; }, 0)) + '</small>' +
+        '<em>' + (best ? 'Dein Rekord: ' + best + ' Level' : 'Noch kein Rekord') + '</em></button>';
+    }).join('');
+    $$('#tm-modes button').forEach(function (b) { b.addEventListener('click', function () { startTimed(b.getAttribute('data-mode')); }); });
+    openModal('m-timed'); renderTimed(); $('#m-timed .sheet').scrollTop = 0;
+  }
+  async function startTimed(mode) {
+    if (tBusy || !TIMED.modes[mode]) return;
+    tBusy = true; renderTimed();
+    for (var w = 0; w < 30 && (syncBusy || S.queue.length); w++) { if (!syncBusy) sync(); await sleep(250); }
+    var r = await post('/api/timed', { id: S.id, action: 'start', mode: mode });
+    tBusy = false;
+    if (!r || r.status !== 200) { toast(r && r.status === 409 ? 'Kurz warten und nochmal versuchen.' : 'Zum Starten brauchst du Internet.'); renderTimed(); return; }
+    if (!r.json.ok) { timedAdopt(r.json.timed); toast(r.json.error === 'wait' ? 'Du hast heute schon gespielt.' : 'Das hat nicht geklappt.'); return; }
+    S.trun = { mode: String(mode), day: r.json.day, end: Date.now() + r.json.sec * 1000, count: 0, mistakes: 0 };
+    timedAdopt(r.json.timed); save(); closeModals();
+    timedLevel();
+  }
+  // nächstes Level des Laufs aufbauen (läuft technisch als Probe-Level: zählt nicht für den normalen Fortschritt)
+  function timedLevel() {
+    if (timedLeft() <= 0) { timedEnd(); return; }
+    var k = S.trun.count;
+    startGame(E.timedId(S.trun.day, k));
+    G.timed = true;
+    $('#s-game').classList.add('timed');
+    $('#g-level').textContent = k + 1; $('#g-tier').className = 'tier t-L'; $('#g-tier').textContent = 'Zeitspiel · ' + S.trun.mode + ' Minuten';
+    E.generate && setTimeout(function () { try { getLevel(E.timedId(S.trun.day, k + 1), true); } catch (e) { /* egal */ } }, 600);
+    timedHud(); clearInterval(tTick); tTick = setInterval(timedHud, 200);
+  }
+  function timedHud() {
+    if (!S.trun || !G.timed) { clearInterval(tTick); return; }
+    var left = timedLeft(), rw = E.timedReward(S.trun.mode, S.trun.count, S.trun.mistakes), next = rw.steps.filter(function (s) { return !s.hit; })[0];
+    $('#gt-time').textContent = clock(left); $('#g-timer').classList.toggle('low', left <= 10000);
+    $('#gt-count').textContent = S.trun.count + (S.trun.count === 1 ? ' Level' : ' Level');
+    $('#gt-coins').textContent = fmt(rw.base + rw.bonus);
+    $('#gt-next').textContent = next ? 'Bonus +' + next.coins + ' bei ' + next.at : 'Alle Boni geholt!';
+    if (left <= 0) timedEnd();
+  }
+  function timedSolved() {
+    var before = E.timedReward(S.trun.mode, S.trun.count, 0).bonus;
+    S.trun.count++; S.trun.end += 420;                      // die kurze Pause zwischen zwei Leveln kostet keine Zeit
+    var gain = E.timedReward(S.trun.mode, S.trun.count, 0).bonus - before;
+    save(); sounds.clear(); vibe(20);
+    var all = []; for (var a = 0; a < G.n * G.n; a++) all.push(a);
+    wave(all, G.lastTouch == null ? 0 : G.lastTouch, 12, 'bling-win');
+    if (gain) { toast('Bonus! +' + gain + ' Coins', true); sounds.win(); }
+    timedHud();
+    setTimeout(function () { if (S.trun && !S.trun.done) timedLevel(); }, 420);
+  }
+  function timedMistake() {
+    S.trun.mistakes++; S.trun.end -= TIMED.penalty * 1000; G.lives = G.maxLives; save();
+    toast('Falsch! −' + TIMED.penalty + ' Sekunden');
+    var t = $('#g-timer'); t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit');
+    renderGame(); timedHud();
+  }
+  // Zeit um (oder vorzeitig beendet): der Server rechnet ab. Ohne Netz bleibt der Lauf gemerkt und wird beim nächsten Mal abgerechnet
+  async function timedEnd() {
+    if (!S.trun || tBusy) return;
+    clearInterval(tTick); tBusy = true;
+    S.trun.done = true; save();
+    if (G.timed) { G.won = true; clearHint(); }
+    var run = S.trun;
+    for (var w = 0; w < 30 && (syncBusy || S.queue.length); w++) { if (!syncBusy) sync(); await sleep(250); }
+    var r = await post('/api/timed', { id: S.id, action: 'finish', count: run.count, mistakes: run.mistakes });
+    tBusy = false;
+    if (!r || r.status !== 200) { toast('Keine Verbindung. Dein Zeitspiel wird abgerechnet, sobald du wieder online bist.'); if (G.timed) timedLeave(); renderTimed(); return; }
+    S.trun = null; if (r.json.coins != null) S.coins = r.json.coins;
+    timedAdopt(r.json.timed); save();
+    if (!r.json.ok) { if (G.timed) timedLeave(); renderAll(); return; }
+    var rw = r.json.reward, n = r.json.count;
+    $('#td-panda').src = pandaUrl(S.look, 'body');
+    $('#td-title').textContent = n === 0 ? 'Zeit um!' : r.json.record ? 'Neuer Rekord!' : 'Zeit um!';
+    $('#td-count').textContent = n + (n === 1 ? ' Level' : ' Level') + ' in ' + r.json.mode + ' Minuten';
+    $('#td-sums').innerHTML = '<div><span>' + n + ' × ' + TIMED.perLevel + ' Coins</span><b>' + fmt(rw.base) + '</b></div>' +
+      rw.steps.map(function (s) { return '<div class="' + (s.hit ? '' : 'miss') + '"><span>Bonus ab ' + s.at + ' Leveln</span><b>' + (s.hit ? '+' + fmt(s.coins) : '–') + '</b></div>'; }).join('') +
+      '<div class="' + (rw.clean ? '' : 'miss') + '"><span>Fehlerfrei (+20 %)</span><b>' + (rw.clean ? '+' + fmt(rw.clean) : '–') + '</b></div>' +
+      '<div class="total"><span>Zusammen</span><b>' + icon('i-coin') + fmt(rw.total) + '</b></div>';
+    if (G.timed) timedLeave();
+    renderAll(); openModal('m-tdone');
+    if (rw.total) { sounds.win(); confetti(); vibe([30, 40, 30, 40, 80]); }
+  }
+  function timedLeave() { clearInterval(tTick); $('#s-game').classList.remove('timed'); G.timed = false; closeModals(); show('s-home'); renderAll(); }
+
+  function goHome() {
+    if (G.timed && timedLeft() > 0) { openModal('m-tquit'); $('#tq-text').textContent = 'Die Zeit läuft weiter, auch wenn du gehst. Bis hierher hast du ' + S.trun.count + ' Level.'; return; }
+    flushTap(); persistCur(); closeModals(); $('#s-game').classList.remove('timed'); show('s-home'); renderAll(); sync();
+  }
+  $('#b-timed').addEventListener('click', openTimed);
+  setTimeout(function () { if (S.trun && (S.trun.done || timedLeft() <= 0)) timedEnd(); }, 2500);   // ein Lauf, der beim Schließen offen blieb, wird jetzt abgerechnet
+  $('#tq-stay').addEventListener('click', function () { $('#m-tquit').hidden = true; });
+  $('#tq-end').addEventListener('click', function () { $('#m-tquit').hidden = true; timedEnd(); });
+  $('#td-ok').addEventListener('click', function () { closeModals(); renderAll(); });
   $('#b-start').addEventListener('click', function () { startGame(); });
   $('#b-home').addEventListener('click', goHome);
   $('#b-shop').addEventListener('click', function () { renderShop(); openModal('m-shop'); });

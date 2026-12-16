@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
         ['HSETNX', 'fcode', L.codeKey(pub), pub]
       ].concat(claimed.map((gid) => ['HDEL', gkey, String(gid)])));
       L.sweep(store).catch(() => {});
-      return L.send(res, 200, { ok: true, created, restored, state: L.publicState(user), snap, sig: L.sign(pub, snap), results, fc: L.friendCode(pub), gifts, claimed,
+      return L.send(res, 200, { ok: true, created, restored, state: L.publicState(user), snap, sig: L.sign(pub, snap), results, fc: L.friendCode(pub), gifts, claimed, timed: L.timedInfo(user, Date.now()),
         rank: rank == null ? null : Number(rank) + 1, total: Number(total) || 0 });
     } finally {
       await store.exec([['DEL', lock]]).catch(() => {});

@@ -250,4 +250,11 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-module.exports = { grant, friendCode, codeKey, giftPrice, applyGift, listed, canonLevel, sameSol, validId, pubOf, cleanName, newUser, applyEvent, scoreOf, publicState, readBody, send, KEEP_SEC, snapshot, sign, fromSnapshot, sweep, claimName, claimFree, releaseName, statsOf };
+// Zeitspiel: was das Gerät wissen muss – wie lange bis zum nächsten Lauf, Bestwerte, ob gerade einer läuft
+function timedInfo(u, now) {
+  const T = E.TIMED, run = u.trun && T.modes[u.trun.mode] ? u.trun : null;
+  return { left: Math.max(0, (u.tAt || 0) + T.cooldown - now), best: u.tBest || {},
+    run: run ? { mode: run.mode, day: run.day, left: Math.max(0, run.start + T.modes[run.mode].sec * 1000 - now) } : null };
+}
+
+module.exports = { timedInfo, grant, friendCode, codeKey, giftPrice, applyGift, listed, canonLevel, sameSol, validId, pubOf, cleanName, newUser, applyEvent, scoreOf, publicState, readBody, send, KEEP_SEC, snapshot, sign, fromSnapshot, sweep, claimName, claimFree, releaseName, statsOf };

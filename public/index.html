@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=86">
+<link rel="stylesheet" href="/css/style.css?v=87">
 </head>
 <body>
 
@@ -117,6 +117,7 @@
     </div>
     <div class="home-actions">
       <button class="cta orange" id="b-start"><b id="start-title">Level 1</b><small id="start-sub" hidden></small></button>
+      <button class="cta teal" id="b-timed"><b>Zeitspiel</b><small id="timed-sub">bereit</small></button>
       <button class="cta blue" id="b-board"><b>Bestenliste</b><small id="board-sub">alle Spieler</small></button>
     </div>
   </section>
@@ -135,6 +136,7 @@
     <div class="statusbar">
       <div class="side zoomctl"><button class="mini" id="b-zoom" aria-label="Hineinzoomen" hidden><svg class="ic18"><use href="#i-zoom"/></svg></button><button class="mini" id="b-zoom-out" aria-label="Herauszoomen" hidden><svg class="ic18"><use href="#i-zoom-out"/></svg></button></div>
       <div class="lives" id="g-lives" role="img" aria-label="Leben"></div>
+      <div class="g-timer" id="g-timer" aria-live="off"><b id="gt-time">2:00</b><span class="gt-mid"><i id="gt-count">0 Level</i><small id="gt-next"></small></span><span class="gt-coins"><svg class="ic18"><use href="#i-coin"/></svg><i id="gt-coins">0</i></span></div>
       <div class="side right"><button class="mini" id="b-pan" aria-label="Feld verschieben" aria-pressed="false" hidden><svg class="ic18"><use href="#i-hand"/></svg></button></div>
     </div>
 
@@ -166,6 +168,36 @@
 </main>
 
 <!-- Fenster -->
+<div class="modal" id="m-timed" hidden>
+  <div class="sheet has-head">
+    <div class="sheet-head"><div class="grow"><h2>Zeitspiel</h2><small class="hint">Einmal alle 24 Stunden</small></div><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="tm-how">
+      <div class="tm-card"><div class="tm-art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="17" fill="#fff" stroke="#2F9E8F" stroke-width="4"/><rect x="20" y="3" width="8" height="5" rx="2" fill="#2F9E8F"/><path class="tm-hand" d="M24 26V14" stroke="#E0577A" stroke-width="3.500" stroke-linecap="round"/><circle cx="24" cy="26" r="2.500" fill="#2A2440"/></svg></div><div><b>Die Uhr läuft</b><span>Such dir 2, 5 oder 10 Minuten aus. Die Zeit läuft sofort und hält nicht an.</span></div></div>
+      <div class="tm-card"><div class="tm-art"><div class="tm-board"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em class="tm-plus">+1</em></div><div><b>Level um Level</b><span>Löse so viele kleine Felder wie möglich. Ist eins fertig, kommt sofort das nächste.</span></div></div>
+      <div class="tm-card"><div class="tm-art"><svg class="tm-x" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="9" fill="#F6D3DA"/><path d="M16 16l16 16M32 16L16 32" stroke="#C2264B" stroke-width="5" stroke-linecap="round"/></svg><em class="tm-minus">−10 s</em></div><div><b>Fehler kosten Zeit</b><span>Hier gibt es keine Leben, keine Joker und keine Tipps. Ein falscher Panda kostet 10 Sekunden.</span></div></div>
+      <div class="tm-card"><div class="tm-art"><div class="tm-coins"><svg class="ic24"><use href="#i-coin"/></svg><svg class="ic24"><use href="#i-coin"/></svg><svg class="ic24"><use href="#i-coin"/></svg></div></div><div><b>Coins je Level, Boni obendrauf</b><span>Jedes Level bringt 20 Coins. Ab bestimmten Zahlen gibt es Boni, und fehlerfrei kommen 20 % dazu.</span></div></div>
+    </div>
+    <p class="tm-wait" id="tm-wait" hidden></p>
+    <div class="tm-modes" id="tm-modes"></div>
+  </div>
+</div>
+<div class="modal" id="m-tquit" hidden>
+  <div class="sheet">
+    <h2>Zeitspiel beenden?</h2>
+    <p id="tq-text"></p>
+    <button class="btn primary big" id="tq-stay">Weiterspielen</button>
+    <button class="btn ghost" id="tq-end">Jetzt abrechnen</button>
+  </div>
+</div>
+<div class="modal" id="m-tdone" hidden>
+  <div class="sheet dark">
+    <div class="win-head"><div class="win-hero" aria-hidden="true"><i class="win-rays"></i><img id="td-panda" alt=""></div></div>
+    <h1 class="win-title" id="td-title">Zeit um!</h1>
+    <p class="win-praise" id="td-count"></p>
+    <div class="sums" id="td-sums"></div>
+    <button class="btn gold big" id="td-ok">Fertig</button>
+  </div>
+</div>
 <div class="modal" id="m-win" hidden>
   <div class="sheet dark">
     <button class="x-btn x-float" id="b-win-x" aria-label="Zurück zum Start"><svg><use href="#i-close"/></svg></button>
@@ -540,9 +572,9 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=86"></script>
-<script src="/js/mascot.js?v=86"></script>
-<script src="/js/music.js?v=86"></script>
-<script src="/js/app.js?v=86"></script>
+<script src="/js/engine.js?v=87"></script>
+<script src="/js/mascot.js?v=87"></script>
+<script src="/js/music.js?v=87"></script>
+<script src="/js/app.js?v=87"></script>
 </body>
 </html>
