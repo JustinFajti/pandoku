@@ -3,7 +3,7 @@
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
   // Spielversion: Build 73 wird zu 0.7.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 85;
+  var BUILD = 86;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -884,7 +884,7 @@
     card.querySelector('b').textContent = label || ('Level ' + fmt(level));
     card.querySelector('small').textContent = sp.n + ' × ' + sp.n + ' Felder · ' + sp.n + ' Farben · IQ ' + sp.iq;
     var tags = card.querySelector('.tags');
-    [[sp.tierName, 't-' + sp.tier]].concat(sp.boss ? [['Boss', 't-E']] : [], sp.givens ? [[sp.givens + ' Panda' + (sp.givens > 1 ? 's' : '') + ' vorgegeben', 't-M']] : []).forEach(function (t) {
+    [[sp.tierName, 't-' + sp.tier]].concat(sp.boss ? [['Boss', 't-E']] : [], sp.givens ? [[sp.givens + ' Panda' + (sp.givens > 1 ? 's' : '') + ' vorgegeben', 't-M']] : [], sp.lives < 3 ? [[sp.lives === 1 ? 'Nur 1 Leben' : 'Nur 2 Leben', 't-S']] : []).forEach(function (t) {
       var sEl = document.createElement('span'); sEl.className = t[1]; sEl.textContent = t[0]; tags.appendChild(sEl);
     });
     card.querySelector('button').addEventListener('click', function () { startGame(level); });
@@ -1539,12 +1539,13 @@
       G.n = n; G.reg = data.reg; G.sol = data.sol; G.colors = colorsFor(level, n);
       G.givens = (data.givens || []).map(function (g) { return g * n + data.sol[g]; });
       G.manual = new Uint8Array(N2); G.wrong = new Uint8Array(N2); G.queenAt = new Uint8Array(N2); G.auto = new Uint8Array(N2);
-      G.queens = []; G.lives = RULES.lives; G.mistakes = 0; G.aids = false; G.pts = 0; G.shown = new Array(N2).fill('');
+      G.maxLives = test ? RULES.lives : E.spec(level).lives;
+      G.queens = []; G.lives = G.maxLives; G.mistakes = 0; G.aids = false; G.pts = 0; G.shown = new Array(N2).fill('');
       var cur = S.cur;
       if (!test && cur && cur.v === E.VERSION && cur.level === level && typeof cur.m === 'string' && cur.m.length === N2) {
         for (i = 0; i < N2; i++) { var ch = cur.m.charAt(i); if (ch === '1') G.manual[i] = 1; else if (ch === '2') G.wrong[i] = 1; else if (ch === '3') G.wrong[i] = 2; }
         (cur.q || []).forEach(function (q) { if (data.sol[(q / n) | 0] === q % n && !G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
-        G.lives = Math.max(1, Math.min(RULES.lives, cur.lives | 0)); G.mistakes = cur.mistakes | 0; G.aids = !!cur.aids; G.pts = cur.pts | 0;
+        G.lives = Math.max(0, Math.min(G.maxLives, cur.lives | 0)); G.mistakes = cur.mistakes | 0; G.aids = !!cur.aids; G.pts = cur.pts | 0;
       }
       var resumed = !test && cur && cur.v === E.VERSION && cur.level === level;
       if (resumed) G.givens.forEach(function (q) { if (!G.queenAt[q]) { G.queenAt[q] = 1; G.queens.push(q); } });
@@ -1555,6 +1556,8 @@
       $('#g-loading').hidden = true;
       boardEl.style.height = '';
       recompute(); renderGame(); fitScreens();
+      if (G.lives <= 0) showFail();                          // mitten in der Entscheidung geschlossen: die Frage kommt wieder
+      else if (!resumed && G.maxLives < RULES.lives) setTimeout(function () { toast(G.maxLives === 1 ? 'Knappes Level: nur 1 Leben!' : 'Knappes Level: nur 2 Leben!'); }, 500);
       if (!test) getLevel(level + 1);   // nächstes Level schon im Hintergrund bauen
     });
   }
@@ -1665,7 +1668,7 @@
     var lives = '';
     var lostNow = G.shownLives != null && G.lives < G.shownLives ? G.lives : -1;
     G.shownLives = G.lives;
-    for (i = 0; i < RULES.lives; i++) lives += '<svg' + (i === lostNow ? ' class="lost"' : '') + '><use href="#' + (i < G.lives ? 'i-bamboo' : 'i-bamboo-off') + '"/></svg>';
+    for (i = 0; i < Math.max(G.maxLives, G.lives); i++) lives += '<svg' + (i === lostNow ? ' class="lost"' : '') + '><use href="#' + (i < G.lives ? 'i-bamboo' : 'i-bamboo-off') + '"/></svg>';
     if ($('#g-lives').getAttribute('data-l') !== lives) { $('#g-lives').innerHTML = lives; $('#g-lives').setAttribute('data-l', lives); }
     $('#g-lives').setAttribute('aria-label', G.lives + ' Leben übrig');
     var ptsEl = $('#g-points'), ptsTxt = fmt(G.pts);
@@ -1893,25 +1896,44 @@
   }
   function afterMistake() {
     if (G.lives <= 0) {
-      if (S.extra > 0 && !G.test) {
-        S.extra--; G.lives = 1;
-        enqueue({ t: 'use', item: 'life' });
-        toast('Extra-Leben eingesetzt');
-        renderGame(); renderAll();
-      } else {
-        if (!G.test) { S.fails = (S.fails || 0) + 1; S.mistakesTotal = (S.mistakesTotal || 0) + RULES.lives; E.breakStreak(S); enqueue({ t: 'fail', level: G.level }); }
-        persistCur();
-        setTimeout(function () { openModal('m-fail'); }, 450);
-        return;
-      }
+      // Keine Leben mehr: der Spieler entscheidet selbst – Extra-Leben einsetzen, eins kaufen, neu anfangen oder überspringen
+      persistCur();
+      setTimeout(showFail, 450);
+      return;
     } else toast('Falsch! Noch ' + G.lives + (G.lives === 1 ? ' Leben' : ' Leben'));
     persistCur();
   }
   function tryPanda(i) {
     if (G.sol[(i / G.n) | 0] === i % G.n) placeQueen(i, true); else mistake(i);
   }
+  function showFail() {
+    var have = G.test ? 0 : S.extra | 0, price = RULES.prices.life, n = G.maxLives;
+    $('#fail-text').textContent = G.test ? 'Das Feld wird geleert und du bekommst wieder ' + n + ' Leben.'
+      : 'Rette dich mit einem Extra-Leben und spiel genau hier weiter. Oder fang das Level neu an: Dann wird das Feld geleert und du hast wieder ' + n + ' Leben.';
+    $('#b-fail-use').hidden = !have; $('#b-fail-use').textContent = 'Extra-Leben einsetzen (du hast ' + have + ')';
+    $('#b-fail-buy').hidden = G.test || have > 0; $('#b-fail-buy').disabled = S.coins < price;
+    $('#b-fail-buy').innerHTML = S.coins < price ? 'Extra-Leben: es fehlen ' + fmt(price - S.coins) + ' Coins' : 'Extra-Leben kaufen ' + icon('i-coin') + fmt(price);
+    $('#b-retry').className = have || (!G.test && S.coins >= price) ? 'btn ghost' : 'btn primary big';
+    openModal('m-fail');
+  }
+  // Rettung: ein Extra-Leben (vorhanden oder gerade gekauft) bringt genau ein Leben zurück, das Feld bleibt wie es ist
+  function rescue(buyFirst) {
+    if (G.test || G.lives > 0) return;
+    if (buyFirst) { if (S.coins < RULES.prices.life) return; buy('life'); }
+    if (S.extra < 1) return;
+    S.extra--; G.lives = 1; enqueue({ t: 'use', item: 'life' });
+    closeModals(); toast('Gerettet! Du hast wieder 1 Leben.'); sounds.clear();
+    renderGame(); renderAll(); persistCur();
+  }
+  // Erst wenn er aufgibt (neu anfangen oder überspringen), zählt es als verlorenes Level
+  function countFail() {
+    if (G.test || G.failed) return;
+    G.failed = true; S.fails = (S.fails || 0) + 1; S.mistakesTotal = (S.mistakesTotal || 0) + G.maxLives; E.breakStreak(S); enqueue({ t: 'fail', level: G.level });
+  }
   function retry() {
-    G.manual.fill(0); G.wrong.fill(0); G.queenAt.fill(0); G.queens = []; G.lives = RULES.lives; G.pts = 0; G.undo = []; G.combo = 0;
+    if (G.lives <= 0) countFail();
+    G.failed = false;
+    G.manual.fill(0); G.wrong.fill(0); G.queenAt.fill(0); G.queens = []; G.lives = G.maxLives; G.pts = 0; G.undo = []; G.combo = 0;
     (G.givens || []).forEach(function (q) { G.queenAt[q] = 1; G.queens.push(q); });
     clearHint(); recompute(); renderGame(); persistCur(); closeModals();
   }
@@ -2068,6 +2090,7 @@
     return true;
   }
   function doSkip() {
+    if (G.lives <= 0) countFail();
     var price = RULES.prices.skip;
     if (S.skips > 0) S.skips--;
     else if (S.coins >= price) { S.coins -= price; S.spent = (S.spent || 0) + price; sounds.buy(); }
@@ -2447,6 +2470,8 @@
   placeMascot();
   $('#b-next').addEventListener('click', function () { if (updatePending()) { applyUpdate(true); return; } startGame(); });
   $('#b-retry').addEventListener('click', retry);
+  $('#b-fail-use').addEventListener('click', function () { rescue(false); });
+  $('#b-fail-buy').addEventListener('click', function () { rescue(true); });
   $('#b-fail-skip').addEventListener('click', function () { closeModals(); if (!askSkip()) $('#m-fail').hidden = false; });
   $('#b-skip-yes').addEventListener('click', doSkip);
   $$('#m-skip [data-close]').forEach(function (b) { b.addEventListener('click', function () { if (G.lives <= 0 && !G.won) $('#m-fail').hidden = false; }); });

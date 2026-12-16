@@ -102,10 +102,13 @@
       if (roll < chance) givens = 1;   // immer nur ein Panda pro Level, dafür in mehr Leveln
     }
     if (givens) iq += 6 * givens;
+    // Knappe Level: ab Level 12 hat etwa jedes sechste nur 2 Leben und etwa jedes zwölfte nur 1. Dafür zahlen sie mehr.
+    var lr = level >= 12 ? hash2(level, 7177) % 12 : 99, lives = lr === 0 ? 1 : lr <= 2 ? 2 : 3;
+    if (lives < 3 && level > 12 && hash2(level - 1, 7177) % 12 <= 2) lives = 3;   // nie zwei knappe Level direkt hintereinander
     return {
-      level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq, givens: givens,
+      level: level, tier: tier, tierName: TIER_NAMES[tier], boss: boss, n: n, iq: iq, givens: givens, lives: lives,
       strength: tier === 'L' || tier === 'M' ? 1 : tier === 'S' ? 2 : 3,
-      pay: TIER_PAY[tier] * (boss ? 2 : 1),
+      pay: TIER_PAY[tier] * (boss ? 2 : 1) + (3 - lives) * 4,
       skipCost: 500
     };
   }
@@ -223,7 +226,7 @@
   }
   function boostOn(u, at) { return u.boostUntil > at && at >= (u.boostFrom || 0); }
   function progress(u, level, mistakes, aids, now) {
-    var sp = spec(level), ok = (mistakes | 0) < RULES.lives, clean = (mistakes | 0) === 0, st = stats(u), k;
+    var sp = spec(level), ok = (mistakes | 0) < sp.lives, clean = (mistakes | 0) === 0, st = stats(u), k;
     st.streak = ok ? st.streak + 1 : 0;
     st.bestStreak = Math.max(st.bestStreak, st.streak);
     st.cleanRun = clean ? st.cleanRun + 1 : 0;

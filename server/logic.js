@@ -90,7 +90,7 @@ function applyEvent(u, ev) {
     }
     case 'fail': {   // alle Leben verloren (nur Statistik, höchstens einmal pro Level und Meldung)
       if (ev.level !== u.level) return false;
-      u.fails = (u.fails || 0) + 1; u.mistakesTotal = (u.mistakesTotal || 0) + E.RULES.lives; E.breakStreak(u);
+      u.fails = (u.fails || 0) + 1; u.mistakesTotal = (u.mistakesTotal || 0) + E.spec(u.level).lives; E.breakStreak(u);
       return true;
     }
     case 'board': {   // in die Bestenliste eintragen oder austragen

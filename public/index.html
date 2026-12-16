@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=85">
+<link rel="stylesheet" href="/css/style.css?v=86">
 </head>
 <body>
 
@@ -187,8 +187,10 @@
 <div class="modal" id="m-fail" hidden>
   <div class="sheet">
     <h2>Keine Leben mehr</h2>
-    <p>Das Feld wird geleert und du bekommst wieder 3 Leben. Die verlorenen Leben zählen bei den Coins mit.</p>
-    <button class="btn primary big" id="b-retry">Nochmal versuchen</button>
+    <p id="fail-text"></p>
+    <button class="btn primary big" id="b-fail-use" hidden>Extra-Leben einsetzen</button>
+    <button class="btn primary big" id="b-fail-buy" hidden>Extra-Leben kaufen und einsetzen</button>
+    <button class="btn ghost" id="b-retry">Nochmal von vorn</button>
     <button class="btn ghost" id="b-fail-skip">Level überspringen</button>
   </div>
 </div>
@@ -538,9 +540,9 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=85"></script>
-<script src="/js/mascot.js?v=85"></script>
-<script src="/js/music.js?v=85"></script>
-<script src="/js/app.js?v=85"></script>
+<script src="/js/engine.js?v=86"></script>
+<script src="/js/mascot.js?v=86"></script>
+<script src="/js/music.js?v=86"></script>
+<script src="/js/app.js?v=86"></script>
 </body>
 </html>
