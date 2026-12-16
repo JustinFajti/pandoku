@@ -3,7 +3,7 @@
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
   // Spielversion: Build 73 wird zu 0.7.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 82;
+  var BUILD = 83;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -154,6 +154,8 @@
     bad: function () { if (run('bad') < 0) return; beep(196, 0.2, 'triangle', 0.09); beep(147, 0.26, 'triangle', 0.07, 0.08); },
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.22, 'sine', 0.08, i * 0.11); }); },
     nope: function () { if (run('nope') < 0) return; beep(300, 0.08, 'triangle', 0.06); beep(220, 0.12, 'triangle', 0.06, 0.09); },
+    clear: function () { if (run('clear') < 0) return; [784, 988, 1175, 1568].forEach(function (f, i) { beep(f, 0.16, 'sine', 0.05, i * 0.045); }); },
+    sweep: function () { [392, 523, 659, 784, 1047, 1319].forEach(function (f, i) { beep(f, 0.2, 'sine', 0.05, i * 0.07); }); },
     buy: function () { var n = run('buy', 600); if (n < 0) return; beep(880 * RUN[n], 0.1, 'triangle', 0.06); beep(1320 * RUN[n], 0.16, 'sine', 0.05, 0.08); }
   };
   var hapticLabel = null;
@@ -1628,6 +1630,46 @@
       ptsEl.textContent = ptsTxt; G.shownPts = G.pts;
       if (grew) { ptsEl.classList.remove('bump'); void ptsEl.offsetWidth; ptsEl.classList.add('bump'); }
     }
+    checkClears();
+  }
+  // Eine Farbe, Reihe oder Spalte ist „geklärt“, wenn jedes Feld darin ein X oder einen Panda hat.
+  // Dann läuft ein kurzes Aufleuchten vom zuletzt gesetzten Feld aus durch alle ihre Felder.
+  function wave(cells, from, step, cls) {
+    var n = G.n, fr = (from / n) | 0, fc = from % n, far = 0;
+    cells.forEach(function (k) {
+      var el = G.cells[k], dist = Math.abs(((k / n) | 0) - fr) + Math.abs(k % n - fc);
+      if (!el) return;
+      far = Math.max(far, dist);
+      el.classList.remove('bling', 'bling-win'); void el.offsetWidth;
+      el.style.setProperty('--bd', dist * step + 'ms'); el.classList.add(cls || 'bling');
+    });
+    var game = G, total = far * step + 520;
+    setTimeout(function () { if (G === game) cells.forEach(function (k) { if (G.cells[k]) G.cells[k].classList.remove('bling', 'bling-win'); }); }, total);
+    return total;
+  }
+  function checkClears() {
+    var n = G.n, i, k, full = {}, first = !G.full;
+    if (!n || !G.cells) return;
+    var cnt = { r: new Uint8Array(n), c: new Uint8Array(n), f: new Uint8Array(n) }, size = new Uint8Array(n);
+    for (k = 0; k < n * n; k++) { size[G.reg[k]]++; if (G.queenAt[k] || G.manual[k]) { cnt.r[(k / n) | 0]++; cnt.c[k % n]++; cnt.f[G.reg[k]]++; } }
+    for (i = 0; i < n; i++) { if (cnt.r[i] === n) full['r' + i] = 1; if (cnt.c[i] === n) full['c' + i] = 1; if (cnt.f[i] === size[i]) full['f' + i] = 1; }
+    var fresh = Object.keys(full).filter(function (key) { return !first && !G.full[key]; });
+    G.full = full;
+    if (!fresh.length || G.won || G.lastTouch == null) return;   // beim Laden und beim Schluss-Auffüllen keine Einzel-Wellen
+    var set = {}, kinds = {};
+    fresh.forEach(function (key) {
+      var t = key.charAt(0), v = +key.slice(1); kinds[t] = 1;
+      for (k = 0; k < n * n; k++) if (t === 'r' ? ((k / n) | 0) === v : t === 'c' ? k % n === v : G.reg[k] === v) set[k] = 1;
+    });
+    var cells = Object.keys(set).map(Number);
+    if (cells.length < 2) return;                           // eine Farbe aus einem einzigen Feld braucht kein Aufleuchten
+    wave(cells, G.lastTouch, 34);
+    sounds.clear(); vibe(18);
+    // kleines Schild am Ursprung: sagt, was fertig ist
+    var el = G.cells[G.lastTouch], r = el.getBoundingClientRect(), tag = document.createElement('div');
+    tag.className = 'clear-tag'; tag.textContent = fresh.length > 1 ? 'Doppelt fertig!' : kinds.f ? 'Farbe fertig!' : kinds.r ? 'Reihe fertig!' : 'Spalte fertig!';
+    tag.style.left = Math.max(60, Math.min(window.innerWidth - 60, r.left + r.width / 2)) + 'px'; tag.style.top = r.top + 'px';
+    document.body.appendChild(tag); setTimeout(function () { tag.remove(); }, 1000);
   }
   // Welcher gesetzte Panda sperrt dieses Feld? Berühren zuerst, dann Zeile, Spalte, Farbe; bei Gleichstand der nächste.
   function conflictFor(i) {
@@ -1762,10 +1804,10 @@
   function setManual(i, v, batch) {
     if (G.manual[i] === v) return;
     if (batch) { batch.cells.push(i); batch.was.push(G.manual[i]); }
-    G.manual[i] = v;
+    G.manual[i] = v; if (v) G.lastTouch = i;
   }
   function placeQueen(i, byPlayer) {
-    G.manual[i] = 0; G.wrong[i] = 0; G.queenAt[i] = 1; G.queens.push(i);
+    G.manual[i] = 0; G.wrong[i] = 0; G.queenAt[i] = 1; G.queens.push(i); G.lastTouch = i;
     if (byPlayer) {
       var now = Date.now();
       G.combo = now - G.lastPlace < 6000 ? G.combo + 1 : 1; G.lastPlace = now;
@@ -1837,7 +1879,15 @@
     var steps = Math.min(12, todo.length), per = steps ? Math.ceil(todo.length / steps) : 0, step = 0;
     function next() {
       if (G !== game) return;
-      if (step >= steps) { setTimeout(function () { if (G === game) win(); }, 380); return; }
+      if (step >= steps) {
+        setTimeout(function () {
+          if (G !== game) return;
+          var all = []; for (var a = 0; a < n * n; a++) all.push(a);
+          var took = wave(all, (n - 1) * n, 30, 'bling-win'); sounds.sweep();
+          setTimeout(function () { if (G === game) win(); }, took - 120);
+        }, 200);
+        return;
+      }
       todo.slice(step * per, (step + 1) * per).forEach(function (k) { G.manual[k] = 1; });
       step++; renderGame();
       if (step % 2) sounds.x();
@@ -1875,7 +1925,12 @@
     if (rw.boost) lines += '<div class="boost-line"><span>Bambus-Boost ×2</span><b>+' + rw.boost + '</b></div>';
     lines += '<div class="total"><span>Coins</span><b>+' + rw.total + '</b></div>';
     $('#w-sums').innerHTML = lines;
-    $('#b-next').textContent = 'Weiter zu Level ' + fmt(next.level);
+    $('#b-next').textContent = 'Level ' + fmt(next.level);
+    // dein eigener Panda feiert mit, dazu ein Lob je nach Durchlauf
+    var praise = G.mistakes === 0 && !G.aids ? ['Makellos!', 'Kein Fehler, kein Joker, kein Tipp.'] : G.mistakes === 0 ? ['Fehlerfrei!', 'Kein einziges Leben verloren.']
+      : G.mistakes <= 2 ? ['Geschafft!', 'Sauber gelöst.'] : ['Knapp geschafft!', 'Das war eng, aber es zählt.'];
+    $('#w-title').textContent = praise[0]; $('#w-praise').textContent = praise[1];
+    $('#w-panda').src = pandaUrl(S.look, 'body');
     sounds.win(); vibe([30, 40, 30, 40, 80]); confetti();
     renderAll();
     openModal('m-win');
@@ -2352,6 +2407,7 @@
   $('#b-skip-yes').addEventListener('click', doSkip);
   $$('#m-skip [data-close]').forEach(function (b) { b.addEventListener('click', function () { if (G.lives <= 0 && !G.won) $('#m-fail').hidden = false; }); });
   $('#b-win-x').addEventListener('click', function () { goHome(); });
+  $('#b-win-again').addEventListener('click', function () { if (updatePending()) { applyUpdate(true); return; } startGame(G.level); });
   $('#b-help').addEventListener('click', function () { openModal('m-help'); });
   $('#b-zoom').addEventListener('click', function () { zoomHelp(); setZoom(G.zoom ? Z.z * 1.6 : 2); setMove(true); });
   $('#b-zoom-out').addEventListener('click', function () { setZoom(Z.z / 1.6); setMove(true); });

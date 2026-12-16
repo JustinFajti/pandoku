@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=82">
+<link rel="stylesheet" href="/css/style.css?v=83">
 </head>
 <body>
 
@@ -171,14 +171,15 @@
     <button class="x-btn x-float" id="b-win-x" aria-label="Zurück zum Start"><svg><use href="#i-close"/></svg></button>
     <div class="win-head">
       <b class="win-level" id="w-level">Level 1</b>
-      <svg class="ic52 win-icon" aria-hidden="true"><use href="#i-wink"/></svg>
+      <div class="win-hero" aria-hidden="true"><i class="win-rays"></i><img id="w-panda" alt=""></div>
       <span class="win-tier" id="w-tier">Leicht</span>
       <span class="win-iq" id="w-iq">IQ 60</span>
     </div>
     <div class="row center gap5" id="w-stars"></div>
-    <h1 class="win-title">Geschafft!</h1>
+    <h1 class="win-title" id="w-title">Geschafft!</h1>
+    <p class="win-praise" id="w-praise"></p>
     <div class="sums" id="w-sums"></div>
-    <button class="btn gold big" id="b-next">Weiter</button>
+    <div class="win-go"><button class="btn gold win-again" id="b-win-again" aria-label="Level noch einmal spielen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M19.8 3.6v4.2h-4.2"/></svg></button><button class="btn gold big" id="b-next">Weiter</button></div>
     <button class="btn ghost" id="b-win-shop">Zum Shop</button>
   </div>
 </div>
@@ -533,9 +534,9 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=82"></script>
-<script src="/js/mascot.js?v=82"></script>
-<script src="/js/music.js?v=82"></script>
-<script src="/js/app.js?v=82"></script>
+<script src="/js/engine.js?v=83"></script>
+<script src="/js/mascot.js?v=83"></script>
+<script src="/js/music.js?v=83"></script>
+<script src="/js/app.js?v=83"></script>
 </body>
 </html>
