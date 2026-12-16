@@ -8,70 +8,43 @@
     { id: 'techno', name: 'Techno' }, { id: 'hard', name: 'Hardtech' }, { id: 'gabber', name: 'Gabber' }, { id: 'tense', name: 'Spannung' }
   ];
   var SC = { min: [0, 2, 3, 5, 7, 8, 10], maj: [0, 2, 4, 5, 7, 9, 11], dor: [0, 2, 3, 5, 7, 9, 10], phr: [0, 1, 3, 5, 7, 8, 10], pen: [0, 2, 4, 7, 9] };
-  // Ein Lied mit f ist eine echte Aufnahme aus /music (vom Betreiber selbst gemacht), loops = wie oft sie hintereinander läuft.
-  // n Name · bpm · root Grundton (MIDI) · sc Tonleiter · pg Akkordstufen · per Takte je Akkord · v Spielart · b Bass · s Akkord-Rhythmus · sw Swing
-  var TRACKS = {
-    calm: [
-      { n: 'Morgentau', bpm: 66, root: 48, sc: 'pen', pg: [0, 3, 1, 4], per: 2, v: 0 },
-      { n: 'Bambushain', bpm: 60, root: 50, sc: 'pen', pg: [0, 2, 3, 1], per: 2, v: 1 },
-      { n: 'Stiller Teich', bpm: 54, root: 45, sc: 'pen', pg: [0, 4, 3, 0], per: 2, v: 2 },
-      { n: 'Glühwürmchen', bpm: 72, root: 52, sc: 'pen', pg: [0, 1, 3, 4], per: 2, v: 3 },
-      { n: 'Nebel im Tal', bpm: 58, root: 47, sc: 'pen', pg: [3, 0, 4, 1], per: 2, v: 1 },
-      { n: 'Mondwiese', bpm: 63, root: 43, sc: 'pen', pg: [0, 3, 4, 2], per: 2, v: 0 },
-      { n: 'Spieluhr', bpm: 65, root: 48, sc: 'maj', pg: [0, 4, 5, 3], per: 2, v: 4 },
-      { n: 'Lichtung', bpm: 62, root: 53, sc: 'maj', pg: [0, 5, 3, 4], per: 2, v: 4 }
-    ],
-    chill: [
-      { n: 'Blockwelt', f: 'blockwelt', loops: 2 },
-      { n: 'Hängematte', bpm: 84, root: 45, sc: 'dor', pg: [0, 3, 4, 3], per: 1, v: 0, b: 'x.....x...x.....', s: 'x.....x.........', sw: 0.14 },
-      { n: 'Teepause', bpm: 78, root: 41, sc: 'maj', pg: [0, 5, 3, 4], per: 1, v: 1, b: 'x.......x.....5.', s: 'x.........x.....', sw: 0.16 },
-      { n: 'Wolkenkino', bpm: 90, root: 43, sc: 'min', pg: [0, 5, 2, 6], per: 1, v: 2, b: 'x..x......x.....', s: '..x.......x.....', sw: 0.12 },
-      { n: 'Sonntag', bpm: 80, root: 48, sc: 'maj', pg: [0, 2, 5, 4], per: 1, v: 0, b: 'x.....5...x.....', s: 'x......x........', sw: 0.15 },
-      { n: 'Regen am Fenster', bpm: 74, root: 40, sc: 'min', pg: [0, 3, 5, 4], per: 1, v: 1, b: 'x.........x...x.', s: 'x.....x.........', sw: 0.18 },
-      { n: 'Barfuß', bpm: 88, root: 46, sc: 'dor', pg: [0, 4, 3, 6], per: 1, v: 2, b: 'x..x....x.....o.', s: '..x...x.....x...', sw: 0.1 },
-      { n: 'Spätnachmittag', bpm: 82, root: 44, sc: 'maj', pg: [3, 4, 2, 5], per: 1, v: 0, b: 'x.......x..x....', s: 'x.........x.....', sw: 0.13 }
-    ],
-    house: [
-      { n: 'Sonnendeck', bpm: 122, root: 45, sc: 'min', pg: [0, 5, 2, 6], per: 1, v: 0, b: '..x...x...x...x.', s: 'x..x..x...x..x..' },
-      { n: 'Bambus Club', bpm: 124, root: 41, sc: 'min', pg: [0, 3, 5, 4], per: 1, v: 1, b: '..x..x....x..x..', s: '...x..x......x..' },
-      { n: 'Tiefer Wald', bpm: 120, root: 43, sc: 'dor', pg: [0, 0, 3, 3], per: 1, v: 2, b: 'x..x..x...x.....', s: '..x.......x.....' },
-      { n: 'Goldene Stunde', bpm: 123, root: 48, sc: 'maj', pg: [0, 4, 5, 3], per: 1, v: 0, b: '..x...x...x...x.', s: 'x..x....x..x..x.' },
-      { n: 'Samtpfote', bpm: 118, root: 46, sc: 'dor', pg: [0, 3, 0, 4], per: 1, v: 2, b: 'x.....x..x....o.', s: '..x...x...x.....' },
-      { n: 'Dachterrasse', bpm: 125, root: 40, sc: 'min', pg: [0, 6, 5, 6], per: 1, v: 3, b: 'x.o.x.o.x.o.x.o.', s: '..x...x...x...x.' },
-      { n: 'Nachtmarkt', bpm: 126, root: 42, sc: 'min', pg: [0, 0, 5, 3], per: 1, v: 4, b: '..xx..x...xx..x.', s: '...x.....x......' },
-      { n: 'Pfotenhouse', bpm: 124, root: 44, sc: 'maj', pg: [0, 5, 3, 4], per: 1, v: 1, b: '..x..x..x.x..x..', s: 'x..x..x..x..x...' },
-      { n: 'Lichterkette', bpm: 121, root: 47, sc: 'min', pg: [0, 2, 3, 5], per: 2, v: 3, b: 'x.o...x.o.x.o...', s: 'x.....x..x......' },
-      { n: 'Morgens um vier', bpm: 123, root: 38, sc: 'dor', pg: [0, 3, 6, 4], per: 1, v: 4, b: '..x.x...x.x...x.', s: '......x.......x.' }
-    ],
-    techno: [
-      { n: 'Techno für Elias', f: 'techno-elias', loops: 4 },
-      { n: 'Maschinenraum', bpm: 132, root: 36, sc: 'phr', pg: [0, 0, 0, 1], per: 2, v: 0 },
-      { n: 'Nachtschicht', bpm: 134, root: 38, sc: 'min', pg: [0, 0, 5, 0], per: 2, v: 1 },
-      { n: 'Tunnel', bpm: 130, root: 34, sc: 'phr', pg: [0, 1, 0, 6], per: 2, v: 2 },
-      { n: 'Stroboskop', bpm: 136, root: 37, sc: 'min', pg: [0, 0, 3, 0], per: 2, v: 0 }
-    ],
-    hard: [
-      { n: 'Justins Hardtech', f: 'hardtech', loops: 3 },
-      { n: 'Hochdruck', bpm: 140, root: 36, sc: 'phr', pg: [0, 0, 1, 0], per: 2, v: 0 },
-      { n: 'Stahlpanda', bpm: 145, root: 36, sc: 'min', pg: [0, 0, 0, 6], per: 2, v: 1 },
-      { n: 'Überholspur', bpm: 150, root: 35, sc: 'phr', pg: [0, 1, 0, 3], per: 2, v: 2 },
-      { n: 'Presslufthammer', bpm: 142, root: 37, sc: 'min', pg: [0, 0, 5, 6], per: 2, v: 0 }
-    ],
-    gabber: [
-      { n: 'Vollgas', bpm: 150, root: 36, sc: 'min', pg: [0, 0, 5, 6], per: 2, v: 0 },
-      { n: 'Betonmischer', bpm: 156, root: 36, sc: 'phr', pg: [0, 1, 0, 6], per: 2, v: 1 },
-      { n: 'Rummelplatz', bpm: 152, root: 41, sc: 'min', pg: [0, 5, 3, 4], per: 1, v: 2 },
-      { n: 'Dampfwalze', bpm: 160, root: 38, sc: 'min', pg: [0, 0, 6, 5], per: 2, v: 0 }
-    ],
-    tense: [
-      { n: 'Game-Musik', f: 'game', loops: 2 },
-      { n: 'Letzte Runde', bpm: 130, root: 36, sc: 'min', pg: [0, 5, 3, 4], per: 2, v: 0 },
-      { n: 'Auf der Spur', bpm: 126, root: 38, sc: 'min', pg: [0, 0, 5, 6], per: 2, v: 1 },
-      { n: 'Countdown', bpm: 134, root: 40, sc: 'phr', pg: [0, 1, 0, 5], per: 2, v: 2 },
-      { n: 'Endgegner', bpm: 128, root: 33, sc: 'min', pg: [0, 6, 5, 4], per: 2, v: 0 }
-    ]
+  // Jedes Genre hat 20 Lieder. Ein Lied bekommt aus diesen Vorräten Tempo, Tonart, Akkordfolge, Spielart und Rhythmen –
+  // so verteilt, dass keine Kombination zweimal vorkommt. Die Melodie (ein kurzes Motiv, das wiederkehrt) entsteht aus dem Namen.
+  var NAMES = {
+    calm: ['Morgentau', 'Bambushain', 'Stiller Teich', 'Glühwürmchen', 'Nebel im Tal', 'Mondwiese', 'Spieluhr', 'Lichtung', 'Federleicht', 'Tautropfen', 'Seerosen', 'Abendwind', 'Moosbett', 'Sternschnuppe', 'Wolkenmeer', 'Erster Schnee', 'Kirschblüte', 'Leises Ufer', 'Papierlaterne', 'Schlaf gut, Panda'],
+    chill: ['Hängematte', 'Teepause', 'Wolkenkino', 'Sonntag', 'Regen am Fenster', 'Barfuß', 'Spätnachmittag', 'Kakao', 'Fensterbank', 'Lagerfeuer', 'Flauschsocken', 'Zweite Tasse', 'Balkonien', 'Sofaecke', 'Mittagsschlaf', 'Zugfahrt', 'Kopfhörer', 'Sommerregen', 'Nachtbus', 'Bambustee'],
+    house: ['Sonnendeck', 'Bambus Club', 'Tiefer Wald', 'Goldene Stunde', 'Samtpfote', 'Dachterrasse', 'Nachtmarkt', 'Pfotenhouse', 'Lichterkette', 'Morgens um vier', 'Strandbar', 'Discokugel', 'Poolparty', 'Tanzbär', 'Neonbambus', 'Feierabend', 'Hinterhof', 'Sommerloch', 'Kopfnicker', 'Ladenschluss'],
+    techno: ['Maschinenraum', 'Nachtschicht', 'Tunnel', 'Stroboskop', 'Kellerclub', 'Stahlwerk', 'Nebelmaschine', 'Schaltkreis', 'Unterführung', 'Fließband', 'Sicherung raus', 'Dunkelkammer', 'Morgengrauen', 'Lagerhalle', 'Taktgeber', 'Umspannwerk', 'Bunker', 'Schwarzlicht', 'Endlosschleife', 'Nachtzug'],
+    hard: ['Hochdruck', 'Stahlpanda', 'Überholspur', 'Presslufthammer', 'Vollkontakt', 'Abrissbirne', 'Drehzahl', 'Kettensäge', 'Nitro', 'Eisenfaust', 'Durchzug', 'Schlagbohrer', 'Turbolader', 'Brechstange', 'Warnstufe Rot', 'Kurzschluss', 'Panzertape', 'Bassgewitter', 'Nachbrenner', 'Donnerkeil'],
+    gabber: ['Vollgas', 'Betonmischer', 'Rummelplatz', 'Dampfwalze', 'Autoscooter', 'Kirmeskönig', 'Pogo-Panda', 'Schleudergang', 'Rüttelplatte', 'Zuckerschock', 'Bollerwagen', 'Achterbahn', 'Stampfkartoffel', 'Krawallbruder', 'Wackelkontakt', 'Tritt ins Blech', 'Hüpfburg', 'Trainingsjacke', 'Lautsprecherturm', 'Endstation'],
+    tense: ['Letzte Runde', 'Auf der Spur', 'Countdown', 'Endgegner', 'Sekundenzeiger', 'Kopf an Kopf', 'Fluchtweg', 'Zündschnur', 'Herzklopfen', 'Schachmatt', 'Verfolgungsjagd', 'Kein Zurück', 'Tresorraum', 'Engpass', 'Sturmwarnung', 'Seiltanz', 'Alarmstufe', 'Schattenspiel', 'Auf Messers Schneide', 'Finale']
   };
-  var VOL = { calm: 0.58, chill: 0.46, house: 0.42, techno: 0.4, hard: 0.19, gabber: 0.1, tense: 0.44 };
+  // bpm [von, bis] · root [tiefster Grundton, Spanne] · nv Zahl der Spielarten · per Takte je Akkord · sw Swing · pg Akkordfolgen · b Bass- und s Akkord-Rhythmen
+  var KIT = {
+    calm: { bpm: [54, 74], root: [43, 12], nv: 4, per: 2, pg: [['pen', [0, 3, 1, 4]], ['maj', [0, 4, 5, 3]], ['pen', [0, 2, 3, 1]], ['maj', [0, 5, 3, 4]], ['pen', [0, 4, 3, 0]], ['maj', [0, 3, 0, 4]], ['pen', [0, 1, 3, 4]], ['maj', [5, 3, 0, 4]], ['pen', [3, 0, 4, 1]], ['maj', [0, 2, 3, 4]]] },
+    chill: { bpm: [72, 92], root: [40, 9], nv: 4, per: 1, sw: [0.1, 0.18],
+      pg: [['dor', [0, 3, 4, 3]], ['maj', [0, 5, 3, 4]], ['min', [0, 5, 2, 6]], ['maj', [0, 2, 5, 4]], ['min', [0, 3, 5, 4]], ['dor', [0, 4, 3, 6]], ['maj', [3, 4, 2, 5]], ['maj', [1, 4, 0, 5]], ['min', [0, 6, 5, 4]], ['dor', [0, 1, 3, 4]]],
+      b: ['x.....x...x.....', 'x.......x.....5.', 'x..x......x.....', 'x.....5...x.....', 'x.........x...x.', 'x..x....x.....o.', 'x.......x..x....'],
+      s: ['x.....x.........', 'x.........x.....', '..x.......x.....', 'x......x........', '..x...x.....x...', 'x...........x...'] },
+    house: { bpm: [118, 126], root: [38, 11], nv: 5, per: 1,
+      pg: [['min', [0, 5, 2, 6]], ['min', [0, 3, 5, 4]], ['dor', [0, 0, 3, 3]], ['maj', [0, 4, 5, 3]], ['dor', [0, 3, 0, 4]], ['min', [0, 6, 5, 6]], ['min', [0, 0, 5, 3]], ['maj', [5, 3, 0, 4]], ['min', [0, 2, 3, 5]], ['dor', [0, 3, 6, 4]]],
+      b: ['..x...x...x...x.', '..x..x....x..x..', 'x..x..x...x.....', 'x.o.x.o.x.o.x.o.'],
+      s: ['x..x..x...x..x..', '...x..x......x..', '..x.......x.....', 'x..x....x..x..x.', '..x...x...x...x.', 'x.....x..x......', '......x.......x.'] },
+    techno: { bpm: [128, 138], root: [33, 6], nv: 4, per: 2, pg: [['phr', [0, 0, 0, 1]], ['min', [0, 0, 5, 0]], ['phr', [0, 1, 0, 6]], ['min', [0, 0, 3, 0]], ['min', [0, 6, 0, 5]]] },
+    hard: { bpm: [140, 152], root: [33, 6], nv: 4, per: 2, pg: [['phr', [0, 0, 1, 0]], ['min', [0, 0, 0, 6]], ['phr', [0, 1, 0, 3]], ['min', [0, 0, 5, 6]], ['min', [0, 3, 0, 6]]] },
+    gabber: { bpm: [148, 164], root: [34, 8], nv: 4, per: 2, pg: [['min', [0, 0, 5, 6]], ['phr', [0, 1, 0, 6]], ['min', [0, 5, 3, 4]], ['min', [0, 0, 6, 5]], ['min', [0, 3, 5, 4]]] },
+    tense: { bpm: [122, 136], root: [33, 8], nv: 4, per: 2, pg: [['min', [0, 5, 3, 4]], ['min', [0, 0, 5, 6]], ['phr', [0, 1, 0, 5]], ['min', [0, 6, 5, 4]], ['min', [0, 3, 6, 5]]] }
+  };
+  var TRACKS = {};
+  GENRES.forEach(function (G) {
+    var k = KIT[G.id];
+    TRACKS[G.id] = NAMES[G.id].map(function (n, i) {
+      var p = k.pg[i % k.pg.length], t = ((i * 7) % 20) / 19;
+      return { n: n, bpm: Math.round(k.bpm[0] + t * (k.bpm[1] - k.bpm[0])), root: k.root[0] + (i * 5) % k.root[1], sc: p[0], pg: p[1], per: k.per, v: i % k.nv,
+        b: k.b ? k.b[i % k.b.length] : '', s: k.s ? k.s[(i * 3) % k.s.length] : '', sw: k.sw ? +(k.sw[0] + ((i * 3) % 7) / 6 * (k.sw[1] - k.sw[0])).toFixed(2) : 0 };
+    });
+  });
+  var VOL = { calm: 0.75, chill: 0.46, house: 0.42, techno: 0.4, hard: 0.16, gabber: 0.085, tense: 0.44 };
 
   function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function rnd(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -87,26 +60,16 @@
     echo.connect(dark); dark.connect(fb); fb.connect(echo); dark.connect(wet); wet.connect(duck);
     var curve = new Float32Array(1024); for (var ci = 0; ci < 1024; ci++) { var cx = ci / 511.5 - 1; curve[ci] = Math.tanh(cx * 3.2); }
     drive.curve = curve; drive.connect(drums);
+    // Raum: ein kurzer, selbst erzeugter Hall. Flächen und Melodien schicken einen Teil hinein, das nimmt ihnen das Trockene
+    var space = ctx.createGain(), verb = ctx.createConvolver(), vwet = ctx.createGain(), ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 1.4), ctx.sampleRate), vr = rnd(31);
+    for (var vc = 0; vc < 2; vc++) { var vd = ir.getChannelData(vc); for (var vi = 0; vi < vd.length; vi++) vd[vi] = (vr() * 2 - 1) * Math.pow(1 - vi / vd.length, 3.2); }
+    verb.buffer = ir; vwet.gain.value = 0.5; space.connect(echo); space.connect(verb); verb.connect(vwet); vwet.connect(master);
     var nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1), ctx.sampleRate), nd = nb.getChannelData(0), nr = rnd(7);
     for (var ni = 0; ni < nd.length; ni++) nd[ni] = nr() * 2 - 1;
 
-    var tr = null, gid = 'calm', R = Math.random, step = 0, next = 0, walk = 4, acid = [], onEnd = null, ended = false;
-    // Aufnahmen laufen an den erzeugten Spuren vorbei direkt in den Begrenzer; „user“ ist der Lautstärke-Regler
-    var user = 1, tape = null, tapeGain = ctx.createGain(); tapeGain.gain.value = 0; tapeGain.connect(comp);
-    function stopTape() { if (!tape) return; var s0 = tape; tape = null; s0.onended = null; try { s0.stop(); } catch (e) { /* lief nicht */ } }
-    function playBuffer(buf, loops) {
-      var t = ctx.currentTime, src = ctx.createBufferSource(), len = Math.max(0.5, buf.duration - 0.06);
-      stopTape(); tr = null; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0, t, 0.03);
-      src.buffer = buf; src.loop = true; src.loopStart = 0.03; src.loopEnd = buf.duration - 0.03;   // Ränder der MP3 überspringen, sonst knackt die Naht
-      tapeGain.gain.cancelScheduledValues(t); tapeGain.gain.setValueAtTime(0, t); tapeGain.gain.setTargetAtTime(0.6 * user, t + 0.1, 0.06);
-      src.connect(tapeGain); src.start(t + 0.1, 0.03); src.stop(t + 0.1 + len * Math.max(1, loops || 1));
-      tape = src; src.onended = function () { if (tape === src) { tape = null; if (onEnd) onEnd(); } };
-    }
-    function setVolume(v) {
-      user = Math.max(0, v); var t = ctx.currentTime;
-      if (tr) { master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(VOL[gid] * user, t, 0.04); }
-      if (tape) { tapeGain.gain.cancelScheduledValues(t); tapeGain.gain.setTargetAtTime(0.6 * user, t, 0.04); }
-    }
+    var tr = null, gid = 'calm', R = Math.random, step = 0, next = 0, walk = 4, acid = [], onEnd = null, ended = false, paused = false;
+    var user = 1, motif = [[], []], H = rnd(99);
+    function setVolume(v) { user = Math.max(0, v); if (tr && !paused) { var t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(VOL[gid] * user, t, 0.04); } }
 
     function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
     function osc(type, f, t, dur, detune) { var o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (detune) o.detune.value = detune; o.start(t); o.stop(t + dur + 0.05); return o; }
@@ -139,13 +102,35 @@
       f.type = 'lowpass'; f.frequency.setValueAtTime(cut, t); f.Q.value = 0.8;
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + att + dur);
       for (var i = 0; i < ms.length; i++) osc(type, hz(ms[i]), t, att + dur, i % 2 ? 6 : -6).connect(f);
-      f.connect(g); g.connect(duck); if (send) { var sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(echo); }
+      f.connect(g); g.connect(duck); if (send) { var sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(space); }
     }
     function pluck(t, m, dur, vol, type, send) {
       var o = osc(type, hz(m), t, dur), g = ctx.createGain(); env(g, t, 0.006, vol, dur); o.connect(g); g.connect(duck);
-      if (send) { var sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(echo); }
+      if (send) { var sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(space); }
     }
 
+    // Motiv: zwei Takte Melodie in Achteln (Stufe über dem Akkord oder Pause). Es kehrt wieder – A A' A B –, das macht ein Lied erkennbar
+    function makeMotif(density) {
+      var out = [], cur = [0, 2, 4][Math.floor(R() * 3)];
+      for (var i = 0; i < 16; i++) {
+        var strong = i % 4 === 0, on = R() < (strong ? density + 0.25 : density);
+        if (!on) { out.push(null); continue; }
+        cur += [-2, -1, -1, 0, 1, 1, 2][Math.floor(R() * 7)]; cur = Math.max(-1, Math.min(8, cur));
+        if (strong && R() < 0.6) cur = [0, 2, 4, 7][Math.floor(R() * 4)];
+        out.push(cur);
+      }
+      if (out[0] === null) out[0] = [0, 2, 4][Math.floor(R() * 3)];
+      out[15] = null; if (out[14] !== null) out[14] = [0, 4][Math.floor(R() * 2)];
+      return out;
+    }
+    // liefert zur Position (Takt, Sechzehntel) den Melodieton oder null
+    function tune(bar, i) {
+      if (i % 2) return null;
+      var q = bar % 8, m = motif[q >= 6 ? 1 : 0], n = m[(bar % 2) * 8 + i / 2];
+      if (n !== null && q % 4 === 3 && i >= 8) n += 1;            // A': der Schluss geht einen Schritt höher
+      return n;
+    }
+    function human(v) { return v * (0.86 + H() * 0.28); }
     function sd(d) { var s = SC[tr.sc], n = s.length, o = Math.floor(d / n), i = ((d % n) + n) % n; return tr.root + 12 * o + s[i]; }
     function fold(m, lo) { while (m < lo) m += 12; while (m >= lo + 12) m -= 12; return m; }
     function voicing(c, lo, n) { var out = []; for (var i = 0; i < n; i++) out.push(fold(sd(c + i * 2), lo)); return out; }
@@ -155,7 +140,7 @@
     // ---- Friedlich: Fläche, leise Zupftöne mit Echo, kein Schlagzeug
     function calm(t, i, bar, c, d) {
       var v = tr.v, top = voicing(c, 60, 3);
-      if (v === 4) {                                         // Spieluhr: kein Bass, einzelne lange Töne und ein gebrochener Akkord
+      if (v === 3) {                                         // Spieluhr: kein Bass, einzelne lange Töne und ein gebrochener Akkord
         if (i === 0) chord(t, voicing(c, 60, 3), d * 14, 0.065, 'sine', 2000, d * 2, 0.3);
         if (i % 4 === 0) pluck(t, top[(i / 4 + bar) % 3] + (i === 8 ? 12 : 0), d * 9, 0.12, 'triangle', 0.45);
         if (i % 4 === 2 && R() < 0.45) { walk = Math.max(0, Math.min(7, walk + [-2, -1, 1, 1, 2][Math.floor(R() * 5)])); pluck(t, sd(walk) + 24, d * 7, 0.075, 'sine', 0.6); }
@@ -167,10 +152,7 @@
       }
       if (v === 1) { if (i % 2 === 0) { var a = [0, 1, 2, 1, 2, 3, 2, 1][(i / 2) % 8]; pluck(t, fold(sd(c + a * 2), 60) + (a === 3 ? 12 : 0), d * 5, 0.05, 'triangle', 0.5); } }
       else if (v === 2) { if (i % 8 === 0 && R() < 0.7) pluck(t, top[Math.floor(R() * 3)] + 12, d * 14, 0.045, 'sine', 0.7); }
-      else if (i % 2 === 0 && R() < (v === 3 ? 0.72 : 0.5)) {
-        walk = Math.max(0, Math.min(9, walk + [-2, -1, -1, 1, 1, 2, 0][Math.floor(R() * 7)]));
-        pluck(t, sd(walk) + 12, d * (v === 3 ? 3 : 6), v === 3 ? 0.055 : 0.05, v === 3 ? 'sine' : 'triangle', 0.55);
-      }
+      else { var m0 = tune(bar, i); if (m0 !== null) pluck(t, fold(sd(c + m0), 62), d * 6, human(0.055), 'triangle', 0.6); }
       if (i === 8 && bar % 4 === 3 && R() < 0.8) pluck(t, top[2] + 12, d * 12, 0.03, 'sine', 0.8);
     }
     // ---- Chill: weiches Schlagzeug mit Swing, warme Akkorde, runder Bass
@@ -183,7 +165,8 @@
       if (i % 2 === 0 && !intro) hat(t, i % 4 === 2 ? 0.05 : 0.03);
       if (pat(tr.s, i) === 'x') chord(t, voicing(c, 55, 4), d * 7, 0.05, 'triangle', 1500, 0.02, 0.25);
       var b = pat(tr.b, i); if (b !== '.' && !intro) bass(t, bassNote(b, c), d * 3.2, 0.16, 'sine', 420);
-      if (bar % 8 >= 4 && i % 2 === 0 && R() < 0.3) { walk = Math.max(0, Math.min(8, walk + [-1, 1, 2, -2, 0][Math.floor(R() * 5)])); pluck(t, fold(sd(c + walk), 67), d * 4, 0.04, 'sine', 0.5); }
+      var m1 = bar >= 4 ? tune(bar, i) : null; if (m1 !== null) pluck(t, fold(sd(c + m1), 65), d * 4, human(v === 3 ? 0.05 : 0.042), v === 3 ? 'triangle' : 'sine', 0.5);
+      if (v === 3 && i === 0 && bar % 2 === 0) noise(t, d * 30, 'highpass', 5200, 0.5, 0.006, duck, d * 2);     // leises Bandrauschen
     }
     // ---- House: vier auf den Boden, Clap auf 2 und 4, offene Hi-Hat dazwischen, Akkorde und Bass je nach Spielart
     function house(t, i, bar, c, d) {
@@ -205,7 +188,7 @@
       if (v === 2 && i === 0 && bar % 2 === 0) chord(t, voicing(c, 60, 3), d * 30, 0.028, 'sine', 1600, d * 8);
       var b = pat(tr.b, i);
       if (b !== '.' && !intro && !brk) bass(t, bassNote(b, c), d * (v === 3 ? 0.9 : 1.7), v === 2 ? 0.2 : 0.16, v === 2 ? 'sine' : v === 4 ? 'square' : 'sawtooth', v === 2 ? 500 : v === 4 ? 320 : 420, 2);
-      if (ph >= 8 && full && i % 2 === 0 && R() < 0.34) { walk = Math.max(0, Math.min(8, walk + [-2, -1, 1, 1, 2, 0][Math.floor(R() * 6)])); pluck(t, fold(sd(c + walk), 69), d * 2.5, 0.034, 'triangle', 0.4); }
+      var m2 = ph >= 4 && full ? tune(bar, i) : null; if (m2 !== null) pluck(t, fold(sd(c + m2), 69), d * 2.5, human(0.036), v === 1 ? 'sawtooth' : 'triangle', 0.45);
     }
     // ---- Techno: gerade Kick, rollender Bass, Hi-Hat im Off, eine Säure-Linie, deren Filter langsam aufgeht
     function techno(t, i, bar, c, d) {
@@ -219,6 +202,7 @@
       var a = acid[i];
       if (a !== null && bar >= 2) bass(t, fold(sd(c + a), v === 2 ? 43 : 48), d * (i % 4 === 3 ? 1.6 : 0.8), 0.07, v === 1 ? 'square' : 'sawtooth', 260 + open * 1500, 9);
       if (v === 1 && i === 0 && bar % 4 === 0) chord(t, voicing(c, 48, 3), d * 40, 0.03, 'sawtooth', 500 + open * 600, d * 8);
+      if (v === 3 && bar >= 4 && !brk && (i === 2 || i === 10)) chord(t, voicing(c, 55, 3), d * 1.4, 0.04, 'sawtooth', 700 + open * 1400, 0.004, 0.35);
     }
     // ---- Hardtech: harte, verzerrte Kick, hüpfender Bass im Off, laute Hi-Hats, kreischende Linie
     function hard(t, i, bar, c, d) {
@@ -233,11 +217,12 @@
       var a = acid[i];
       if (a !== null && ph >= 4 && !brk) bass(t, fold(sd(c + a), 60), d * 0.9, 0.045, 'sawtooth', 1400 + (ph % 4) * 500, 11);
       if (v === 2 && i === 0 && bar % 2 === 0 && bar >= 8) chord(t, [fold(sd(c), 48), fold(sd(c + 4), 48)], d * 10, 0.03, 'square', 900, 0.01);
+      if (v === 3 && bar >= 4 && !brk && i % 4 === 1) bass(t, fold(sd(c), 31) + 12, d * 0.7, 0.1, 'square', 380, 4, drive);
     }
     // ---- Gabber: lange, verzerrte Bass-Kick auf jedem Schlag, Wirbel am Taktende, grelle Stab-Melodie, kurze Pausen ohne Kick
     function gabber(t, i, bar, c, d) {
       var v = tr.v, ph = bar % 16, intro = bar < 2, brk = bar >= 8 && ph >= 14, roll = ph % 4 === 3 && i >= 12;
-      if (!brk && (i % 4 === 0 || (roll && i % 2 === 0) || (v === 1 && i === 14))) {
+      if (!brk && (i % 4 === 0 || (roll && i % 2 === 0) || (v === 1 && i === 14) || (v === 3 && ph % 2 === 1 && i === 10))) {
         var o = ctx.createOscillator(), g = ctx.createGain(), len = roll ? d * 1.8 : d * 3.4, low = hz(fold(sd(c), 31));
         o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(low, t + 0.06);
         g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.62, t + 0.003); g.gain.setValueAtTime(0.5, t + len * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + len);
@@ -261,16 +246,17 @@
       }
       hat(t, i % 4 === 2 ? 0.045 : i % 2 ? 0.02 : 0.012);
       if (i === 0 && bar % tr.per === 0) chord(t, voicing(c, 55, 3), d * 16 * tr.per * 0.95, 0.04, 'sawtooth', quiet ? 700 : 1100, d * 4);
-      var hit = v === 2 ? 'x..x..x.x..x..x.' : v === 1 ? 'x.....x...x.x...' : 'x..x....x..x..x.';
+      var hit = v === 3 ? 'x.x...x...x.x...' : v === 2 ? 'x..x..x.x..x..x.' : v === 1 ? 'x.....x...x.x...' : 'x..x....x..x..x.';
       if (hit.charAt(i) === 'x' && bar >= 2) chord(t, voicing(c, 60, 3), d * 0.9, 0.05, 'sawtooth', 2400, 0.004, 0.15);
       if (rise && i % 2 === 0) { var up = [0, 2, 4, 2, 4, 6, 4, 7][(i / 2 + (ph - 8) * 2) % 8]; pluck(t, fold(sd(c + up), 67) + (ph >= 12 ? 12 : 0), d * 2, 0.04, 'triangle', 0.4); }
     }
     var PLAY = { calm: calm, chill: chill, house: house, techno: techno, hard: hard, gabber: gabber, tense: tense };
 
     function load(genre, index, at) {
-      gid = TRACKS[genre] ? genre : 'calm'; stopTape();
+      gid = TRACKS[genre] ? genre : 'calm'; paused = false;
       var list = TRACKS[gid]; tr = list[((index % list.length) + list.length) % list.length];
       R = rnd(hash(gid + tr.n)); step = 0; walk = 4; ended = false;
+      motif = [makeMotif(gid === 'calm' ? 0.34 : gid === 'chill' ? 0.3 : 0.4), makeMotif(0.45)];
       acid = []; for (var i = 0; i < 16; i++) acid.push(R() < (gid === 'hard' || gid === 'gabber' ? 0.5 : 0.62) ? [0, 0, 0, 2, 4, 6, 7, 1][Math.floor(R() * 8)] : null);
       var t = ctx.currentTime, when = at == null ? t + 0.16 : at;
       master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0, t, 0.025); master.gain.setTargetAtTime(VOL[gid] * user, Math.max(t, when - 0.04), 0.05);
@@ -279,7 +265,7 @@
     // Ein Lied läuft gut zwei Minuten, dann meldet es sich: der Aufrufer legt das nächste auf
     function bars() { var want = gid === 'calm' ? 110 : gid === 'chill' ? 130 : 150, n = Math.round(want / (240 / tr.bpm) / 8) * 8; return Math.max(16, n); }
     function schedule(until) {
-      if (!tr || !tr.bpm) return;
+      if (!tr || paused) return;
       var d = 60 / tr.bpm / 4, total = bars() * 16;
       while (next < until) {
         if (step >= total) { if (!ended) { ended = true; if (onEnd) onEnd(); } return; }
@@ -288,8 +274,10 @@
         next += d; step++;
       }
     }
-    function mute() { var t = ctx.currentTime; stopTape(); master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0, t, 0.03); }
-    return { load: load, schedule: schedule, mute: mute, playBuffer: playBuffer, setVolume: setVolume, input: comp, set onend(f) { onEnd = f; }, track: function () { return tr; } };
+    // Pause hält das Lied an der Stelle an; weiter() setzt genau dort wieder ein
+    function pause() { var t = ctx.currentTime; paused = true; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0, t, 0.03); }
+    function resume() { if (!tr) return false; var t = ctx.currentTime; paused = false; next = t + 0.12; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(VOL[gid] * user, t + 0.08, 0.05); return true; }
+    return { load: load, schedule: schedule, pause: pause, resume: resume, setVolume: setVolume, loaded: function () { return tr ? gid + '/' + tr.n : ''; }, input: comp, set onend(f) { onEnd = f; }, track: function () { return tr; } };
   }
 
   root.PandokuMusic = { GENRES: GENRES, TRACKS: TRACKS, create: create };

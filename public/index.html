@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=84">
+<link rel="stylesheet" href="/css/style.css?v=85">
 </head>
 <body>
 
@@ -331,14 +331,17 @@
   <div class="sheet has-head panel">
     <div class="sheet-head"><h2>Einstellungen</h2><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
     <div class="card slim mu-card">
-      <div class="row between line"><span>Musik</span><button class="switch" id="sw-music" role="switch" aria-label="Musik"><i></i></button></div>
-      <div class="mu-box" id="mu-box">
-        <button class="mu-skip" id="mu-prev" aria-label="Vorheriges Lied"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.4v14H6zM20 5.6v12.8a.8.8 0 0 1-1.25.66L9.6 12.66a.8.8 0 0 1 0-1.32l9.15-6.4A.8.8 0 0 1 20 5.6z"/></svg></button>
-        <div class="mu-now" aria-live="polite"><small id="mu-genre"></small><b id="mu-track"></b></div>
-        <button class="mu-skip" id="mu-next" aria-label="Nächstes Lied"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM4 5.6v12.8a.8.8 0 0 0 1.25.66l9.15-6.4a.8.8 0 0 0 0-1.32L5.25 4.94A.8.8 0 0 0 4 5.6z"/></svg></button>
+      <div class="mu-now" aria-live="polite"><small id="mu-genre"></small><b id="mu-track"></b></div>
+      <div class="mu-ctl">
+        <button class="mu-skip mu-small" id="mu-shuffle" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.2c2 0 3 .9 4 2.4l3.6 5.2c1 1.500 2 2.400 4 2.400H21M3 17h3.2c1.200 0 2-.3 2.800-1M21 7h-3.200c-1.200 0-2 .3-2.800 1M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg></button>
+        <button class="mu-skip" id="mu-prev" aria-label="Vorheriges Lied"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.400v14H6zM20 5.600v12.800a.8.800 0 0 1-1.250.660L9.600 12.660a.8.800 0 0 1 0-1.320l9.150-6.400A.8.800 0 0 1 20 5.600z"/></svg></button>
+        <button class="mu-skip mu-play" id="mu-play" aria-label="Musik pausieren"><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.500" width="4.200" height="15" rx="1.200"/><rect x="13.800" y="4.500" width="4.200" height="15" rx="1.200"/></svg><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 4.900v14.200a.9.900 0 0 0 1.380.760l11-7.100a.9.900 0 0 0 0-1.520l-11-7.100A.9.900 0 0 0 8 4.900z"/></svg></button>
+        <button class="mu-skip" id="mu-next" aria-label="Nächstes Lied"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.600 5H18v14h-2.400zM4 5.600v12.800a.8.800 0 0 0 1.250.660l9.150-6.400a.8.800 0 0 0 0-1.320L5.250 4.940A.8.800 0 0 0 4 5.600z"/></svg></button>
+        <span class="mu-small" aria-hidden="true"></span>
       </div>
-      <label class="mu-vol"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9.5h3.2l4.3-3.6a.8.8 0 0 1 1.3.6v11a.8.8 0 0 1-1.3.6l-4.3-3.6H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/></svg><input type="range" id="mu-vol" min="0" max="100" step="5" value="70" aria-label="Lautstärke der Musik"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9.5h3.2l4.3-3.6a.8.8 0 0 1 1.3.6v11a.8.8 0 0 1-1.3.6l-4.3-3.6H3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path d="M15.2 8.6a4.6 4.6 0 0 1 0 6.8M17.9 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></label>
+      <label class="mu-vol"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9.500h3.200l4.300-3.600a.8.800 0 0 1 1.300.6v11a.8.800 0 0 1-1.300.6l-4.300-3.600H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/></svg><input type="range" id="mu-vol" min="0" max="100" step="5" value="70" aria-label="Lautstärke der Musik"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9.500h3.200l4.300-3.600a.8.800 0 0 1 1.300.6v11a.8.800 0 0 1-1.300.6l-4.300-3.600H3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path d="M15.200 8.600a4.600 4.600 0 0 1 0 6.800M17.900 6a8.400 8.400 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></label>
       <div class="slot-tabs mu-genres" id="mu-genres" aria-label="Genre"></div>
+      <small class="hint mu-hint" id="mu-hint"></small>
     </div>
     <div class="card slim">
       <div class="row between line"><span>Soundeffekte</span><button class="switch" id="sw-sound" role="switch" aria-label="Soundeffekte"><i></i></button></div>
@@ -535,9 +538,9 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=84"></script>
-<script src="/js/mascot.js?v=84"></script>
-<script src="/js/music.js?v=84"></script>
-<script src="/js/app.js?v=84"></script>
+<script src="/js/engine.js?v=85"></script>
+<script src="/js/mascot.js?v=85"></script>
+<script src="/js/music.js?v=85"></script>
+<script src="/js/app.js?v=85"></script>
 </body>
 </html>

@@ -928,3 +928,19 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .mu-genres { grid-template-columns: repeat(12, 1fr); }
 .mu-genres button, .mu-genres button:nth-child(n+4) { grid-column: span 3; padding: 0 4px; font-size: 13.5px; }
 .mu-genres button:nth-child(n+5) { grid-column: span 4; }
+
+/* Musik-Player: Titel oben, darunter Shuffle · zurück · Pause · weiter */
+.mu-card { padding-top: 16px; }
+.mu-card .mu-now { margin-bottom: 10px; }
+.mu-card .mu-now b { font-size: 22px; }
+.mu-ctl { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 12px; }
+.mu-ctl .mu-skip { background: var(--fill); }
+.mu-ctl .mu-play { width: 64px; height: 64px; background: var(--accent); color: #fff; }
+.mu-ctl .mu-play svg { width: 28px; height: 28px; }
+.mu-play .i-play, .mu-play.paused .i-pause { display: none; }
+.mu-play.paused .i-play { display: block; }
+.mu-small { width: 40px; height: 40px; flex: none; }
+.mu-ctl .mu-small svg { width: 20px; height: 20px; }
+#mu-shuffle.on { background: var(--ink); color: var(--bg, #fff); }
+.mu-genres button.soft-on { opacity: .72; }
+.mu-hint { display: block; text-align: center; margin-top: 10px; }
