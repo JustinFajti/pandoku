@@ -174,12 +174,19 @@ function call(handler, body) {
     r = await call(gift, { id: G1, to: a.json.fc, item: 'joker' }); assert.equal(r.json.error, 'self');
     r = await call(gift, { id: G1, to: b.json.fc, item: 'joker' }); assert.equal(r.json.ok, true); assert.equal(r.json.coins, 750);
     r = await call(gift, { id: G1, to: b.json.fc, item: 'cos:cap' }); assert.equal(r.json.coins, 450);
+    r = await call(gift, { id: G1, to: b.json.fc, item: 'cos:cap' }); assert.equal(r.json.error, 'owned', 'dasselbe Teil nicht doppelt schenken');
+    r = await call(gift, { action: 'lookup', code: b.json.fc }); assert.deepEqual(r.json.player.has, ['cap'], 'wartende Geschenke zählen als vorhanden');
     r = await call(gift, { id: G1, to: b.json.fc, item: 'quatsch' }); assert.equal(r.json.error, 'bad_item');
     r = await call(check, { id: G2 }); assert.equal(r.json.gifts, 2);
     b = await call(sync, { id: G2, events: [] }); assert.equal(b.json.gifts.length, 2); assert.equal(b.json.gifts[0].from, 'Schenker'); const j0 = b.json.state.jokers;
     b = await call(sync, { id: G2, events: [], claim: [b.json.gifts[0].gid] }); assert.equal(b.json.state.jokers, j0 + 1); assert.equal(b.json.gifts.length, 1);
     b = await call(sync, { id: G2, events: [], claim: 'all' }); assert.ok(b.json.state.cos.includes(',cap,')); assert.equal(b.json.gifts.length, 0);
     r = await call(gift, { id: G1, to: b.json.fc, item: 'cos:cap' }); assert.equal(r.json.error, 'owned');
+    r = await call(gift, { id: G1, to: b.json.fc, items: ['hint', 'quatsch'] }); assert.equal(r.json.error, 'bad_item', 'Korb: alles oder nichts');
+    r = await call(gift, { id: G1, to: b.json.fc, items: ['hint', 'hint', 'cos:cap'] }); assert.equal(r.json.error, 'owned');
+    r = await call(gift, { id: G1, to: b.json.fc, items: ['hint', 'hint', 'hint', 'hint', 'hint'] }); assert.equal(r.json.error, 'coins', 'Korb teurer als Coins');
+    r = await call(gift, { id: G1, to: b.json.fc, items: ['hint', 'hint'] }); assert.equal(r.json.ok, true); assert.equal(r.json.n, 2); assert.equal(r.json.coins, 250);
+    b = await call(sync, { id: G2, events: [] }); assert.equal(b.json.gifts.length, 2, 'beide Korb-Geschenke warten');
     b = await call(sync, { id: G2, events: [], claim: 'all' }); assert.equal(b.json.state.jokers, j0 + 1, 'nichts doppelt');
     delete process.env.PANDOKU_ADMIN_CODE; }
   // Tipp-Paket: 400 Coins für 5 Tipps, ohne genug Coins abgelehnt

@@ -80,7 +80,7 @@ function memExec(cmd) {
       const li = cmd.map(String).indexOf('LIMIT'); if (li >= 0) out = out.slice(Number(cmd[li + 1]), Number(cmd[li + 1]) + Number(cmd[li + 2]));
       return out;
     }
-    case 'HSET': { if (!mem.h.has(key)) mem.h.set(key, new Map()); mem.h.get(key).set(String(cmd[2]), String(cmd[3])); return 1; }
+    case 'HSET': { if (!mem.h.has(key)) mem.h.set(key, new Map()); for (let i = 2; i + 1 < cmd.length; i += 2) mem.h.get(key).set(String(cmd[i]), String(cmd[i + 1])); return (cmd.length - 2) >> 1; }
     case 'HSETNX': { if (!mem.h.has(key)) mem.h.set(key, new Map()); const h = mem.h.get(key); if (h.has(String(cmd[2]))) return 0; h.set(String(cmd[2]), String(cmd[3])); return 1; }
     case 'HGET': { const h = mem.h.get(key); return h && h.has(String(cmd[2])) ? h.get(String(cmd[2])) : null; }
     case 'HDEL': { const h = mem.h.get(key); return h && h.delete(String(cmd[2])) ? 1 : 0; }

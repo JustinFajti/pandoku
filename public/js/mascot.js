@@ -552,20 +552,23 @@
   }
 
   // ---------- Panda ----------
-  var RED_UNTIL = 0;   // nach dem Bambus-Rauchen: 2 Minuten rote Augen mit schweren Lidern
+  var RED_UNTIL = 0, RED_LEVEL = 0;   // Bambus-Rauchen: die Augen werden Zug für Zug röter und bleiben danach 2 Minuten so
   function eye(x, y, p, kind) {
     c.lineCap = 'round';
     if (kind === 'closed') { c.beginPath(); c.moveTo(x - 4.4, y); c.quadraticCurveTo(x, y + 3.6, x + 4.4, y); c.strokeStyle = '#AFABBB'; c.lineWidth = 2.3; c.stroke(); return; }
     if (kind === 'happy') { c.beginPath(); c.moveTo(x - 4.8, y + 1.8); c.quadraticCurveTo(x, y - 4.8, x + 4.8, y + 1.8); c.strokeStyle = '#ECE7DF'; c.lineWidth = 2.5; c.stroke(); return; }
     if (kind === 'dizzy') { c.strokeStyle = '#D2CED3'; c.lineWidth = 1.9; c.beginPath(); c.arc(x, y, 4.4, 0.4, 5.2); c.stroke(); c.beginPath(); c.arc(x + 0.6, y, 1.8, 3.4, 8.4); c.stroke(); return; }
-    var r = kind === 'wide' ? 6 : 5.1, pr = kind === 'wide' ? 3 : 3.5, lk = p.look, ly = p.lookY, red = now() < RED_UNTIL;
-    fillEll(x, y, r, r, red ? '#F27D95' : '#E4E0E6');
-    if (red) { fillEll(x - r * 0.45, y + r * 0.35, r * 0.3, r * 0.22, '#E0577A'); fillEll(x + r * 0.5, y + r * 0.2, r * 0.26, r * 0.2, '#E0577A'); }
+    var r = kind === 'wide' ? 6 : 5.1, pr = kind === 'wide' ? 3 : 3.5, lk = p.look, ly = p.lookY;
+    if (RED_LEVEL && now() >= RED_UNTIL) RED_LEVEL = 0;
+    var red = RED_LEVEL, RC = ['#E4E0E6', '#FBD3DA', '#F5A3B5', '#F27D95', '#E0577A'][Math.round(red * 4)];
+    fillEll(x, y, r, r, RC);
+    if (red >= 0.5) { var vc = red >= 1 ? '#C9456A' : '#E0577A'; fillEll(x - r * 0.45, y + r * 0.35, r * 0.3, r * 0.22, vc); fillEll(x + r * 0.5, y + r * 0.2, r * 0.26, r * 0.2, vc); }
     fillEll(x + lk * 1.5, y + ly * 1.2, pr, pr, '#120E1C');
     fillEll(x + lk * 1.5 - 1.3, y + ly * 1.2 - 1.5, 1.35, 1.35, WHITE);
-    if (red && kind !== 'wide') {                          // schwere Lider
-      c.save(); ell(x, y, r + 0.3, r + 0.3); c.clip(); c.fillStyle = '#201C30'; c.fillRect(x - r - 1, y - r - 1, 2 * r + 2, r * 0.82); c.restore();
-      c.strokeStyle = '#86829B'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - r, y - r * 0.18); c.lineTo(x + r, y - r * 0.18); c.stroke();
+    if (red > 0.2 && kind !== 'wide') {                    // die Lider werden mit jedem Zug schwerer
+      var lid = r * 0.82 * red;
+      c.save(); ell(x, y, r + 0.3, r + 0.3); c.clip(); c.fillStyle = '#201C30'; c.fillRect(x - r - 1, y - r - 1, 2 * r + 2, lid); c.restore();
+      c.strokeStyle = '#86829B'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - r, y - r - 1 + lid); c.lineTo(x + r, y - r - 1 + lid); c.stroke();
     }
   }
   function drawHead(p, hx, hy, hs) {
@@ -950,6 +953,15 @@
     }
   };
 
+  var S_YAWN = function (p, u) { var o = Math.sin(Math.PI * u); p.x = X_SIT; p.sit = 1; p.mouth = 'yawn'; fx({ k: 'bub', x: X_SIT - 30, y: GROUND - 104 + u * 10, r: 2.4 * o, fill: true }); p.mouthOpen = o; p.eyes = 'closed'; p.headTilt = -0.08 * o; p.headDy = -2 * o; };
+  var S_SLEEP = function (p, u, t) {
+    var br = Math.sin(t * 1.7);
+    if (u < 0.94) fx({ k: 'bub', x: X_SIT + 12, y: GROUND - 84, r: 4 + (1 + br) * 3.4 * Math.min(1, u * 4) });
+    p.x = X_SIT; p.sit = 1; p.eyes = 'closed'; p.mouth = 'flat'; p.headDy = 4 + br * 1.6; p.headTilt = 0.12 + br * 0.02; p.breath = br * 2.5;
+    for (var i = 0; i < 3; i++) { var ph = (t * 0.42 + i / 3) % 1; fx({ k: 'z', x: X_SIT + 44 + ph * 28, y: GROUND - 150 - ph * 56, size: 10 + ph * 13, a: Math.sin(Math.PI * ph) * Math.min(1, u * 8, (1 - u) * 8) }); }
+  };
+  var S_WAKE = function (p, u) { p.x = X_SIT; p.sit = 1; p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * u) * 5; for (var pb = 0; pb < 4; pb++) fx({ k: 'spark', x: X_SIT + 12 + Math.cos(pb * 1.57 + 0.6) * (6 + u * 16), y: GROUND - 84 + Math.sin(pb * 1.57 + 0.6) * (6 + u * 16), r: 3 * (1 - u), col: '#9DBBF2' }); };
+
   function program(alt) {
     var st = [], sum = 0, info = {};
     function add(d, fn) { st.push({ d: d, fn: fn, at: sum }); sum += d; }
@@ -975,14 +987,9 @@
     add(7.0, S_EAT);
     add(1.6, function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; fx({ k: 'heart', x: X_SIT + 38, y: GROUND - 118 - u * 26, s: 0.5 + u * 0.2, a: Math.sin(Math.PI * u) }); p.handL = [-4 + Math.cos(t * 7) * 8, -34 + Math.sin(t * 7) * 5]; p.headTilt = Math.sin(t * 3) * 0.05; });
     if (!alt) {
-      add(1.3, function (p, u) { var o = Math.sin(Math.PI * u); p.x = X_SIT; p.sit = 1; p.mouth = 'yawn'; fx({ k: 'bub', x: X_SIT - 30, y: GROUND - 104 + u * 10, r: 2.4 * o, fill: true }); p.mouthOpen = o; p.eyes = 'closed'; p.headTilt = -0.08 * o; p.headDy = -2 * o; });
-      add(5.0, function (p, u, t) {
-        var br = Math.sin(t * 1.7);
-        if (u < 0.94) fx({ k: 'bub', x: X_SIT + 12, y: GROUND - 84, r: 4 + (1 + br) * 3.4 * Math.min(1, u * 4) });
-        p.x = X_SIT; p.sit = 1; p.eyes = 'closed'; p.mouth = 'flat'; p.headDy = 4 + br * 1.6; p.headTilt = 0.12 + br * 0.02; p.breath = br * 2.5;
-        for (var i = 0; i < 3; i++) { var ph = (t * 0.42 + i / 3) % 1; fx({ k: 'z', x: X_SIT + 44 + ph * 28, y: GROUND - 150 - ph * 56, size: 10 + ph * 13, a: Math.sin(Math.PI * ph) * Math.min(1, u * 8, (1 - u) * 8) }); }
-      });
-      add(0.6, function (p, u) { p.x = X_SIT; p.sit = 1; p.eyes = 'wide'; p.mouth = 'o'; p.lift = Math.sin(Math.PI * u) * 5; for (var pb = 0; pb < 4; pb++) fx({ k: 'spark', x: X_SIT + 12 + Math.cos(pb * 1.57 + 0.6) * (6 + u * 16), y: GROUND - 84 + Math.sin(pb * 1.57 + 0.6) * (6 + u * 16), r: 3 * (1 - u), col: '#9DBBF2' }); });
+      add(1.3, S_YAWN);
+      add(5.0, S_SLEEP);
+      add(0.6, S_WAKE);
       add(0.8, stand(X_SIT));
       add(2.2, walk(X_SIT, X_MID));
       add(1.4, stretch(X_MID));
@@ -1008,22 +1015,25 @@
   function wp(lx, ly) { return [X_SIT + lx * SC, GROUND + ly * SC]; }     // Punkt am sitzenden Panda → Bild
   // Straßen-Outfit: Bambus schnappen, mit dem Feuerzeug anzünden, ein paar Züge nehmen (Rauchwolken), wegschnippen
   function smokeSteps(add) {
-    var LIT = function (b) { var h = L2([30, -44], [14, -60], b), ang = L(-0.9, -0.4, b); return { h: h, ang: ang, tip: [h[0] + 24 * Math.cos(ang), h[1] + 24 * Math.sin(ang)] }; };
+    var FULL = 24, STUB = 9;   // Länge am Anfang und der Stummel am Ende
+    var LIT = function (b, len) { var h = L2([30, -44], [14, -60], b), ang = L(-0.9, -0.4, b); return { h: h, ang: ang, len: len, tip: [h[0] + len * Math.cos(ang), h[1] + len * Math.sin(ang)] }; };
     // Der Bambus wird als Effekt ÜBER Panda und Kleidung gezeichnet (nicht im Arm): sonst verdecken ihn Ärmel und die andere Hand
-    function stick(h, ang) { var w = wp(h[0], h[1]); fx({ k: 'stick', x: w[0], y: w[1], ang: ang, len: 24 * SC, lw: 6.4 }); }
-    function hold(p, s) { p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.handR = s.h; stick(s.h, s.ang); }
+    function stick(h, ang, len) { var w = wp(h[0], h[1]); fx({ k: 'stick', x: w[0], y: w[1], ang: ang, len: len * SC, lw: 6.4, bare: len < 14 }); }
+    function hold(p, s) { p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.handR = s.h; stick(s.h, s.ang, s.len); }
     add(1.6, function (p, u, t) {                          // anzünden
-      var s = LIT(ease(seg(u, 0, 0.25))), reach = ease(seg(u, 0.15, 0.4)) * (1 - ease(seg(u, 0.85, 1)));
+      var s = LIT(ease(seg(u, 0, 0.25)), FULL), reach = ease(seg(u, 0.15, 0.4)) * (1 - ease(seg(u, 0.85, 1)));
       hold(p, s); p.look = 0.5; p.lookY = -0.2; p.mouth = 'flat';
       p.handL = L2([-31, -25], [s.tip[0] - 7, s.tip[1] + 14], reach); p.armFrontL = reach > 0.3;
       var w = wp(s.tip[0] - 3, s.tip[1] + 5);
       if (reach > 0.6) fx({ k: 'lighter', x: w[0], y: w[1], on: (t * 6) % 1 > 0.2, fl: Math.sin(t * 31) * 2 });
       if (u > 0.55) { var e0 = wp(s.tip[0], s.tip[1]); fx({ k: 'ember', x: e0[0], y: e0[1], r: 2 + seg(u, 0.55, 0.9) * 1.6 }); }
     });
-    add(5.2, function (p, u, t) {                          // ziehen und ausatmen
+    add(7.8, function (p, u, t) {                          // sechs Züge: ziehen und ausatmen
       var cyc = 1.3, n = Math.floor(t / cyc), ph = t / cyc - n, inhale = ph > 0.1 && ph < 0.5, i;
-      if (n >= 1) RED_UNTIL = now() + 120;
-      var s = LIT(ph < 0.5 ? ease(seg(ph, 0, 0.12)) : 1 - ease(seg(ph, 0.5, 0.66)));
+      var lvl = Math.min(1, (n + (ph > 0.5 ? 1 : 0)) / 5);   // nach jedem Zug eine Stufe röter
+      if (lvl > 0) { RED_LEVEL = Math.max(RED_LEVEL, lvl); RED_UNTIL = now() + 120; }
+      var burnt = Math.min(6, n + seg(ph, 0.1, 0.5)) / 6;   // bei jedem Zug brennt ein Stück weg
+      var s = LIT(ph < 0.5 ? ease(seg(ph, 0, 0.12)) : 1 - ease(seg(ph, 0.5, 0.66)), L(FULL, STUB, burnt));
       hold(p, s); p.look = 0.3; p.eyes = inhale ? 'closed' : 'open'; p.mouth = inhale ? 'flat' : ph < 0.86 ? 'o' : 'smile'; p.headTilt = inhale ? -0.04 : 0.04;
       var tp = wp(s.tip[0], s.tip[1]), mo = wp(6, -64);
       fx({ k: 'ember', x: tp[0], y: tp[1], r: inhale ? 3.7 + Math.sin(t * 20) * 0.6 : 2.5 });
@@ -1037,33 +1047,53 @@
     var LAND = wp(-80, 1.5);
     function burn(age) {
       if (age < 0 || age > 2.7) return;
-      var left = 1 - seg(age, 0, 1.3), len = 24 * SC * left, i;
+      var left = 1 - seg(age, 0, 1.0), len = STUB * SC * left, i;
       if (left > 0.04) {
         fx({ k: 'stick', x: LAND[0] - 12, y: LAND[1], ang: 0.06, len: len, lw: 6.4, bare: true });
         fx({ k: 'ember', x: LAND[0] - 12 + len, y: LAND[1] + 0.5, r: 3.4 + Math.sin(age * 23) * 0.8 });
         fx({ k: 'flame', x: LAND[0] - 12 + len, y: LAND[1] - 2, h: 9 + Math.sin(age * 31) * 3 });
       }
       var fade = 1 - seg(age, 1.7, 2.7);
-      fx({ k: 'ash', x: LAND[0] + 4, y: LAND[1] + 1.5, r: 15 * seg(age, 0.1, 1.3), a: fade });
+      fx({ k: 'ash', x: LAND[0] - 6, y: LAND[1] + 1.5, r: 10 * seg(age, 0.1, 1.0), a: fade });
       for (i = 0; i < 3; i++) { var q = (age * 0.7 + i / 3) % 1; fx({ k: 'smoke', x: LAND[0] - 8 + len + Math.sin(q * 6 + i) * 4, y: LAND[1] - 6 - q * 34, r: 2.4 + q * 4, a: (1 - q) * 0.7 * fade * (left > 0.04 ? 1 : 0.6) }); }
     }
     add(0.9, function (p, u) {                             // wegschnippen: im Bogen ins Gras
       var wind = ease(seg(u, 0, 0.3)), go = ease(seg(u, 0.3, 0.5));
       p.x = X_SIT; p.sit = 1; p.armFrontR = true; p.mouth = 'grin'; p.look = -0.8;
       p.handR = L2(L2([30, -44], [40, -50], wind), [-8, -84], go);
-      if (u < 0.4) stick(p.handR, -0.9 - wind * 0.9);
+      if (u < 0.4) stick(p.handR, -0.9 - wind * 0.9, STUB);
       else if (u < 0.82) {
         var v = (u - 0.4) / 0.42, h0 = wp(-8, -84), sx = L(h0[0], LAND[0], v), sy = L(h0[1], LAND[1], v) - Math.sin(Math.PI * v) * 46, an = -2.2 - v * 9.4;
-        fx({ k: 'stick', x: sx, y: sy, ang: an, len: 24 * SC, lw: 6.4, bare: true });
-        fx({ k: 'ember', x: sx + Math.cos(an) * 24 * SC, y: sy + Math.sin(an) * 24 * SC, r: 2.6 });
+        fx({ k: 'stick', x: sx, y: sy, ang: an, len: STUB * SC, lw: 6.4, bare: true });
+        fx({ k: 'ember', x: sx + Math.cos(an) * STUB * SC, y: sy + Math.sin(an) * STUB * SC, r: 2.6 });
       } else burn((u - 0.82) * 0.9);
     });
     add(1.5, function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; p.look = -0.6; p.headDy = Math.abs(Math.sin(t * 7)) * 2.2 * (1 - u); burn(0.16 + t); });
     return burn;
   }
-  function feastProgram(x0, s0, kind) {
+  function feastProgram(x0, s0, kind, plan) {
     var st = [], sum = 0, info = {}, m0 = 2 * AX - x0, back = 2 * AX - X_MID;
     function add(d, fn) { st.push({ d: d, fn: fn, at: sum }); sum += d; }
+    if (kind === 'snackL' || kind === 'snackR') {            // Heißhunger: ohne Rolle hinlaufen, Trieb schnappen, wegfuttern
+      var R = kind === 'snackR', from = R ? x0 : m0, home = R ? X_MID : back;
+      add(Math.max(0.8, Math.abs(X_SIT - from) / 95), walk(from, X_SIT));
+      add(0.5, function (p, u) { p.x = X_SIT; p.sit = ease(u); p.look = 0.8; p.mouth = 'grin'; });
+      var happy = function (p, u, t) { p.x = X_SIT; p.sit = 1; p.eyes = 'happy'; p.mouth = 'grin'; p.handL = [-4 + Math.cos(t * 7) * 8, -34 + Math.sin(t * 7) * 5]; };
+      var todo = plan || 'e'; info.snaps = [];
+      for (var ti = 0; ti < todo.length; ti++) {
+        if (todo.charAt(ti) === 'z') { add(1.0, S_YAWN); add(3.4, S_SLEEP); add(0.6, S_WAKE); continue; }
+        // der nächste Trieb wächst schon nach, während er noch am letzten kaut
+        info.snaps.push({ grow: info.snaps.length ? sum - 1.3 : (R ? null : 0.1), snap: sum + 1.4 * 0.6 });
+        add(1.4, S_GRAB);
+        add(4.2, S_EAT);
+        add(ti === todo.length - 1 ? 0.8 : 0.45, happy);
+      }
+      info.snap = info.snaps[0].snap;
+      add(0.8, stand(X_SIT));
+      add(Math.max(0.8, Math.abs(home - X_SIT) / 95), walk(X_SIT, home));
+      info.steps = st; info.total = sum; info.right = R;
+      return info;
+    }
     if (kind === 'smoke') {
       add(Math.max(0.9, Math.abs(X_SIT - m0) / 80), walk(m0, X_SIT));
       add(0.6, function (p, u) { p.x = X_SIT; p.sit = ease(u); p.look = 0.8; });
@@ -1091,11 +1121,19 @@
     info.steps = st; info.total = sum;
     return info;
   }
-  function startFeast(kind) {
-    if (FEAST) { if (kind === 'smoke' || FEAST.kind !== 'smoke') return; }   // Füttern geht vor
+  var hungry = 0, sceneN = 0;
+  // Heißhunger: er isst mehrere Triebe direkt hintereinander (e), manchmal mit einem Nickerchen dazwischen (z), dann läuft er kurz herum
+  var MUNCH = [['snackL', 'eeze'], ['snackR', 'eee'], ['smoke'], ['snackR', 'ee'], ['snackL', 'ezee'], ['snackR', 'eeee'], ['smoke']];
+  // Steht er gerade ruhig in der Mitte? Nur dann beginnt eine Extra-Szene, damit nichts springt.
+  function calmNow() {
+    var tc = animT % CYCLE, first = tc < PROG[0].total, p0 = poseAt(first ? PROG[0] : PROG[1], animT, first ? tc : tc - PROG[0].total);
+    return Math.abs(p0.x - X_MID) < 8 && p0.sit < 0.1 && p0.tuck < 0.1 && !p0.rot && p0.lift < 3;
+  }
+  function startFeast(kind, plan) {
+    if (FEAST && ((kind && kind !== 'feed') || FEAST.kind === 'feed')) return;   // Füttern geht vor, sonst läuft die Szene zu Ende
     var tc = animT % CYCLE, first = tc < PROG[0].total, info = first ? PROG[0] : PROG[1], p0 = poseAt(info, animT, first ? tc : tc - PROG[0].total);
-    FEAST = feastProgram(Math.max(60, Math.min(380, p0.x)), clamp01(p0.sit), kind);
-    FEAST.kind = kind || 'feed'; FEAST.resume = kind === 'smoke' ? animT : 0;
+    FEAST = feastProgram(Math.max(60, Math.min(380, p0.x)), clamp01(p0.sit), kind, plan);
+    FEAST.kind = kind || 'feed'; FEAST.resume = FEAST.kind === 'feed' ? 0 : animT;
     feastT = 0; react = null; lastIdx = -1;
   }
 
@@ -1264,24 +1302,31 @@
     vctx.fillText(text, x0 + bw / 2, y0 + bh / 2 + k);
     vctx.restore();
   }
+  function sproutAt(info, ft, R) {
+    var sn = info.snaps;
+    if (!sn) return ft < info.snap ? (R ? 1 : ease(seg(ft, 0.1, 0.8))) : 0;
+    for (var i = 0; i < sn.length; i++) if (ft < sn[i].snap) return sn[i].grow == null ? 1 : ease(seg(ft, sn[i].grow, sn[i].grow + 0.7));
+    return 0;
+  }
   function feastFrame(now) {
     var ft = feastT, info = FEAST; AT = ft;
     FX = [];
     var p = poseAt(info, ft, ft);
     styleMoves(p);
     p.blink = (ft % 3.4) < 0.13;
-    var sprout = ft < info.snap ? ease(seg(ft, 0.1, 0.8)) : 0, mx = 2 * AX - p.x;
-    c.clearRect(0, 0, W, H);                              // 1. Bambus und Boden, dazu der frische Trieb links
-    background(ft, 1, 0);
-    c.save(); c.translate(2 * AX, 0); c.scale(-1, 1);
-    if (sprout > 0.01) { c.save(); c.translate(STALK_X - 2, GROUND - SHOOT_H); c.scale(sprout, sprout); shootShape(0, 0, SHOOT_ANG + (p.tug || 0), 36, 6.4); c.restore(); }
-    shadow(p);
-    c.restore();
+    var R = !!info.right, sprout = sproutAt(info, ft, R), mx = R ? p.x : 2 * AX - p.x;
+    function side(fn) { if (R) fn(); else { c.save(); c.translate(2 * AX, 0); c.scale(-1, 1); fn(); c.restore(); } }
+    c.clearRect(0, 0, W, H);                              // 1. Bambus und Boden. Links wächst für die Szene ein frischer Trieb, rechts nimmt er den, der dort steht
+    background(ft, R ? sprout : 1, R ? (p.tug || 0) : 0);
+    side(function () {
+      if (!R && sprout > 0.01) { c.save(); c.translate(STALK_X - 2, GROUND - SHOOT_H); c.scale(sprout, sprout); shootShape(0, 0, SHOOT_ANG + (p.tug || 0), 36, 6.4); c.restore(); }
+      shadow(p);
+    });
     grab(false, 0, 0);
-    c.clearRect(0, 0, W, H);                              // 2. Panda (gespiegelt), Gras davor, Effekte
-    c.save(); c.translate(2 * AX, 0); c.scale(-1, 1); drawPanda(p); c.restore();
+    c.clearRect(0, 0, W, H);                              // 2. Panda (links gespiegelt), Gras davor, Effekte
+    side(function () { drawPanda(p); });
     grass(ft);
-    c.save(); c.translate(2 * AX, 0); c.scale(-1, 1); drawFx(ft); c.restore();
+    side(function () { drawFx(ft); });
     grab(true, Math.round(mx * PXS), -Math.round(p.lift * PXS));
     lctx.putImageData(out, 0, 0);
     vctx.imageSmoothingEnabled = false;
@@ -1316,6 +1361,8 @@
       p.footL = [d * 5 * Math.cos(ph) * a, -Math.max(0, sw) * 5 * a]; p.footR = [-d * 5 * Math.cos(ph) * a, -Math.max(0, -sw) * 5 * a];
       p.lift = Math.abs(sw) * 1.5 * a; p.hip = sw * 8 * a; p.lean = (-d * 0.08 + sw * 0.07) * a;
       p.headTilt = sw * 0.08 * a; p.headDy = Math.abs(sw) * 2.2 * a; p.look = d * 0.6;
+      var rr = RED_LEVEL > 0 ? RED_LEVEL : 0;                 // nach dem Rauchen: mehr Wiegen, Kopf hängt etwas, Arme pendeln weiter
+      if (rr) { p.hip *= 1 + 0.45 * rr; p.lean += -d * 0.05 * rr * a; p.headDy += 2.5 * rr * a; p.headTilt *= 1 + 0.6 * rr; }
       p.handL = [-35 + p.hip * 0.5 + d * 12 * sw * a, -40 + Math.abs(sw) * 4 * a]; p.handR = [35 + p.hip * 0.5 - d * 12 * sw * a, -40 + Math.abs(sw) * 4 * a];
     }
   }
@@ -1359,16 +1406,38 @@
     if (idx !== lastIdx) {
       // nur weiterzählen, solange er läuft und nicht gerade auf ein Antippen reagiert: so springt er nach einer Pause nie
       var dt = lastIdx >= 0 ? Math.min(3, idx - lastIdx) / FPS : 0;
-      if (FEAST) { feastT += dt; if (feastT >= FEAST.total) { animT = FEAST.resume; FEAST = null; } }
-      else if (!holding) {
-        var b0 = animT % CYCLE; animT += dt;
-        // Straßen-Outfit: einmal pro Runde geht er nach links und raucht einen Bambus
-        if (dt > 0 && !reduce && b0 < SMOKE_AT && animT % CYCLE >= SMOKE_AT && isRoad()) startFeast('smoke');
-      }
+      advance(dt);
       lastIdx = idx;
       frame(reduce ? PROG[0].snap + 2.2 : animT, idx / FPS);
     }
     if (!reduce || reacting(t) || FEAST) raf = setTimeout(render, Math.max(4, ((idx + 1) / FPS - now()) * 1000 + 1));
+  }
+  // Nach dem Rauchen (rote Augen) läuft er noch gemächlicher: beim Gehen läuft seine Uhr langsamer, je röter die Augen, desto mehr
+  function redNow() { return RED_LEVEL > 0 && now() < RED_UNTIL ? RED_LEVEL : 0; }
+  function walkingNow() {
+    if (FEAST) return poseAt(FEAST, feastT, feastT).walkT != null;
+    var tc = animT % CYCLE, first = tc < PROG[0].total;
+    return poseAt(first ? PROG[0] : PROG[1], animT, first ? tc : tc - PROG[0].total).walkT != null;
+  }
+  function advance(dt) {
+    var real = dt, rn = redNow();
+    if (rn && dt > 0 && !holding && walkingNow()) dt *= 1 - 0.45 * rn;
+    if (FEAST) { feastT += dt; if (feastT >= FEAST.total) { animT = FEAST.resume; FEAST = null; hungry = 0; } }
+    else if (!holding) {
+      var b0 = animT % CYCLE; animT += dt;
+      // Straßen-Outfit: einmal pro Runde geht er nach links und raucht einen Bambus
+      if (dt > 0 && !reduce) {
+        if (RED_LEVEL > 0 && now() < RED_UNTIL) {
+          // Rote Augen = Heißhunger: alle paar Sekunden ein Bambus-Snack, abwechselnd links und rechts, dazwischen wird wieder geraucht
+          hungry += real;
+          if (hungry > 6 && calmNow()) {
+            var pl = MUNCH[sceneN++ % MUNCH.length];
+            if (pl[0] === 'smoke' && !isRoad()) pl = MUNCH[sceneN++ % MUNCH.length];
+            startFeast(pl[0], pl[1]);
+          }
+        } else if (b0 < SMOKE_AT && animT % CYCLE >= SMOKE_AT && isRoad()) startFeast('smoke');
+      }
+    }
   }
   function wake() { if (running && !raf) raf = setTimeout(render, 0); }
   function run(on) {
@@ -1403,10 +1472,11 @@
       else if (d.t === 'reduce') reduce = !!d.on;
       else if (d.t === 'tap') { tapped(now()); wake(); }
       else if (d.t === 'clock') { animT = +d.v || 0; lastIdx = -1; }
+      else if (d.t === 'red') { RED_LEVEL = +d.lvl || 0; RED_UNTIL = now() + (+d.left || 0); }
       else if (d.t === 'feast') { startFeast(); wake(); }
       else if (d.t === 'style') { STYLE = parseStyle(d.v); lastIdx = -1; wake(); }
     };
-    setInterval(function () { if (running) self.postMessage({ t: 'clock', v: animT }); }, 1000);
+    setInterval(function () { if (running) self.postMessage({ t: 'clock', v: animT, lvl: RED_LEVEL, left: Math.max(0, RED_UNTIL - now()) }); }, 1000);
     return;
   }
 
@@ -1414,7 +1484,13 @@
   var worker = null, ids = new Map(), active = null, activeBare = false, lastRun = null, ro = null;
   var CLOCK_KEY = 'pandoku.mascot', lastClock = 0, styleStr = 'm|||', guestPrev = null;
   try { animT = Math.max(0, +(JSON.parse(localStorage.getItem(CLOCK_KEY) || '{}').t) || 0) % CYCLE; } catch (e) { animT = 0; }
-  function saveClock(v) { if (v === lastClock) return; lastClock = v; try { localStorage.setItem(CLOCK_KEY, JSON.stringify({ t: Math.round(v * 100) / 100 })); } catch (e) { /* egal */ } }
+  var redSave = { lvl: 0, until: 0 };
+  try { var rs0 = JSON.parse(localStorage.getItem(CLOCK_KEY) || '{}'); if (rs0.until > Date.now() && rs0.lvl > 0) { redSave = { lvl: rs0.lvl, until: rs0.until }; RED_LEVEL = rs0.lvl; RED_UNTIL = now() + (rs0.until - Date.now()) / 1000; } } catch (e) { /* egal */ }
+  function saveClock(v) {
+    if (!worker) redSave = { lvl: RED_LEVEL, until: Date.now() + Math.max(0, RED_UNTIL - now()) * 1000 };
+    if (v === lastClock) return; lastClock = v;
+    try { localStorage.setItem(CLOCK_KEY, JSON.stringify({ t: Math.round(v * 100) / 100, lvl: redSave.lvl, until: Math.round(redSave.until) })); } catch (e) { /* egal */ }
+  }
   function canWorker(cv) {
     if (!SRC || window.__pauseMascot || /[?&]nomworker/.test(location.search)) return false;
     if (!cv.transferControlToOffscreen || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
@@ -1444,7 +1520,8 @@
     if (!worker && !ids.size && canWorker(cv)) {
       try {
         worker = new Worker(SRC); post({ t: 'reduce', on: reduce }); post({ t: 'dark', on: DARK }); post({ t: 'clock', v: animT }); post({ t: 'style', v: styleStr });
-        worker.onmessage = function (e) { if (e.data && e.data.t === 'clock' && !guestPrev) { animT = e.data.v; saveClock(animT); } };
+        if (redSave.until > Date.now()) post({ t: 'red', lvl: redSave.lvl, left: (redSave.until - Date.now()) / 1000 });
+        worker.onmessage = function (e) { if (e.data && e.data.t === 'clock') { redSave = { lvl: e.data.lvl || 0, until: Date.now() + (e.data.left || 0) * 1000 }; if (!guestPrev) { animT = e.data.v; saveClock(animT); } } };
       }
       catch (e) { worker = null; }
     }
@@ -1497,6 +1574,9 @@
       if (g.el) show(g.el, g.bare);
     },
     feast: function () { if (worker) post({ t: 'feast' }); else { startFeast(); wake(); } },
+    // Für Videos und Tests: Zeit setzen und Schritt für Schritt weiterlaufen lassen, ganz ohne Uhr
+    _seek: function (t) { FEAST = null; animT = t; hungry = 0; },
+    _step: function (dt) { run(false); resize(); advance(dt); frame(animT, 1e9); },
     _feast: function (t, kind) { FEAST = null; startFeast(kind); feastT = t; run(false); resize(); frame(0, 1e9); },
     // Nur das Gesicht als Pixelbild (für die Symbole im Spiel). Liefert PNG als data-URL und die Größe.
     _face: function (o, fs) {

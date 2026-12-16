@@ -865,3 +865,21 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 #pk-anim { color: var(--points); font-weight: 700; margin: -4px 0 0; }
 #pk-anim[hidden] { display: none; }
 .ltile b { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+
+/* Geschenk-Ansicht: oben läuft der Panda der beschenkten Person und bleibt beim Blättern sichtbar */
+.gv-head { flex-wrap: wrap; }
+.gv-stage { flex: 0 0 100%; height: 168px; margin-top: 4px; }
+.gv-stage canvas { height: 200px; }
+.gv-try { position: absolute; left: 12px; right: 12px; top: 8px; text-align: left; font-weight: 700; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gv-try[hidden] { display: none; }
+#gv-list .item.has { opacity: .5; }
+#gv-list .item.has .pic { filter: grayscale(1); }
+#gv-list .item.trying { outline: 2px solid var(--accent, #3BAA5B); outline-offset: -2px; }
+#gv-list .item .pic[role="button"], #gv-list .item:not(.has) .txt { cursor: pointer; }
+
+/* Geschenk-Korb */
+#m-give .buy-bar { margin-top: 4px; }
+#gv-list .item .gv-minus { min-height: 40px; min-width: 0; width: auto; padding: 0 9px; font-size: 14px; flex: none; font-variant-numeric: tabular-nums; }
+#gv-list .item .btn { touch-action: manipulation; }
+/* Platz für die Leiste bleibt reserviert: so verrutscht beim ersten Tipp nichts und der Doppeltipp trifft denselben Knopf */
+#m-give .buy-bar[hidden] { display: flex; visibility: hidden; pointer-events: none; }

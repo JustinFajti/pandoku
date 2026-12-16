@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=71">
+<link rel="stylesheet" href="/css/style.css?v=77">
 </head>
 <body>
 
@@ -293,9 +293,11 @@
 <!-- Jemandem etwas schenken -->
 <div class="modal" id="m-give" hidden>
   <div class="sheet has-head panel">
-    <div class="sheet-head"><div class="grow"><h2 id="gv-title">Geschenk</h2><small class="hint">Du zahlst, die andere Person bekommt es.</small></div><div class="pill head-pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head gv-head"><div class="grow"><h2 id="gv-title">Geschenk</h2><small class="hint">Du zahlst, die andere Person bekommt es.</small></div><div class="pill head-pill"><svg class="ic24"><use href="#i-coin"/></svg><span data-bind="coins">0</span></div><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button><div class="look-stage peek-stage gv-stage"><canvas id="gv-canvas" role="img" aria-label="Der Panda der Person, die du beschenkst"></canvas><small class="gv-try" id="gv-try" hidden></small></div></div>
     <div class="seg seg2" id="gv-tabs" role="tablist"><button role="tab" data-gv="perks">Boosts &amp; Hilfen</button><button role="tab" data-gv="style">Panda-Style</button></div>
+    <small class="hint center-text">Einmal auf den Preis tippen legt es in den Korb. Doppelt tippen schenkt es sofort.</small>
     <div id="gv-list" class="shop"></div>
+    <div class="buy-bar" id="gv-bar" hidden><div class="buy-info"><b></b><span></span></div><button class="btn soft" id="gv-clear">Leeren</button><button class="btn primary" id="gv-buy">Schenken</button></div>
   </div>
 </div>
 
@@ -315,7 +317,7 @@
 <!-- Nachfrage vor dem Kauf -->
 <div class="modal" id="m-confirm" hidden>
   <div class="sheet has-head">
-    <div class="sheet-head"><h2>Wirklich kaufen?</h2><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><h2 id="cf-title">Wirklich kaufen?</h2><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
     <div class="cf-list" id="cf-list"></div>
     <p id="cf-text"></p>
     <button class="btn primary big" id="cf-yes">Ja, kaufen</button>
@@ -520,8 +522,8 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=71"></script>
-<script src="/js/mascot.js?v=71"></script>
-<script src="/js/app.js?v=71"></script>
+<script src="/js/engine.js?v=77"></script>
+<script src="/js/mascot.js?v=77"></script>
+<script src="/js/app.js?v=77"></script>
 </body>
 </html>
