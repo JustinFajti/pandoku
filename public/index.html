@@ -21,7 +21,7 @@
 <link rel="manifest" href="/manifest.webmanifest?v=27">
 <link rel="icon" href="/icons/icon.svg?v=27" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-180.png?v=27">
-<link rel="stylesheet" href="/css/style.css?v=87">
+<link rel="stylesheet" href="/css/style.css?v=88">
 </head>
 <body>
 
@@ -117,7 +117,7 @@
     </div>
     <div class="home-actions">
       <button class="cta orange" id="b-start"><b id="start-title">Level 1</b><small id="start-sub" hidden></small></button>
-      <button class="cta teal" id="b-timed"><b>Zeitspiel</b><small id="timed-sub">bereit</small></button>
+      <button class="cta teal" id="b-timed"><b>Zeitspiel</b><small id="timed-sub" hidden></small></button>
       <button class="cta blue" id="b-board"><b>Bestenliste</b><small id="board-sub">alle Spieler</small></button>
     </div>
   </section>
@@ -170,7 +170,7 @@
 <!-- Fenster -->
 <div class="modal" id="m-timed" hidden>
   <div class="sheet has-head">
-    <div class="sheet-head"><div class="grow"><h2>Zeitspiel</h2><small class="hint">Einmal alle 24 Stunden</small></div><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><div class="grow"><h2 id="tm-title">Zeitspiel</h2><small class="hint" id="tm-sub">Einmal alle 24 Stunden</small></div><button class="x-btn" data-close aria-label="Schließen"><svg><use href="#i-close"/></svg></button></div>
     <div class="tm-how">
       <div class="tm-card"><div class="tm-art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="17" fill="#fff" stroke="#2F9E8F" stroke-width="4"/><rect x="20" y="3" width="8" height="5" rx="2" fill="#2F9E8F"/><path class="tm-hand" d="M24 26V14" stroke="#E0577A" stroke-width="3.500" stroke-linecap="round"/><circle cx="24" cy="26" r="2.500" fill="#2A2440"/></svg></div><div><b>Die Uhr läuft</b><span>Such dir 2, 5 oder 10 Minuten aus. Die Zeit läuft sofort und hält nicht an.</span></div></div>
       <div class="tm-card"><div class="tm-art"><div class="tm-board"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em class="tm-plus">+1</em></div><div><b>Level um Level</b><span>Löse so viele kleine Felder wie möglich. Ist eins fertig, kommt sofort das nächste.</span></div></div>
@@ -179,6 +179,8 @@
     </div>
     <p class="tm-wait" id="tm-wait" hidden></p>
     <div class="tm-modes" id="tm-modes"></div>
+    <button class="btn primary big tm-go" id="tm-go" disabled>Wähle eine Zeit</button>
+    <button class="btn ghost tm-test" id="tm-test">Testlauf (ohne Coins, zum Üben)</button>
   </div>
 </div>
 <div class="modal" id="m-tquit" hidden>
@@ -572,9 +574,9 @@
 <div id="toast" class="toast" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 
-<script src="/js/engine.js?v=87"></script>
-<script src="/js/mascot.js?v=87"></script>
-<script src="/js/music.js?v=87"></script>
-<script src="/js/app.js?v=87"></script>
+<script src="/js/engine.js?v=88"></script>
+<script src="/js/mascot.js?v=88"></script>
+<script src="/js/music.js?v=88"></script>
+<script src="/js/app.js?v=88"></script>
 </body>
 </html>

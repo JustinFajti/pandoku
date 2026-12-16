@@ -1010,3 +1010,27 @@ input.bad { border-color: #E3242B; background: var(--danger-bg); box-shadow: 0 0
 .tm-mode:disabled small, .tm-mode:disabled em { color: var(--mute); }
 #td-sums svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
 #td-sums .total b { display: inline-flex; align-items: center; }
+
+/* Zeitspiel: Auswahl mit Los-Knopf, Rekord als Plakette, Testlauf */
+.cta.teal.waiting { background: #8E8A93; }
+.tm-mode { grid-template-columns: auto 1fr auto; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px transparent; padding: 12px 14px; }
+.tm-mode b { grid-row: auto; min-width: 58px; font-size: 30px; line-height: 1; display: flex; flex-direction: column; align-items: center; color: #1F8577; }
+.tm-mode b i { font-style: normal; font-size: 13px; font-family: inherit; font-weight: 800; letter-spacing: .2px; }
+.tm-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tm-mode small, .tm-mode em { color: var(--mute); }
+.tm-best { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 58px; padding: 6px 8px; border-radius: 14px; background: #FFF0C2; color: #6B4A0B !important; font-weight: 900; font-size: 20px; line-height: 1.05; font-style: normal; }
+.tm-best svg { width: 16px; height: 16px; margin-bottom: 1px; }
+.tm-best small { font-size: 10.5px; font-weight: 800; color: #6B4A0B !important; opacity: 1; }
+.tm-best.none { background: var(--fill); color: var(--mute) !important; }
+.tm-best.none small { color: var(--mute) !important; }
+.tm-mode.on { box-shadow: inset 0 0 0 3px #1F8577; background: #E3F4EF; }
+.tm-mode:disabled { background: var(--fill); opacity: .6; }
+.tm-mode:disabled b { color: var(--mute); }
+.tm-go { margin-top: 14px; background: #1F8577; }
+.tm-go:disabled { background: var(--fill); color: var(--mute); box-shadow: none; }
+.tm-test { margin-top: 4px; }
+#m-timed.test .tm-mode b { color: #6A55C9; } #m-timed.test .tm-mode.on { box-shadow: inset 0 0 0 3px #6A55C9; background: #ECE7FB; } #m-timed.test .tm-go:not(:disabled) { background: #6A55C9; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tm-mode.on { background: #17362F; } :root:not([data-theme="light"]) #m-timed.test .tm-mode.on { background: #2A2350; } :root:not([data-theme="light"]) .tm-best { background: #4A3A12; color: #FFE08A !important; } :root:not([data-theme="light"]) .tm-best small { color: #FFE08A !important; } }
+:root[data-theme="dark"] .tm-mode.on { background: #17362F; } :root[data-theme="dark"] #m-timed.test .tm-mode.on { background: #2A2350; } :root[data-theme="dark"] .tm-best { background: #4A3A12; color: #FFE08A !important; } :root[data-theme="dark"] .tm-best small { color: #FFE08A !important; }
+#tm-go:not(:disabled) { background: #1F8577; box-shadow: 0 8px 20px -10px rgba(31, 133, 119, .9); }
+#m-timed.test #tm-go:not(:disabled) { background: #6A55C9; box-shadow: 0 8px 20px -10px rgba(106, 85, 201, .9); }
