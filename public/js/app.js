@@ -3,7 +3,7 @@
   'use strict';
   var E = window.PandokuEngine, RULES = E.RULES;
   // Spielversion: Build 73 wird zu 0.7.3, Build 100 zu 1.0.0. Bei jeder neuen Version hier und in sw.js (pandoku-vNN) erhöhen.
-  var BUILD = 88;
+  var BUILD = 89;
   function versionText(b) { return Math.floor(b / 100) + '.' + (Math.floor(b / 10) % 10) + '.' + (b % 10); }
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s, root) { return Array.prototype.slice.call((root || document).querySelectorAll(s)); };
@@ -2396,7 +2396,7 @@
     if (!info.run && S.trun && !S.trun.test && !S.trun.done && !tBusy && timedLeft() <= 0) S.trun = null;   // der Server kennt keinen offenen Lauf mehr
     renderTimed();
   }
-  var tPick = '', tTest = false;
+  var tPick = '';
   function renderTimed() {
     var sub = $('#timed-sub'), wait = (S.tReady || 0) - Date.now(), run = timedLeft() > 0, blocked = !run && !S.trun && wait > 0;
     if (!sub) return;
@@ -2405,21 +2405,20 @@
     sub.hidden = !sub.textContent;
     $('#b-timed').classList.toggle('waiting', blocked);
     if ($('#m-timed').hidden) return;
-    var locked = wait > 0 && !tTest;
-    $('#m-timed').classList.toggle('test', tTest);
-    $('#tm-title').textContent = tTest ? 'Testlauf' : 'Zeitspiel'; $('#tm-sub').textContent = tTest ? 'Zum Üben: ohne Coins, so oft du willst' : 'Einmal alle 24 Stunden';
-    $('#tm-wait').hidden = !locked; $('#tm-wait').textContent = 'Du hast heute schon gespielt. Nächster Lauf in ' + clock(wait) + '.';
-    $$('#tm-modes button').forEach(function (b) { var on = b.getAttribute('data-mode') === tPick; b.disabled = locked || tBusy; b.classList.toggle('on', on && !locked); b.setAttribute('aria-pressed', String(on)); });
+    var locked = wait > 0;
+    $('#tm-wait').hidden = !locked; $('#tm-wait').textContent = 'Du hast heute schon gespielt. Nächster Lauf in ' + clock(wait) + '. Ein Testlauf geht trotzdem.';
+    $$('#tm-modes button').forEach(function (b) { var on = b.getAttribute('data-mode') === tPick; b.disabled = tBusy; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    // zwei Knöpfe, beide erst mit gewählter Zeit: der echte Lauf (einmal in 24 Stunden) und der Testlauf (immer)
     var go = $('#tm-go'); go.disabled = !tPick || locked || tBusy;
-    go.textContent = !tPick ? 'Wähle eine Zeit' : tTest ? 'Testlauf starten · ' + tPick + ' Minuten' : 'Los! · ' + tPick + ' Minuten';
-    $('#tm-test').textContent = tTest ? 'Zurück zum echten Zeitspiel' : 'Testlauf (ohne Coins, zum Üben)';
+    go.textContent = !tPick ? 'Wähle eine Zeit' : locked ? 'Heute schon gespielt' : 'Los! · ' + tPick + ' Minuten';
+    $('#tm-test').disabled = !tPick || tBusy; $('#tm-test').textContent = 'Testlauf starten';
   }
   setInterval(function () { if (!document.hidden && (!$('#s-home').hidden || !$('#m-timed').hidden)) renderTimed(); }, 1000);
   function openTimed() {
     if (!consented()) { guardConsent(); return; }
     if (timedLeft() > 0) { timedLevel(); return; }
     if (S.trun) { timedEnd(); return; }
-    tPick = ''; tTest = false;
+    tPick = '';
     $('#tm-modes').innerHTML = Object.keys(TIMED.modes).map(function (m) {
       var md = TIMED.modes[m], best = (S.tBest || {})[m] | 0;
       return '<button class="tm-mode" data-mode="' + m + '" aria-pressed="false"><b>' + m + '<i>Min</i></b>' +
@@ -2429,21 +2428,40 @@
     $$('#tm-modes button').forEach(function (b) { b.addEventListener('click', function () { tPick = b.getAttribute('data-mode'); sounds.place(); renderTimed(); }); });
     openModal('m-timed'); renderTimed(); $('#m-timed .sheet').scrollTop = 0;
   }
-  // Los: erst jetzt beginnt die Zeit. Der echte Lauf startet auf dem Server, der Testlauf nur auf dem Gerät (andere Level, keine Coins)
-  async function startTimed(mode) {
+  // Vor jedem Lauf: „Bist du bereit?“ – erst nach „Ja“ kommt 3, 2, 1, Go, und mit dem Go beginnt die Zeit.
+  // Der echte Lauf wird beim „Ja“ auf dem Server gestartet, der Testlauf läuft nur auf dem Gerät (andere Level, keine Coins).
+  var tAsk = null;
+  function askReady(mode, test) {
     if (tBusy || !TIMED.modes[mode]) return;
-    if (tTest) {
-      S.trun = { mode: String(mode), day: 9000 + Math.floor(Math.random() * 9000), end: Date.now() + TIMED.modes[mode].sec * 1000, count: 0, mistakes: 0, test: true };
-      save(); closeModals(); timedLevel(); return;
+    tAsk = { mode: String(mode), test: !!test };
+    $('#tr-kind').textContent = (test ? 'Testlauf · ' : 'Zeitspiel · ') + mode + ' Minuten';
+    $('#tr-note').textContent = test ? 'Zum Üben: Es gibt keine Coins.' : 'Das ist dein Lauf für heute. Die Zeit hält nicht an.';
+    $('#tr-ask').hidden = false; $('#tr-count').hidden = true; $('#t-ready').hidden = false;
+  }
+  function readyClose() { $('#t-ready').hidden = true; tAsk = null; }
+  async function readyYes() {
+    if (!tAsk || tBusy) return;
+    var a = tAsk, run;
+    if (a.test) run = { mode: a.mode, day: 9000 + Math.floor(Math.random() * 9000), count: 0, mistakes: 0, test: true };
+    else {
+      tBusy = true; $('#tr-yes').disabled = true;
+      for (var w = 0; w < 30 && (syncBusy || S.queue.length); w++) { if (!syncBusy) sync(); await sleep(250); }
+      var r = await post('/api/timed', { id: S.id, action: 'start', mode: a.mode });
+      tBusy = false; $('#tr-yes').disabled = false;
+      if (!r || r.status !== 200) { readyClose(); toast(r && r.status === 409 ? 'Kurz warten und nochmal versuchen.' : 'Zum Starten brauchst du Internet.'); renderTimed(); return; }
+      if (!r.json.ok) { readyClose(); timedAdopt(r.json.timed); toast(r.json.error === 'wait' ? 'Du hast heute schon gespielt.' : 'Das hat nicht geklappt.'); return; }
+      run = { mode: a.mode, day: r.json.day, count: 0, mistakes: 0 }; timedAdopt(r.json.timed);
     }
-    tBusy = true; renderTimed();
-    for (var w = 0; w < 30 && (syncBusy || S.queue.length); w++) { if (!syncBusy) sync(); await sleep(250); }
-    var r = await post('/api/timed', { id: S.id, action: 'start', mode: mode });
-    tBusy = false;
-    if (!r || r.status !== 200) { toast(r && r.status === 409 ? 'Kurz warten und nochmal versuchen.' : 'Zum Starten brauchst du Internet.'); renderTimed(); return; }
-    if (!r.json.ok) { timedAdopt(r.json.timed); toast(r.json.error === 'wait' ? 'Du hast heute schon gespielt.' : 'Das hat nicht geklappt.'); return; }
-    S.trun = { mode: String(mode), day: r.json.day, end: Date.now() + r.json.sec * 1000, count: 0, mistakes: 0 };
-    timedAdopt(r.json.timed); save(); closeModals();
+    // Countdown: 3 · 2 · 1 · Go
+    $('#tr-ask').hidden = true; $('#tr-count').hidden = false;
+    var num = $('#tr-num'), steps = ['3', '2', '1', 'Go!'];
+    for (var i = 0; i < steps.length; i++) {
+      num.textContent = steps[i]; num.classList.toggle('go', i === 3); num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop');
+      if (i < 3) { beep(660, 0.12, 'sine', 0.08); vibe(15); } else { beep(990, 0.3, 'sine', 0.09); beep(1320, 0.34, 'sine', 0.06, 0.05); vibe(40); }
+      await sleep(i < 3 ? 800 : 550);
+    }
+    run.end = Date.now() + TIMED.modes[run.mode].sec * 1000;     // ab hier läuft die Zeit
+    S.trun = run; save(); readyClose(); closeModals();
     timedLevel();
   }
   // nächstes Level des Laufs aufbauen (läuft technisch als Probe-Level: zählt nicht für den normalen Fortschritt)
@@ -2461,6 +2479,15 @@
     if (!S.trun || !G.timed) { clearInterval(tTick); return; }
     var left = timedLeft(), rw = E.timedReward(S.trun.mode, S.trun.count, S.trun.mistakes), next = rw.steps.filter(function (s) { return !s.hit; })[0];
     $('#gt-time').textContent = clock(left); $('#g-timer').classList.toggle('low', left <= 10000);
+    // jede volle Minute fällt auf: die Zeit wird kurz groß und leuchtet
+    var sec = Math.ceil(left / 1000);
+    if (sec !== S.trun.sec) {
+      if (S.trun.sec != null && sec > 0 && sec % 60 === 0 && sec < S.trun.sec) {
+        var gt = $('#g-timer'); gt.classList.remove('minute'); void gt.offsetWidth; gt.classList.add('minute');
+        beep(880, 0.14, 'sine', 0.06); if (sec === 60) toast('Noch 1 Minute!');
+      }
+      S.trun.sec = sec;
+    }
     $('#gt-count').textContent = S.trun.count + (S.trun.count === 1 ? ' Level' : ' Level');
     $('#gt-coins').textContent = fmt(rw.base + rw.bonus);
     $('#gt-next').textContent = next ? 'Bonus +' + next.coins + ' bei ' + next.at : 'Alle Boni geholt!';
@@ -2520,8 +2547,10 @@
     flushTap(); persistCur(); closeModals(); $('#s-game').classList.remove('timed'); show('s-home'); renderAll(); sync();
   }
   $('#b-timed').addEventListener('click', openTimed);
-  $('#tm-go').addEventListener('click', function () { if (tPick) startTimed(tPick); });
-  $('#tm-test').addEventListener('click', function () { tTest = !tTest; renderTimed(); });
+  $('#tm-go').addEventListener('click', function () { if (tPick) askReady(tPick, false); });
+  $('#tm-test').addEventListener('click', function () { if (tPick) askReady(tPick, true); });
+  $('#tr-yes').addEventListener('click', readyYes);
+  $('#tr-no').addEventListener('click', function () { if (!tBusy) readyClose(); });
   setTimeout(function () { if (S.trun && (S.trun.done || timedLeft() <= 0)) timedEnd(); }, 2500);   // ein Lauf, der beim Schließen offen blieb, wird jetzt abgerechnet
   $('#tq-stay').addEventListener('click', function () { $('#m-tquit').hidden = true; });
   $('#tq-end').addEventListener('click', function () { $('#m-tquit').hidden = true; timedEnd(); });
